@@ -1,0 +1,251 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Your first render"
+scene: a
+module: a6
+meta: about 1.5 hours · after shot 1-5 · 5-question quiz · 3 exercises
+lede: "A render is the finished picture Blender makes through a camera. You'll build a small studio: a curved backdrop that hides the horizon, three simple shapes with colours, a big soft light and a camera aimed with the Track To trick. Then you'll pick EEVEE or Cycles, set the resolution and samples, press F12, and save the picture. Every later render in this course starts from these steps."
+video: rp6-4o44fOY
+videoNote: "BornCG's introduction to lighting in Blender 5: light types, power and colour. This shot uses one big Area light; Scene 6 goes much further."
+next:
+  href: lessons/lowpoly-campsite/
+  label: "Next: project, a low-poly campsite"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>A tiny photo studio
+
+<Fig name="a6-render" wide caption="The classic product-shot setup, from the side. A floor that curves up into a wall (a <b>cyc</b> or sweep) gives a background with no visible horizon. A large <b>Area light</b> above and in front makes soft shadows. The <b>camera</b> decides what's in the picture; <b>F12</b> renders through it." />
+
+Three things are needed before a render shows anything: a **camera** (the picture is taken through the scene's active camera), **light** (with no light and a black world, the render is black), and **materials** (without them everything is plain white-grey, which can be fine). The default file has a camera and a light already; we'll replace them with better ones.
+
+## <span class="sec-tag">Step 1</span>The backdrop
+
+<Steps title="A curved sweep">
+
+1. New General file. Delete the cube (keep the camera and light for now).
+2. <kbd>Shift</kbd>+<kbd>A</kbd> > Mesh > **Plane**, then <kbd>S</kbd> `10`.
+3. <kbd>Tab</kbd> into Edit Mode, press <kbd>2</kbd> for edge select, click the **back** edge (the one furthest along +Y; Numpad <kbd>7</kbd> helps).
+4. <kbd>E</kbd> (extrude) <kbd>Z</kbd> `8` <kbd>Enter</kbd>: a wall rises from that edge.
+5. Select the **corner** edge where floor meets wall, <kbd>Ctrl</kbd>+<kbd>B</kbd> (bevel), move the mouse to about 3 m width and scroll the wheel up to about **10 segments**, click. The corner is now a smooth curve.
+6. <kbd>Tab</kbd> back, right-click > **Shade Smooth** (or **Shade Auto Smooth**), and name it `Backdrop`.
+
+</Steps>
+
+You've just used three Edit Mode tools (extrude, bevel and select modes) that Scene 2 explains properly. For now, follow along.
+
+## <span class="sec-tag">Step 2</span>Subjects and simple materials
+
+<Steps title="Three shapes, three colours">
+
+1. Add a **UV Sphere** (radius 0.5, Z 0.5), a **Cube** (size 0.8, X 1.2, Z 0.4) and a **Cone** (X −1.2, Z 0.5). Shade the sphere and cone smooth.
+2. Select the sphere, open **Properties > Material** (the red sphere tab), click **New**. In **Surface**, set **Base Color** to a blue and **Roughness** to 0.3.
+3. Do the same for the cube (green, roughness 0.6) and cone (orange). Give the backdrop a light grey material with roughness 0.8.
+4. Switch the viewport to **Material Preview** (<kbd>Z</kbd> > Material Preview) to see the colours with a built-in studio light.
+
+</Steps>
+
+## <span class="sec-tag">Step 3</span>Light and camera
+
+<Steps title="A big soft light">
+
+1. Select the default **Light**, open **Properties > Object Data** (the green bulb tab) and change its type to **Area**. Set **Size** to 4 m and **Power** to 800 W.
+2. Move it above and in front of the subjects: location (−2, −3, 5). Aim it with <kbd>R</kbd> or, simpler, add a **Track To** constraint (Properties > Constraints > Add Object Constraint > **Track To**, Target: the sphere). The light now always points at the sphere.
+3. Bigger light = softer shadows. Try size 0.5 and size 6 to see the difference in **Rendered** shading (<kbd>Z</kbd> > Rendered).
+
+</Steps>
+
+<Steps title="Aim the camera">
+
+1. Select the camera and give it a **Track To** constraint targeting an **Empty** placed at the middle of the shapes (Shift+A > Empty > Plain Axes at (0, 0, 0.4)). Now you place the camera and it always looks at the subjects.
+2. Put the camera at (0, −7, 2). Look through it with Numpad <kbd>0</kbd>.
+3. In **Properties > Object Data** (camera tab), a **Focal Length** of 70 mm flattens perspective nicely for product shots; 35 mm or less is wide.
+4. Set the picture size in **Properties > Output**: **Resolution** 1920 × 1080, **%** at 100. Lower the percentage to 50 for fast test renders.
+
+</Steps>
+
+## <span class="sec-tag">Step 4</span>EEVEE or Cycles
+
+Blender has two main render engines, chosen in **Properties > Render > Render Engine**:
+
+| | **EEVEE** | **Cycles** |
+|---|---|---|
+| How it works | A real-time engine, like a game engine, with ray tracing added where it helps | A path tracer: it follows light bounces like real light |
+| Speed | Seconds per frame | Seconds to minutes per frame; much faster on a GPU |
+| Look | Very good, stylised or realistic | The most physically accurate: soft bounce light, true reflections, glass and caustics |
+| Settings to know | **Render** samples (64 is plenty for a still) | **Max Samples** and **Noise Threshold**, **Denoise** on |
+| Use it for | Previews, animation, stylised work, most game-art showcases | Photoreal stills, glass and liquids, final hero renders |
+
+For this shot either works. With **Cycles**, open **Properties > Render**, set **Device** to **GPU Compute** if you set up a card in shot 1-1, **Max Samples** to 256 and make sure **Denoise** is ticked under Render.
+
+## <span class="sec-tag">Step 5</span>Render and save
+
+<Steps title="F12">
+
+1. Press <kbd>F12</kbd> (**Render > Render Image**). A render window opens and the picture builds up.
+2. In that window, **Image > Save As** (<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd>), choose **PNG**, and save. The render is **not saved automatically**: closing the window and rendering again replaces it.
+3. Switch between up to eight render **slots** at the top of the render window to compare versions; <kbd>J</kbd> cycles between the last two.
+4. <kbd>F11</kbd> shows the last render again. <kbd>Esc</kbd> stops a render in progress.
+5. For a quick look without rendering, **View > Viewport Render Image** snaps exactly what the viewport shows.
+
+</Steps>
+
+<Callout kind="tip" title="The world colour">
+Behind and around everything is the **World** (Properties > World). A dark grey world colour with Strength 1 adds a little fill light from all directions so shadows aren't pitch black. Shot 6-1 replaces it with an HDRI photo of a real place, which lights the scene very realistically.
+</Callout>
+
+The script builds this whole studio, aims everything with constraints, sets up Cycles and renders a small test image (160 × 90 pixels, so it takes a second), saving it as `first_render.png` next to your other files:
+
+<Code file="first_render.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, os, tempfile
+from math import radians
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+def material(name, rgb, roughness):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*rgb, 1)
+    bsdf.inputs["Roughness"].default_value = roughness
+    return mat
+
+# the backdrop: a plane, its back edge extruded up, the corner bevelled into a curve
+bpy.ops.mesh.primitive_plane_add(size=20)
+backdrop = bpy.context.active_object
+backdrop.name = "Backdrop"
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_mode(type='EDGE')
+bpy.ops.mesh.select_all(action='DESELECT')
+bpy.ops.object.mode_set(mode='OBJECT')
+for e in backdrop.data.edges:                       # pick the back edge (both ends at y = +10)
+    v1, v2 = (backdrop.data.vertices[i].co for i in e.vertices)
+    e.select = v1.y > 9 and v2.y > 9
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.extrude_region_move(TRANSFORM_OT_translate={"value": (0, 0, 8)})   # E Z 8
+bpy.ops.mesh.select_all(action='DESELECT')
+bpy.ops.object.mode_set(mode='OBJECT')
+for e in backdrop.data.edges:                       # the corner edge: y = +10 and z = 0 at both ends
+    a, b = (backdrop.data.vertices[i].co for i in e.vertices)
+    e.select = a.y > 9 and b.y > 9 and abs(a.z) < 0.01 and abs(b.z) < 0.01
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.bevel(offset=3, segments=10)           # Ctrl+B, scroll for segments
+bpy.ops.object.mode_set(mode='OBJECT')
+bpy.ops.object.shade_smooth()
+backdrop.data.materials.append(material("Backdrop", (0.8, 0.8, 0.8), 0.8))
+
+# three subjects
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.5, location=(0, 0, 0.5))
+bpy.ops.object.shade_smooth()
+bpy.context.active_object.data.materials.append(material("Blue", (0.1, 0.25, 0.8), 0.3))
+bpy.ops.mesh.primitive_cube_add(size=0.8, location=(1.2, 0, 0.4))
+bpy.context.active_object.data.materials.append(material("Green", (0.15, 0.6, 0.25), 0.6))
+bpy.ops.mesh.primitive_cone_add(location=(-1.2, 0, 0.5), depth=1.0, radius1=0.45)
+bpy.ops.object.shade_smooth()
+bpy.context.active_object.data.materials.append(material("Orange", (0.9, 0.4, 0.05), 0.5))
+
+# an Empty in the middle for the camera and light to look at
+target = bpy.data.objects.new("Aim", None)
+target.location = (0, 0, 0.4)
+scene.collection.objects.link(target)
+
+def aim(obj):
+    c = obj.constraints.new('TRACK_TO')
+    c.target = target
+    c.track_axis = 'TRACK_NEGATIVE_Z'        # cameras and lights look down their own -Z
+    c.up_axis = 'UP_Y'
+
+light = bpy.data.objects["Light"]
+light.data.type = 'AREA'
+light.data.size = 4
+light.data.energy = 800                      # watts
+light.location = (-2, -3, 5)
+aim(light)
+
+cam = bpy.data.objects["Camera"]
+cam.location = (0, -7, 2)
+cam.data.lens = 70                           # mm: a flattering product-shot lens
+aim(cam)
+scene.camera = cam
+
+# a dim grey world adds soft fill light
+scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.05, 0.05, 0.05, 1)
+
+# render settings: Cycles, a tiny test image
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 16
+scene.cycles.use_denoising = False           # the denoiser needs no setup, but skip it for a 1-second test
+scene.render.resolution_x, scene.render.resolution_y = 1920, 1080
+scene.render.resolution_percentage = 100
+scene.render.resolution_x, scene.render.resolution_y = 160, 90   # tiny, for this test only
+out = os.path.join(tempfile.gettempdir(), "first_render.png")
+scene.render.filepath = out
+bpy.ops.render.render(write_still=True)       # F12, then Image > Save As
+print("Saved", out, os.path.getsize(out), "bytes")
+# check: os.path.getsize(out) > 1000
+# check: sum(bpy.data.images.load(out).pixels[::4]) / (len(bpy.data.images.load(out).pixels) / 4) > 0.05
+# check: len(backdrop.data.polygons) > 10
+```
+</Code>
+
+Change the last resolution line to `1920, 1080` and the samples to 128 when you want a real picture. The picture is saved to your system's temporary folder; the printed line tells you where.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The render is completely black | No light, light too weak, or a black world | Add or strengthen a light; check Properties > World |
+| "No camera found in scene" | The camera was deleted or isn't the active camera | Add one; select it and <kbd>Ctrl</kbd>+Numpad <kbd>0</kbd> to make it active |
+| The render shows a different angle than the viewport | You're not looking through the camera | Numpad <kbd>0</kbd>; <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+Numpad <kbd>0</kbd> moves the camera to your view |
+| Cycles render is grainy | Too few samples, denoise off | More samples; Render > Denoise on |
+| Cycles render is very slow | Rendering on the CPU | Preferences > System > Cycles Render Devices, then Device: GPU Compute |
+| The image is gone | Renders aren't saved automatically | Image > Save As every time, or set an output path and render animation (shot 6-5) |
+| The horizon line shows behind the backdrop | The camera sees past the edge | Make the backdrop larger or move the camera in |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which key renders the current frame through the active camera?', o:['F11','F12','Ctrl+F12','R'], a:1, w:'F12 renders an image. F11 shows the last render; Ctrl+F12 renders an animation.'},
+  {q:'You want softer shadows from an Area light. What do you change?', o:['Make it bigger','Make it smaller','Lower the camera','Use EEVEE'], a:0, w:'A larger light source makes softer shadows, just like a big window versus a bare bulb.'},
+  {q:'What is a backdrop that curves from floor to wall for?', o:['It renders faster','It hides the horizon so the background looks seamless','It reflects light like a mirror','It is required by Cycles'], a:1, w:'A sweep has no visible corner or horizon, which is why photographers use paper sweeps.'},
+  {q:'Which engine follows light bounces like real light and is best for photoreal glass?', o:['EEVEE','Workbench','Cycles','Material Preview'], a:2, w:'Cycles is Blender\'s path tracer.'},
+  {q:'What does a Track To constraint on a camera do?', o:['Follows a path','Always points the camera at its target','Locks the camera in place','Renders only the target'], a:1, w:'Track To keeps the object aimed at the target wherever either of them moves.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Two engines, one scene
+
+Render the studio once with EEVEE and once with Cycles, into two render slots, and compare them.
+
+<details>
+<summary>Show a solution</summary>
+
+Set **Render Engine: EEVEE**, press <kbd>F12</kbd>. In the render window choose **Slot 2** from the slot menu. Switch the engine to **Cycles** and press <kbd>F12</kbd> again. Press <kbd>J</kbd> in the render window to flip between the two. Typically Cycles shows softer contact shadows where the shapes meet the floor and light bouncing colour from the orange cone onto the backdrop; EEVEE is close and much faster. Save each with Image > Save As.
+</details>
+
+### 2. A dramatic version
+
+Change only the light and the world to make the same three shapes look moody and dramatic.
+
+<details>
+<summary>Show a solution</summary>
+
+Set the world colour to black (or Strength 0). Make the Area light small (0.5 m) and move it low and to the side, e.g. (−4, 0, 1.2), so shadows are long and hard. Add a second Area light behind the subjects pointing back at the camera with a strong blue colour and about 300 W: a **rim light** that outlines their edges. Small light + dark world + rim = drama.
+</details>
+
+### 3. Render the camera's view at a square size
+
+You need a square 1080 × 1080 picture for a social media post. What do you change, and why might the shapes now be cut off?
+
+<details>
+<summary>Show a solution</summary>
+
+Properties > **Output** > Resolution X **1080**, Y **1080**. The camera's view becomes square: because the sensor fits the wider side by default, a 16:9 frame turned square loses its sides, so the cone and cube at X ±1.2 may be cropped. Either move the camera back, lower the **Focal Length** (e.g. 50 mm), or in the camera's settings change **Sensor Fit** to see how the frame is measured. Look through the camera (Numpad <kbd>0</kbd>) to check before rendering.
+</details>

@@ -1,0 +1,212 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Selection, the Outliner and collections"
+scene: a
+module: a4
+meta: about 1.5 hours · after shot 1-3 · 5-question quiz · 3 exercises
+lede: "A real scene has hundreds of objects. You'll learn every way to select them, the difference between selected and active, how the Outliner lists everything in collections you can hide, exclude and lock, how parenting makes objects move together, and the difference between a duplicate and a linked duplicate, so that changing one chair can change all of them."
+video: As9BqdAu6VE
+videoNote: "BornCG's first Blender 5 lesson covers selecting, duplicating and the Outliner as part of the very basics. This page goes further into collections, parenting and linked data."
+next:
+  href: lessons/files-assets/
+  label: "Next: files, saving, linking and assets"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Objects and their data
+
+<Fig name="a4-data" wide caption="An <b>object</b> holds where something is (location, rotation, scale, modifiers, parent). Its <b>data</b> (here a mesh) holds the shape. <b>Alt+D</b> makes new objects that share one mesh, so editing one edits all; <b>Shift+D</b> copies the mesh too. The Outliner on the left groups objects into collections." />
+
+That split between object and data is one of the most useful ideas in Blender. It's why you can have one tree mesh used by 500 tree objects in a forest and the file stays small, and why the Outliner can show a mesh's materials and modifiers nested under the object that uses it.
+
+## <span class="sec-tag">Step 1</span>Selecting
+
+| Action | How |
+|---|---|
+| Select one | Left-click |
+| Add or remove from the selection | <kbd>Shift</kbd>+click (click a selected object once to make it **active**, again to deselect it) |
+| Box select | Drag on empty space with the Select Box tool; or <kbd>B</kbd> then drag |
+| Circle select | <kbd>C</kbd>, then paint over objects; scroll to change the size; middle-drag to deselect; right-click to finish |
+| Lasso select | <kbd>Ctrl</kbd>+right-drag |
+| Select all / none | <kbd>A</kbd> / <kbd>Alt</kbd>+<kbd>A</kbd> |
+| Invert | <kbd>Ctrl</kbd>+<kbd>I</kbd> |
+| Pick from overlapping objects | <kbd>Alt</kbd>+click shows a list of what's under the mouse |
+| Select similar things | <kbd>Shift</kbd>+<kbd>G</kbd> (Select Grouped: same type, same collection, children, parent…) |
+| Select linked | <kbd>Shift</kbd>+<kbd>L</kbd> (objects sharing a mesh or material) |
+
+The **active** object is the last one you selected: it's outlined in a lighter orange than the others. Many tools use the active object as the target: joining (<kbd>Ctrl</kbd>+<kbd>J</kbd>) merges the others into it, parenting makes it the parent, and the Properties editor shows its settings.
+
+## <span class="sec-tag">Step 2</span>The Outliner and collections
+
+A **collection** is a folder of objects. An object can be in more than one collection, which is handy (a lamp can be in both "Lights" and "Street"), but confusing if you don't expect it.
+
+<Steps title="Organise a scene">
+
+1. Select some objects in the viewport and press <kbd>M</kbd> (**Move to Collection**) > **+ New Collection**, name it `Furniture`. <kbd>Shift</kbd>+<kbd>M</kbd> **links** them to a collection as well, without removing them from the old one.
+2. In the Outliner, drag objects between collections; drag a collection onto another to nest it. Double-click a name to rename it (or <kbd>F2</kbd> in the viewport for the active object).
+3. The icons at the right of each row: the **eye** hides in the viewport for now (<kbd>H</kbd> hides the selection, <kbd>Alt</kbd>+<kbd>H</kbd> shows everything, <kbd>Shift</kbd>+<kbd>H</kbd> hides everything else). The **checkbox** beside a collection **excludes** it from the view layer: it's skipped entirely, not computed, not rendered.
+4. The **Filter** menu (funnel icon) adds more toggles: **Selectable** (the arrow, to lock things against clicks), **Disable in Viewports** (the screen) and **Disable in Renders** (the camera). Turn those on; you'll use the camera icon to keep helper objects out of renders.
+5. Click a collection's name and the next objects you add go into it. Number keys <kbd>1</kbd>–<kbd>9</kbd> along the top of the keyboard show only the first nine collections (unless Emulate Numpad is on).
+
+</Steps>
+
+<Callout kind="tip" title="A naming habit that pays off">
+Name things as you make them, not at the end: `Chair`, `Table_Top`, `Lamp_Street`. Game engines read these names on import (Scene 11), Python finds objects by name, and the Outliner's search box is only useful if names mean something. The <kbd>F2</kbd> rename popup takes a second.
+</Callout>
+
+## <span class="sec-tag">Step 3</span>Parenting
+
+**Parenting** makes one object follow another. Select the child (or several), then the parent last so it's active, and press <kbd>Ctrl</kbd>+<kbd>P</kbd> > **Object**. Now moving, rotating or scaling the parent carries the child along, while the child can still move on its own relative to the parent. A car body is the parent of its four wheels; a desk is the parent of the lamp on it.
+
+- **Object (Keep Transform)** keeps the child exactly where it is even if the parent was already transformed.
+- <kbd>Alt</kbd>+<kbd>P</kbd> > **Clear Parent** frees a child; **Clear and Keep Transformation** leaves it where it is.
+- In the Outliner, children nest under their parent. You can drag a child onto a parent there too (hold <kbd>Shift</kbd> while dropping to keep its transform).
+- An **Empty** (<kbd>Shift</kbd>+<kbd>A</kbd> > Empty) is an object with no shape: a perfect invisible parent or handle for a group of things.
+
+## <span class="sec-tag">Step 4</span>Duplicates, linked duplicates, join and separate
+
+| | Shortcut | Mesh data | Use it for |
+|---|---|---|---|
+| **Duplicate** | <kbd>Shift</kbd>+<kbd>D</kbd> | Copied: each object has its own | Things that will become different |
+| **Linked duplicate** | <kbd>Alt</kbd>+<kbd>D</kbd> | Shared: edit one, all change | Many identical things: chairs, trees, bolts |
+| **Join** | <kbd>Ctrl</kbd>+<kbd>J</kbd> | Merged into the active object | Making one object from parts |
+| **Separate** | <kbd>P</kbd> in Edit Mode | Split into a new object | Pulling a part out |
+
+You can see sharing in the **Object Data** tab of the Properties editor (the green triangle): the mesh name field shows a number like **3** when three objects use it. Click that number to make the mesh **single user** again, so that one object can change on its own.
+
+## <span class="sec-tag">Step 5</span>Build it: a dining set
+
+<Steps title="Table and six linked chairs">
+
+1. Delete the default cube. Add a cube, <kbd>S</kbd> <kbd>Z</kbd> `0.05`, <kbd>S</kbd> `0.8` and <kbd>G</kbd> <kbd>Z</kbd> `0.75`: a table top. Add four thin cubes for legs, or leave that for the Edit Mode shot. Select the top and legs, <kbd>Ctrl</kbd>+<kbd>J</kbd>, name it `Table`.
+2. Make a simple chair the same way, name it `Chair`, origin at its feet (shot 1-3).
+3. <kbd>Alt</kbd>+<kbd>D</kbd> five times to place five linked chairs around the table (<kbd>R</kbd> <kbd>Z</kbd> `180` to turn the ones on the far side).
+4. Tab into Edit Mode on any chair and scale its back up: all six change. That's linked data at work.
+5. Select the table and chairs, <kbd>M</kbd> > New Collection `Dining`. Add an Empty at the table's centre, parent everything to it (<kbd>Ctrl</kbd>+<kbd>P</kbd> with the Empty active) and move the whole set by moving the Empty.
+
+</Steps>
+
+The script builds the same set, with the chairs sharing one mesh, a collection, an Empty parent and a hidden helper collection excluded from the view layer:
+
+<Code file="dining_set.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians, cos, sin
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+# a collection for the set, inside the scene's top collection
+dining = bpy.data.collections.new("Dining")
+bpy.context.scene.collection.children.link(dining)
+
+def box(name, size, loc):
+    """A box mesh object with the given size (x, y, z) and location, linked into Dining."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    obj = bpy.context.active_object
+    obj.scale = size
+    bpy.ops.object.transform_apply(scale=True)     # Ctrl+A > Scale
+    obj.name = name
+    for c in obj.users_collection:                 # M: move it out of the default collection...
+        c.objects.unlink(obj)
+    dining.objects.link(obj)                       # ...and into Dining
+    return obj
+
+table = box("Table", (1.6, 0.9, 0.06), (0, 0, 0.75))
+chair = box("Chair", (0.45, 0.45, 0.05), (0, 0, 0.45))
+
+# five linked duplicates: new objects that share the chair's mesh (Alt+D)
+spots = [(0.5, -0.8, 0), (-0.5, -0.8, 0), (0.5, 0.8, 180), (-0.5, 0.8, 180), (1.1, 0, 90)]
+chair.location = (-1.1, 0, 0.45)
+chair.rotation_euler.z = radians(-90)
+for i, (x, y, turn) in enumerate(spots, start=1):
+    c = chair.copy()                # copies the object only: c.data is still the same mesh
+    c.name = f"Chair.{i:03d}"
+    c.location = (x, y, 0.45)
+    c.rotation_euler.z = radians(turn)
+    dining.objects.link(c)
+
+# an Empty at the centre as the parent of the whole set
+empty = bpy.data.objects.new("Dining_Root", None)   # object with no data = an Empty
+empty.empty_display_type = 'PLAIN_AXES'
+dining.objects.link(empty)
+for obj in list(dining.objects):
+    if obj is not empty:
+        obj.parent = empty
+
+empty.location = (4, 2, 0)          # move the root: everything follows
+bpy.context.view_layer.update()     # recompute world positions now (the viewport does this by itself)
+
+# a helper collection, excluded from the view layer (the checkbox in the Outliner)
+helpers = bpy.data.collections.new("Helpers")
+bpy.context.scene.collection.children.link(helpers)
+bpy.context.view_layer.layer_collection.children["Helpers"].exclude = True
+
+print("Chair mesh users:", chair.data.users)
+print("Objects in Dining:", sorted(o.name for o in dining.objects))
+# check: chair.data.users == 6
+# check: bpy.data.objects['Chair.003'].parent.name == 'Dining_Root'
+# check: abs(bpy.data.objects['Table'].matrix_world.translation.x - 4) < 1e-6
+# check: bpy.context.view_layer.layer_collection.children['Helpers'].exclude
+```
+</Code>
+
+<Callout kind="core" title="Why matrix_world">
+After you parent, an object's `location` is measured from its parent. `obj.matrix_world.translation` gives its real position in the world. The viewport shows world positions; the Sidebar shows the object's own (local) values. Moving the Empty changes every child's world position without changing their `location` numbers. In a script, `matrix_world` is only recalculated when Blender updates the scene, which is why the script calls `bpy.context.view_layer.update()` before reading it.
+</Callout>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Editing one object changes others | They're linked duplicates sharing a mesh | Object Data tab > click the user count to make it single user |
+| An object can't be clicked | It's unselectable (arrow icon off) or in a locked collection | Outliner filter: show the Selectable toggle and turn it on |
+| An object is in the Outliner but invisible | Hidden (eye), disabled in viewports, or its collection is excluded | Check each icon on its row and its collection's row |
+| Ctrl+P parented the wrong way round | The wrong object was active | Clear parent, select children first and the parent **last** |
+| A child jumps when parented | Parent already had a transform | Use Object (Keep Transform), or clear and parent again |
+| Deleting an object leaves its mesh in the file | Data with no users is cleaned up on save; or it has a fake user | File > Clean Up > Purge Unused Data |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'You select three objects with Shift+click. Which one is active?', o:['The first','The last one clicked','The largest','None until you press Tab'], a:1, w:'The last object you click becomes the active one; tools like Join and Parent use it as the target.'},
+  {q:'You want 40 identical trees whose shape you might still change. Which duplicate?', o:['Shift+D','Alt+D','Ctrl+J','P'], a:1, w:'Linked duplicates share one mesh, so one edit updates all 40, and the file stores the mesh once.'},
+  {q:'What does unticking a collection\'s checkbox in the Outliner do?', o:['Deletes it','Excludes it from the view layer, so it is neither shown nor computed','Only hides it in renders','Makes it unselectable'], a:1, w:'Excluding takes the collection out of the view layer completely. The eye only hides it in the viewport.'},
+  {q:'To parent wheels to a car body, which order do you select in?', o:['Body first, then wheels','Wheels first, body last','Any order','Body only'], a:1, w:'The active (last selected) object becomes the parent.'},
+  {q:'What is an Empty?', o:['A deleted object','An object with no mesh, used as a handle or parent','An empty collection','A hidden light'], a:1, w:'Empties have a location, rotation and scale but no geometry, so they are ideal parents and targets.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Make one chair different
+
+In your dining set, the chair at the head of the table should have arms. Change only that one.
+
+<details>
+<summary>Show a solution</summary>
+
+Select that chair, go to **Properties > Object Data**, and click the number next to the mesh name (it shows how many users the mesh has). That makes a single-user copy for this object only. Now Tab into Edit Mode and add the arms; the other chairs stay as they were. In Python it's `obj.data = obj.data.copy()`.
+</details>
+
+### 2. Keep cutters out of the render
+
+You'll soon use extra objects as boolean cutters (Scene 2). They need to stay in the scene but never show up in renders or get clicked by accident. Set that up with a collection.
+
+<details>
+<summary>Show a solution</summary>
+
+Make a collection `Cutters` and move the cutter objects into it (<kbd>M</kbd>). In the Outliner's filter, show the **Selectable** and **Disable in Renders** toggles, then on the `Cutters` row turn off the camera icon (not rendered) and the arrow (not selectable). Hide it in the viewport with the eye when you don't need to see it, or set each cutter's **Viewport Display > Display As** to **Wire** so you see their outline. Avoid excluding the collection with its checkbox for this: an excluded collection leaves the view layer, so you can no longer see, select or adjust the cutters while you work.
+</details>
+
+### 3. Find everything that uses one material
+
+A scene has dozens of objects and you need to know which ones use the material `Brass`. Find and select them all.
+
+<details>
+<summary>Show a solution</summary>
+
+Select one object that uses Brass, then <kbd>Shift</kbd>+<kbd>L</kbd> > **Material**: every object sharing that material is selected. Alternatively, in the Outliner switch **Display Mode** to **Blender File**, open **Materials** > **Brass** to see it; or in the viewport's Select menu use **Select Linked > Material**. In Python: `[o.name for o in bpy.data.objects if any(s.material and s.material.name == "Brass" for s in o.material_slots)]`.
+</details>

@@ -1,0 +1,17 @@
+from svg import *
+f = Fig(900, 400)
+f.text(20, 28, 'Bringing things in from another .blend: Append copies, Link refers', size=15, weight=700, mono=False)
+f.rect(30, 70, 230, 250, fill='panel', stroke='c', r=10, sw=2)
+f.text(145, 96, 'props_library.blend', size=13, anchor='middle', weight=700)
+for i, t in enumerate(['Objects', '  Barrel   ★ asset', '  Lantern  ★ asset', 'Materials', '  Brass    ★ asset', 'Collections', '  Tavern_Set']):
+    f.text(46, 126 + i * 24, t, size=12, fill='acc' if '★' in t else 'ink')
+f.rect(620, 70, 250, 250, fill='panel', stroke='b', r=10, sw=2)
+f.text(745, 96, 'my_scene.blend', size=13, anchor='middle', weight=700)
+f.box(640, 120, 210, 56, 'Barrel (appended)', col='e', size=12.5, sub='a full copy: edit freely')
+f.box(640, 200, 210, 56, 'Lantern (linked)', col='g', size=12.5, sub='read-only; updates from the library')
+f.text(650, 290, 'chain icon in the Outliner = linked', size=10.5, fill='mute')
+f.arrow(262, 148, 636, 148, stroke='e', sw=2); f.note(360, 138, 'File > Append: copy now', size=15, fill='e')
+f.arrow(262, 228, 636, 228, stroke='g', sw=2, dash='7 5'); f.note(360, 218, 'File > Link: refer to it', size=15, fill='g')
+f.text(30, 352, 'Asset Browser drag-and-drop uses the Import Method you pick: Follow Preferences, Link, Append, or Append (Reuse Data).', size=11.5)
+f.text(30, 374, 'External files (textures, fonts, sounds) are only paths: keep them next to the .blend with relative paths (//textures/wood.png) or File > External Data > Pack Resources.', size=11.5, fill='mute')
+f.save('a5-append-link')

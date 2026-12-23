@@ -183,8 +183,8 @@
       var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
       var x = p[0] * cy - p[1] * sy, y = p[0] * sy + p[1] * cy, z = p[2];       // spin about Blender's Z (up)
       var y2 = y * cp - z * sp, z2 = y * sp + z * cp;                            // tilt toward the viewer
-      var d = 6 / (6 + y2), W = cv.width, H = cv.height, s = H * 0.27;
-      return [W / 2 + x * s * d, H * 0.54 - z2 * s * d, y2];
+      var d = 6 / (6 + y2), W = cv.width, H = cv.height, s = H * 0.2;
+      return [W / 2 + x * s * d, H * 0.5 - z2 * s * d, y2];
     }
     function draw() {
       var W = cv.width, H = cv.height, ink = css('--ink'), line = css('--line2'), acc = css('--acc');

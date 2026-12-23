@@ -1,0 +1,198 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Files, saving, linking and assets"
+scene: a
+module: a5
+meta: about 1 hour · after shot 1-4 · 5-question quiz · 3 exercises
+lede: "A .blend file holds everything in your scene, but not always the images and sounds it uses. You'll learn how to save safely with versions and auto-save, recover from a crash, bring objects and materials in from other files by appending or linking, keep textures from going missing with relative paths and packing, and build your own asset library so your best props are one drag away in every project."
+video: 0YLUwm2f9II
+videoNote: "Kylsonn Batista sets up an asset library and marks assets, the last part of this shot. Watch it after Step 4."
+next:
+  href: lessons/first-render/
+  label: "Next: your first render"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>What's inside a .blend
+
+<Fig name="a5-append-link" wide caption="One .blend can hold many objects, meshes, materials and collections, and another file can <b>append</b> them (take a copy) or <b>link</b> them (refer to the original, read-only, so changes in the library show up everywhere). Images, fonts and sounds are stored as file paths unless you <b>pack</b> them." />
+
+A `.blend` file is a little database. Open the Outliner's **Display Mode** menu and choose **Blender File** to see it: Objects, Meshes, Materials, Images, Collections, Worlds, Actions and more, each listed once with how many things use it. Data that nothing uses (**zero users**) is thrown away when you save and reopen, unless it has a **fake user** (the shield icon), which keeps it alive. That's why an unused material can disappear between sessions.
+
+## <span class="sec-tag">Step 1</span>Saving well
+
+| Command | Shortcut | What it does |
+|---|---|---|
+| **Save** | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Saves over the current file. The previous version is kept as `name.blend1` |
+| **Save As** | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Saves under a new name or folder |
+| **Save Incremental** | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> | Saves a new numbered copy: `chair_01.blend`, `chair_02.blend`… |
+| **Save Copy** | File menu | Writes a copy but keeps working in the current file |
+| **Revert** | File menu | Throws away changes since the last save |
+
+<Steps title="Never lose work">
+
+1. Save as soon as you start (<kbd>Ctrl</kbd>+<kbd>S</kbd>), into a folder for the project, before you add any textures. A title bar that ends in `*` means unsaved changes.
+2. Use **Save Incremental** before a risky change (a boolean, applying modifiers, a big sculpt). Going back is then just opening the previous number.
+3. **Preferences > Save & Load > Save Versions** sets how many `.blend1`, `.blend2` backups Blender keeps on every save. 2 or 3 is a good number.
+4. After a crash: **File > Recover > Auto Save** lists the auto-saved copies (every 2 minutes by default). **File > Recover > Last Session** opens `quit.blend`, which Blender writes every time you quit, even if you forgot to save.
+
+</Steps>
+
+<Callout kind="warn" title="Ctrl+Z is not a backup">
+Undo only lives in memory and is lost when Blender closes. It also has a limited number of steps (shot 1-1). Saving incremental copies is the real safety net.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>Append and Link
+
+<Steps title="Bring in a barrel from another file">
+
+1. **File > Append**. Browse to the other `.blend` and double-click it: you see folders like `Object`, `Material`, `Collection`.
+2. Open `Object`, select `Barrel` (<kbd>Shift</kbd>-click for several) and press **Append**. You now have your own copy, with its mesh and materials.
+3. **File > Link** works the same way, but the result is a reference. Linked objects show a chain icon in the Outliner and can't be edited here: change the library file and every file that links it updates next time it's opened.
+4. Linking a **collection** brings it in as one **instance**: an Empty that displays the whole collection. You can move, rotate and scale the instance, and place it many times. To change something inside, right-click it > **Library Override** > **Make** (for things like posing a linked character), or open the library and edit there.
+
+</Steps>
+
+Use **Append** for things you'll change in this project; use **Link** for things a whole team shares and that must stay identical: a character, a set, a car. Studios link nearly everything.
+
+## <span class="sec-tag">Step 3</span>Textures, paths and packing
+
+Images, fonts, sounds and videos are **not** inside the `.blend`; it stores where they are. Move the file to another computer without them and textures turn bright pink: Blender's sign for a missing image.
+
+<Steps title="Keep external files together">
+
+1. Keep a project folder: `my_project/scene.blend`, `my_project/textures/`, `my_project/refs/`.
+2. Make paths relative: **File > External Data > Make Paths Relative**. A path starting with `//` means "relative to this .blend", so the folder can move as a whole.
+3. Or pack everything into the file: **File > External Data > Pack Resources**. One file, nothing to lose, but bigger. **Unpack Resources** writes them back out.
+4. Found pink textures? **File > External Data > Find Missing Files** and point it at the folder where the images are now; it searches subfolders too. **Report Missing Files** lists them.
+
+</Steps>
+
+**File > Clean Up > Purge Unused Data** removes everything with zero users right away (orphan meshes, old materials) to make the file smaller. Do a Save Incremental first.
+
+## <span class="sec-tag">Step 4</span>Your own asset library
+
+The **Asset Browser** is a library of things you can drag into any scene: objects, collections, materials, worlds, poses, node groups and brushes. It shows files from **asset libraries**, which are just folders of `.blend` files you register in Preferences.
+
+<Steps title="Make a props library">
+
+1. Make a folder, for example `Documents/BlenderAssets`.
+2. **Preferences > File Paths > Asset Libraries**: click **+** and choose that folder. (A default **User Library** may already be listed; you can use that instead.)
+3. In a new file, make or append a few props. Right-click each in the Outliner (or the viewport) > **Mark as Asset**. Blender renders a preview; **Generate Preview** in the Asset Browser's sidebar makes a new one.
+4. Add a description, an author and **tags** in the asset's sidebar panel (press <kbd>N</kbd> in the Asset Browser).
+5. Save this file **inside** the library folder, e.g. `BlenderAssets/props.blend`.
+6. In any other file, change an area to the **Asset Browser** (the Editor Type menu, shot 1-1), pick your library at the top left, and drag a prop into the viewport. The **Import Method** drop-down in the header decides whether it's linked or appended; **Append (Reuse Data)** is a good default because dragging the same material twice doesn't make duplicates.
+
+</Steps>
+
+Here's the whole round trip in Python: build two props and a material, mark them as assets, save them as a library file, then start a new file and append one prop and link the other, the same as the menu commands do.
+
+<Code file="props_library.py" on="Text Editor > Run Script (it creates a folder BlenderAssets in your home folder)">
+```python
+import bpy, os
+
+library_dir = os.path.join(os.path.expanduser("~"), "BlenderAssets")
+os.makedirs(library_dir, exist_ok=True)
+library_file = os.path.join(library_dir, "props_library.blend")
+
+# 1. make two props and a material, and mark them as assets
+bpy.ops.wm.read_factory_settings(use_empty=True)      # File > New > General, but empty
+brass = bpy.data.materials.new("Brass")
+brass.diffuse_color = (0.78, 0.57, 0.11, 1)            # the viewport colour
+brass.metallic = 1.0
+
+bpy.ops.mesh.primitive_cylinder_add(radius=0.4, depth=1.0, location=(0, 0, 0.5))
+barrel = bpy.context.active_object
+barrel.name = "Barrel"
+
+bpy.ops.mesh.primitive_cube_add(size=0.3, location=(2, 0, 0.15))
+lantern = bpy.context.active_object
+lantern.name = "Lantern"
+lantern.data.materials.append(brass)
+
+for item in (barrel, lantern, brass):
+    item.asset_mark()                                   # right-click > Mark as Asset
+    item.asset_data.tags.new("tavern")
+barrel.asset_data.description = "A plain wooden barrel, 1 m tall"
+
+bpy.ops.wm.save_as_mainfile(filepath=library_file)
+print("Saved library:", library_file)
+
+# 2. a fresh scene that uses the library
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+with bpy.data.libraries.load(library_file, link=False) as (src, dst):   # File > Append
+    dst.objects = ["Barrel"]
+with bpy.data.libraries.load(library_file, link=True) as (src, dst):    # File > Link
+    dst.objects = ["Lantern"]
+
+for obj in bpy.data.objects:
+    bpy.context.scene.collection.objects.link(obj)
+
+for obj in bpy.data.objects:
+    kind = "linked from " + obj.library.name if obj.library else "appended (local copy)"
+    print(f"{obj.name}: {kind}")
+# check: bpy.data.objects['Barrel'].library is None
+# check: bpy.data.objects['Lantern'].library is not None
+# check: bpy.data.materials['Brass'].library is not None
+```
+</Code>
+
+Notice the last check: the linked lantern brought its **Brass** material along, and that's linked too. When you link or append something, everything it uses comes with it.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Textures are bright pink | Missing image files | File > External Data > Find Missing Files; then Make Paths Relative or Pack Resources |
+| A material vanished after reopening | It had zero users | Give it a fake user (shield icon) before saving, or assign it to something |
+| Can't edit a linked object | Linked data is read-only | Make Local (Object > Relations > Make Local) or a Library Override |
+| My assets don't appear in the Asset Browser | File not saved inside the library folder, or not marked | Save the .blend inside the registered folder; check Mark as Asset; press Refresh |
+| The file got huge | Packed images, or orphan data | External Data > Unpack Resources; File > Clean Up > Purge Unused Data |
+| There's a `.blend1` next to my file | Save Versions backup | That's the previous save; rename it to `.blend` to open it |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What is a .blend1 file?', o:['A corrupted file','The previous save, kept as a backup','An auto-save','A linked library'], a:1, w:'Every save keeps the previous version with a numbered extension, controlled by Save Versions.'},
+  {q:'A whole team needs the same character in many scene files, and fixes must reach every file. Append or Link?', o:['Append','Link','Pack','Either; there is no difference'], a:1, w:'Linking refers to one source, so a fix in the library reaches every file that links it.'},
+  {q:'Why do textures turn pink when you open a project on another computer?', o:['Wrong colour space','The image files are missing, because the .blend only stores their paths','The GPU is too old','Eevee is off'], a:1, w:'Images are external unless packed. Use relative paths and copy the folder, or pack the resources.'},
+  {q:'What does a path starting with // mean?', o:['A network drive','Relative to the .blend file\'s folder','A comment','A packed file'], a:1, w:'// is Blender\'s marker for a path relative to the current .blend.'},
+  {q:'Where should an asset file be saved so it shows in the Asset Browser?', o:['Anywhere','Inside a folder registered as an asset library in Preferences','In the Blender install folder','Next to every project'], a:1, w:'Asset libraries are folders listed in Preferences > File Paths; Blender scans .blend files saved inside them.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Recover a lost afternoon
+
+You worked for an hour without saving and Blender crashed. List the places you'd look, in order.
+
+<details>
+<summary>Show a solution</summary>
+
+1. **File > Recover > Auto Save**: Blender writes `<pid>_autosave.blend` (or `<filename>_autosave.blend`) to the temp folder every few minutes, if Auto Save is on. Open the newest one and **Save As** immediately. 2. If you had quit normally rather than crashed, **File > Recover > Last Session** opens `quit.blend`. 3. If the file had been saved at least once, the `.blend1` next to it is the save before that. Afterwards, check Preferences > Save & Load: Auto Save on, Timer 2 minutes.
+</details>
+
+### 2. Share a project that opens anywhere
+
+You need to send a scene with eight image textures to a friend. Make sure it opens with no pink textures, two different ways.
+
+<details>
+<summary>Show a solution</summary>
+
+**Way 1, one file**: File > External Data > **Pack Resources**, save, send the single `.blend`. **Way 2, a folder**: put the textures in a `textures` folder next to the `.blend`, use **Make Paths Relative**, save, and zip the whole project folder. Check before sending: **Report Missing Files** should list nothing. Way 2 keeps the textures editable in other programs; way 1 is harder to break.
+</details>
+
+### 3. A material library
+
+Make an asset library of three materials (painted metal, rubber, wood; plain colours are fine for now) and use them in a new file without duplicates appearing when you drag the same one twice.
+
+<details>
+<summary>Show a solution</summary>
+
+In a new file, add a sphere for each material and make the materials in the Material tab. In the Outliner's **Blender File** view, right-click each material > **Mark as Asset** (materials can be assets without being on an object, but keeping the spheres gives better previews). Save the file in your registered library folder. In another file, open the Asset Browser, choose the library, set **Import Method: Append (Reuse Data)** and drag a material onto an object. Dragging the same material onto a second object reuses the one already appended instead of making `Brass.001`.
+</details>

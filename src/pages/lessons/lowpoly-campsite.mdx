@@ -1,0 +1,306 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Project: a low-poly campsite"
+scene: a
+module: a7
+meta: about 3 hours · after shots 1-1 to 1-6 · 5-question quiz · 3 exercises
+lede: "Time to put Scene 1 together. You'll plan a small scene from above, block it out with primitives, shape the pieces with a handful of Edit Mode moves, give everything flat colours in the low-poly style, light it like a sunset, frame it with a camera and render it. Nothing here is new on its own; the point is doing a whole picture from an empty file to a saved render."
+video: upbLsVptfSE
+videoNote: "Ryan King Art builds a cosy low-poly camping scene. Watch the whole thing for ideas, then build your own campsite with the plan on this page."
+more:
+  - vnXoAfhgu6U
+next:
+  href: lessons/edit-mode/
+  label: "Next: Scene 2, Edit Mode"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Plan first
+
+<Fig name="a7-campsite" wide caption="A top-down plan: ground, a tent, a fire inside a ring of rocks, a log to sit on and trees around the edge. The camera looks across the fire at the tent, low down like a person sitting on the log, and the sun is low behind the trees for warm sunset light." />
+
+**Low-poly** is a style, not a shortcut: simple shapes with few faces, flat shading so each face shows as its own facet, and plain colours instead of textures. It's quick to make, looks clean, and it's the style of many indie games, so the skills transfer straight to game assets. The trick is to keep everything at the same level of simplicity: one detailed object in a low-poly scene looks wrong.
+
+<Callout kind="tip" title="Gather reference">
+Before you start, collect five or six pictures: real campsites, low-poly art you like (search for "low poly campsite"). Note the colours: low-poly scenes often use a small palette, like three greens, two browns, one orange. Shot 2-7 shows how to put reference images right into the viewport.
+</Callout>
+
+## <span class="sec-tag">Step 1</span>Ground and blockout
+
+<Steps title="Block out with primitives">
+
+1. New General file, delete the cube. Set **Properties > Scene > Units** to **Metric**, Unit Scale 1: one Blender unit is one metre.
+2. Ground: Mesh > **Grid**, X and Y subdivisions **20**, size **20 m** (in the Adjust Last Operation panel). In Edit Mode, turn on **Proportional Editing** (<kbd>O</kbd>), select a few vertices near the edge and <kbd>G</kbd> <kbd>Z</kbd> to lift gentle hills; scroll the wheel during the move to change the proportional radius.
+3. Block out every object as a plain primitive first, at the right size and in the right place: a cube for the tent, a cylinder for the fire ring, cylinders for logs, cones for trees. Don't model anything yet. Look through the camera (Numpad <kbd>0</kbd>) and move things until the picture works.
+
+</Steps>
+
+Blocking out first means you discover early that the tent hides the fire or the trees are too small, before you've spent an hour on them.
+
+## <span class="sec-tag">Step 2</span>Shape the pieces
+
+Each piece takes only a few moves (Scene 2 teaches these tools in depth).
+
+<Steps title="Low-poly models">
+
+1. **Tree**: a **Cylinder** with 6 vertices, radius 0.12, depth 1 for the trunk. Then two or three **Cones** with **8** vertices stacked on top, each smaller than the one below. Select all the pieces, <kbd>Ctrl</kbd>+<kbd>J</kbd> to join. Make three tree sizes, then <kbd>Alt</kbd>+<kbd>D</kbd> to plant linked duplicates around the edge, varying rotation and scale.
+2. **Rock**: Mesh > **Ico Sphere**, **Subdivisions 1**. In Edit Mode select all (<kbd>A</kbd>) and use **Mesh > Transform > Randomize** (amount about 0.15) to break the perfect shape. <kbd>S</kbd> <kbd>Z</kbd> `0.6` to flatten. Duplicate (<kbd>Shift</kbd>+<kbd>D</kbd>, real copies this time so each can be randomised differently) into a ring of 9 around the fire.
+3. **Tent**: a **Cylinder** with **3** vertices lying on its side (<kbd>R</kbd> <kbd>X</kbd> `90`, which happens to put one corner on top as the ridge) makes a triangular prism. Scale it to about 2 × 1.6 × 1.4 m and apply scale (<kbd>Ctrl</kbd>+<kbd>A</kbd>).
+4. **Fire**: three **Cones** with 5 vertices, different heights, tilted slightly, in orange and yellow.
+5. **Logs**: **Cylinders** with **6** vertices, rotated to lie down.
+6. Select everything and **Object > Shade Flat** so every face reads as a crisp facet.
+
+</Steps>
+
+## <span class="sec-tag">Step 3</span>Flat colours
+
+<Steps title="A small palette">
+
+1. Make one material per colour, not per object: `Grass`, `Leaves`, `Bark`, `Rock`, `Canvas`, `Flame`. Assign the same material to many objects: in the Material tab, pick it from the browse list instead of clicking **New**.
+2. Keep Roughness high (0.8 to 1) for a soft, matte look.
+3. For the flames, set **Emission Color** to orange and **Emission Strength** to 5 or more. Emission makes a surface glow; in Cycles it also lights its surroundings.
+4. Faster colouring: select several objects, then the one with the material last, and press <kbd>Ctrl</kbd>+<kbd>L</kbd> > **Link Materials**.
+
+</Steps>
+
+## <span class="sec-tag">Step 4</span>Sunset light and camera
+
+<Steps title="Light it">
+
+1. Change the default light to a **Sun** (Light tab). Sun light has no position, only a direction: rotate it so it comes from low behind the trees, about 5° above the horizon. Set **Strength** to 3 and a warm **Color** (orange-pink).
+2. **Angle** controls shadow softness: 2° gives crisp shadows, 10° soft ones.
+3. World colour: a dusty blue at Strength 0.5. It fills the shadows with cool light, and warm sun plus cool shadows is what makes a sunset look like a sunset.
+4. Add a **Point** light inside the fire, orange, 50 W: firelight on the tent and logs.
+
+</Steps>
+
+<Steps title="Frame and render">
+
+1. Camera at sitting height (about 1 m) across the fire from the tent, **Focal Length 35 mm**. Use Lock Camera to View (Sidebar > View) to adjust, then unlock.
+2. In the camera's Object Data tab turn on **Viewport Display > Composition Guides > Thirds** and put the fire on a third line, not dead centre.
+3. Render with EEVEE for speed or Cycles for nicer bounce light. Save as PNG. Then **Save** the .blend too.
+
+</Steps>
+
+## <span class="sec-tag">Step 5</span>The whole campsite in one script
+
+This script builds a version of the scene from nothing: rolling ground, randomised trees and rocks, a tent, a fire with its own light, a sunset sun and a camera, then renders a small test. Run it, then change the numbers and run it again: the `random.seed` line makes the same "random" layout each time until you change the seed.
+
+<Code file="lowpoly_campsite.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, random, os, tempfile
+from math import radians, sin, cos, pi
+
+random.seed(7)                                 # change this for a different layout
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+palette = {}
+def mat(name, rgb, emit=0.0):
+    """One material per colour, shared by every object of that colour."""
+    if name in palette:
+        return palette[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    p = m.node_tree.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = (*rgb, 1)
+    p.inputs["Roughness"].default_value = 0.9
+    if emit:
+        p.inputs["Emission Color"].default_value = (*rgb, 1)
+        p.inputs["Emission Strength"].default_value = emit
+    palette[name] = m
+    return m
+
+def finish(obj, material, name):
+    obj.name = name
+    obj.data.materials.append(material)
+    for poly in obj.data.polygons:             # Shade Flat: every face a crisp facet
+        poly.use_smooth = False
+    return obj
+
+# ground: a 20 m grid with gentle random hills
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=20, y_subdivisions=20, size=20)
+ground = bpy.context.active_object
+for v in ground.data.vertices:
+    d = (v.co.x ** 2 + v.co.y ** 2) ** 0.5
+    if d > 4:                                  # keep the middle flat for the camp
+        v.co.z = random.uniform(0, 0.12 * (d - 4))
+finish(ground, mat("Grass", (0.25, 0.45, 0.15)), "Ground")
+
+def tree(x, y, size):
+    parts = []
+    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.12 * size, depth=1 * size,
+                                        location=(x, y, 0.5 * size))
+    parts.append(finish(bpy.context.active_object, mat("Bark", (0.3, 0.17, 0.08)), "Trunk"))
+    for i, (r, h) in enumerate([(0.9, 1.4), (0.7, 1.2), (0.45, 1.0)]):
+        bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=r * size, depth=h * size,
+                                        location=(x, y, (1.1 + i * 0.6) * size))
+        parts.append(finish(bpy.context.active_object, mat("Leaves", (0.1, 0.35, 0.15)), "Leaves"))
+    for p in parts:
+        p.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()                      # Ctrl+J
+    t = bpy.context.active_object
+    t.name = "Tree"
+    t.rotation_euler.z = random.uniform(0, 2 * pi)
+    return t
+
+for i in range(9):                             # trees in a loose ring around the camp
+    a = i / 9 * 2 * pi + random.uniform(-0.2, 0.2)
+    r = random.uniform(6.5, 8.5)
+    tree(r * cos(a), r * sin(a), random.uniform(1.0, 1.8))
+
+def rock(x, y, s):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=s, location=(x, y, s * 0.3))
+    o = bpy.context.active_object
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.transform.vertex_random(offset=s * 0.3, seed=random.randint(0, 999))   # Mesh > Transform > Randomize
+    bpy.ops.object.mode_set(mode='OBJECT')
+    o.scale.z = 0.6
+    return finish(o, mat("Rock", (0.4, 0.4, 0.42)), "Rock")
+
+fire_x, fire_y = 0.5, 0.5
+for i in range(9):                             # the fire ring
+    a = i / 9 * 2 * pi
+    rock(fire_x + 0.7 * cos(a), fire_y + 0.7 * sin(a), 0.18)
+
+for i, (h, tilt) in enumerate([(0.9, 8), (0.7, -12), (0.55, 18)]):   # flames
+    bpy.ops.mesh.primitive_cone_add(vertices=5, radius1=0.18, depth=h,
+                                    location=(fire_x + 0.1 * (i - 1), fire_y, h / 2))
+    f = finish(bpy.context.active_object, mat("Flame", (1.0, 0.45, 0.05), emit=6), "Flame")
+    f.rotation_euler.y = radians(tilt)
+
+# the tent: a 3-sided cylinder on its side is a triangular prism
+bpy.ops.mesh.primitive_cylinder_add(vertices=3, radius=1, depth=2.2, location=(-1.8, 2.6, 0.5))
+tent = finish(bpy.context.active_object, mat("Canvas", (0.85, 0.45, 0.2)), "Tent")
+tent.rotation_euler = (radians(90), 0, radians(20))   # R X 90 puts one corner on top: the ridge
+tent.scale = (1, 1.1, 1)
+
+# a log to sit on
+bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.2, depth=1.6, location=(2.3, -0.4, 0.2))
+log = finish(bpy.context.active_object, mat("Bark", (0.3, 0.17, 0.08)), "Log")
+log.rotation_euler = (radians(90), 0, radians(70))
+
+# sunset: a low warm sun, a cool world, and firelight
+sun = bpy.data.objects["Light"]
+sun.data.type = 'SUN'
+sun.data.energy = 3
+sun.data.color = (1.0, 0.6, 0.4)
+sun.data.angle = radians(3)
+sun.rotation_euler = (radians(85), 0, radians(-120))    # 85° from straight down = 5° above the horizon
+scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.2, 0.3, 0.5, 1)
+scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.5
+
+fire_light = bpy.data.lights.new("Firelight", 'POINT')
+fire_light.energy = 50
+fire_light.color = (1.0, 0.5, 0.15)
+fire_obj = bpy.data.objects.new("Firelight", fire_light)
+fire_obj.location = (fire_x, fire_y, 0.6)
+scene.collection.objects.link(fire_obj)
+
+# camera: low, across the fire, aimed with Track To at an Empty above the fire
+aim = bpy.data.objects.new("Aim", None)
+aim.location = (-0.4, 1.2, 0.7)
+scene.collection.objects.link(aim)
+cam = bpy.data.objects["Camera"]
+cam.location = (4.2, -3.4, 1.2)            # inside the ring of trees, not in one!
+cam.data.lens = 35
+track = cam.constraints.new('TRACK_TO')
+track.target, track.track_axis, track.up_axis = aim, 'TRACK_NEGATIVE_Z', 'UP_Y'
+
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 16
+scene.render.resolution_x, scene.render.resolution_y = 192, 108      # a quick test; use 1920 x 1080 for real
+out = os.path.join(tempfile.gettempdir(), "campsite.png")
+scene.render.filepath = out
+bpy.ops.render.render(write_still=True)
+print("Trees:", len([o for o in bpy.data.objects if o.name.startswith("Tree")]),
+      "Rocks:", len([o for o in bpy.data.objects if o.name.startswith("Rock")]),
+      "Materials:", len(bpy.data.materials))
+# check: len([o for o in bpy.data.objects if o.name.startswith('Tree')]) == 9
+# check: len([o for o in bpy.data.objects if o.name.startswith('Rock')]) == 9
+# check: os.path.getsize(out) > 1000
+# check: sum(bpy.data.images.load(out).pixels[::4]) / (len(bpy.data.images.load(out).pixels) / 4) > 0.05
+```
+</Code>
+
+<Callout kind="core" title="Why one material per colour">
+Nine trees join their trunk and leaves into one object each, but all nine use the same two materials. In a game engine, fewer materials means fewer **draw calls**, which is a big part of what makes a scene fast (Scene 11). Building the habit now costs nothing.
+</Callout>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Faces look smooth and blobby, not faceted | Shade Smooth or Auto Smooth on | Object > Shade Flat |
+| Everything is orange | The sun colour is too strong and the world too dark | Less saturated sun; a blue world fills the shadows |
+| The fire doesn't glow in EEVEE | Bloom is now a compositor effect | Use Cycles, or add a Glare node (shot 6-6); the Point light still lights the scene |
+| Trees all look identical | Same rotation and scale | Rotate each around Z and vary scale 0.8–1.5 |
+| The ground shows a hard edge in the picture | The camera sees past the plane | Make the ground bigger or move the trees to hide the edge |
+| Rocks look like perfect balls | Subdivisions too high, no randomising | Subdivisions 1, then Randomize in Edit Mode |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Why block out with plain primitives before modelling?', o:['It renders faster','You find composition and scale problems before spending time on details','Blender requires it','It makes UVs'], a:1, w:'Blocking out tests the picture cheaply; details come once the layout works.'},
+  {q:'What makes a low-poly scene look faceted?', o:['Shade Flat','Shade Smooth','More subdivisions','A Bevel modifier'], a:0, w:'Flat shading shows each face as one flat colour, which is the low-poly look.'},
+  {q:'A Sun light at sunset should be…', o:['High and white','Low and warm','Inside the tent','Blue'], a:1, w:'Low sunlight is warm and makes long shadows; a cool world colour fills the shadows.'},
+  {q:'Why give nine trees the same two materials instead of eighteen?', o:['Materials can only be used once','Fewer materials are easier to change and cheaper for game engines','It is required for flat shading','Cycles cannot render many materials'], a:1, w:'Shared materials mean one change updates all, and fewer draw calls in games.'},
+  {q:'What does Emission Strength do on the flames?', o:['Makes them transparent','Makes them glow and, in Cycles, light their surroundings','Makes them metallic','Hides them from the camera'], a:1, w:'Emission makes a surface give off light.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Night time
+
+Turn the sunset scene into night without moving any objects.
+
+<details>
+<summary>Show a solution</summary>
+
+Sun: rotate it high and set a pale blue colour at Strength 0.1 or so (moonlight). World: a very dark blue, Strength 0.2. Firelight: raise to 150–200 W and keep it orange. The flames' emission now dominates, and the warm/cool contrast flips: warm near the fire, cold everywhere else. In Cycles, raise samples a little, because dark scenes lit by small lights are noisier.
+</details>
+
+### 2. Add a detail object at the right level
+
+Add a cooking pot hanging over the fire on a tripod of sticks, keeping the low-poly style.
+
+<details>
+<summary>Show a solution</summary>
+
+Tripod: three **Cylinders** with **5** or **6** vertices, radius 0.03, length 1.5, rotated so their tops meet above the fire (rotate each about 20° outward around a different axis, or rotate one and use the clock trick from shot 1-3 with the 3D cursor above the fire). Pot: a **Cylinder** with **8** vertices; in Edit Mode select the top face and press <kbd>I</kbd> (inset), then <kbd>E</kbd> and move down to hollow it. Use the existing `Rock` or a dark grey `Iron` material, Shade Flat. Keep the vertex counts similar to the trees' so it doesn't look out of place.
+</details>
+
+### 3. Change the script
+
+Make the script plant 15 trees in two rings, and make one in every five trees an autumn tree with orange leaves.
+
+<details>
+<summary>Show a solution</summary>
+
+Give `tree()` a leaf colour parameter and call it in two loops:
+
+```python
+def tree(x, y, size, leaves=("Leaves", (0.1, 0.35, 0.15))):
+    ...
+        parts.append(finish(bpy.context.active_object, mat(*leaves), "Leaves"))
+    ...
+
+n = 0
+for ring_r, count in ((6.5, 7), (9.5, 8)):
+    for i in range(count):
+        a = i / count * 2 * pi + random.uniform(-0.2, 0.2)
+        r = ring_r + random.uniform(-0.5, 0.5)
+        autumn = ("Autumn", (0.85, 0.35, 0.05))
+        tree(r * cos(a), r * sin(a), random.uniform(1.0, 1.8),
+             leaves=autumn if n % 5 == 4 else ("Leaves", (0.1, 0.35, 0.15)))
+        n += 1
+```
+
+Because `mat()` keeps a dictionary of materials by name, all autumn trees share one `Autumn` material. The outer ring at 9.5 m needs the ground to be larger than 20 m, or the trees stand at its edge: change the grid `size` to 26.
+</details>

@@ -42,12 +42,12 @@ class Fig:
         d = f' stroke-dasharray="{dash}"' if dash else ''
         m = ' marker-end="url(#ah)"' if arrow else ''
         return s.add(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{c(stroke)}" stroke-width="{sw}"{d}{m}/>')
-    def path(s, d, stroke='line', sw=1.5, fill='none', arrow=False, dash=None):
+    def path(s, d, stroke='line', sw=1.5, fill='none', arrow=False, dash=None, op=1):
         m = ' marker-end="url(#ah)"' if arrow else ''
         dd = f' stroke-dasharray="{dash}"' if dash else ''
-        return s.add(f'<path d="{d}" fill="{c(fill)}" stroke="{c(stroke)}" stroke-width="{sw}"{m}{dd}/>')
-    def circle(s, x, y, r, fill='none', stroke='line', sw=1.5):
-        return s.add(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{c(fill)}" stroke="{c(stroke)}" stroke-width="{sw}"/>')
+        return s.add(f'<path d="{d}" fill="{c(fill)}" fill-opacity="{op}" stroke="{c(stroke)}" stroke-width="{sw}"{m}{dd}/>')
+    def circle(s, x, y, r, fill='none', stroke='line', sw=1.5, op=1):
+        return s.add(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{c(fill)}" fill-opacity="{op}" stroke="{c(stroke)}" stroke-width="{sw}"/>')
     def box(s, x, y, w, h, label, col='c', size=13, sub=None, fill_op=.12, weight=700):
         s.rect(x, y, w, h, fill=col, stroke=col, op=fill_op)
         ty = y + h / 2 + size * .35 - (size * .7 if sub else 0)

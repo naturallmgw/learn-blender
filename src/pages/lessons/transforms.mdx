@@ -1,0 +1,223 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Objects, transforms and the 3D cursor"
+scene: a
+module: a3
+meta: about 1.5 hours · after shot 1-2 · 5-question quiz · 3 exercises
+lede: "Every object in Blender has a location, a rotation and a scale, measured from its origin. You'll add objects, move, rotate and scale them with G, R and S, lock them to an axis, type exact numbers, choose what they turn around, use the 3D cursor as a placing tool, fix origins, apply scale before it causes trouble, and snap things together. You'll finish with a snowman and a row of street lamps placed exactly."
+video: IJdGOroNtFQ
+videoNote: "Blender Cubed explains the 3D cursor and the object origin, the two ideas beginners mix up most. This page covers them along with G, R, S, snapping and applying transforms."
+next:
+  href: lessons/outliner-collections/
+  label: "Next: selection, the Outliner and collections"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Origin, transform and cursor
+
+<Fig name="a3-transforms" wide caption="The orange dot is the cube's <b>origin</b>: its location is the origin's position. Pressing <b>G</b>, then <b>X</b>, then typing <b>3</b> and pressing <b>Enter</b> moves it exactly 3 m along the red X axis. The red and white ring is the <b>3D cursor</b>, a marker where new objects appear." />
+
+Three numbers describe where an object is and how it sits:
+
+| Property | Meaning | Shortcut | Reset |
+|---|---|---|---|
+| **Location** | Where the origin is, in metres from the world centre | <kbd>G</kbd> (grab) | <kbd>Alt</kbd>+<kbd>G</kbd> |
+| **Rotation** | How it's turned around X, Y and Z, in degrees | <kbd>R</kbd> | <kbd>Alt</kbd>+<kbd>R</kbd> |
+| **Scale** | How much it's stretched along each axis (1 = original size) | <kbd>S</kbd> | <kbd>Alt</kbd>+<kbd>S</kbd> |
+
+Blender's world is **Z up**: X is red and points right in the front view, Y is green and points away from you, Z is blue and points up. (Unity is Y up; Scene 11 deals with converting.)
+
+## <span class="sec-tag">Step 1</span>Adding objects
+
+<Steps title="Add a few">
+
+1. Mouse over the viewport, <kbd>Shift</kbd>+<kbd>A</kbd> > **Mesh** > **UV Sphere**. It appears **at the 3D cursor**.
+2. At the bottom left, a panel appears: **Adjust Last Operation**. Open it to set the sphere's segments, rings, radius and location *before* you do anything else. Once you do another operation the panel changes to that one. <kbd>F9</kbd> brings it back as a floating panel.
+3. Add a **Cylinder** and a **Monkey** too. Delete an object with <kbd>X</kbd> > **Delete** (or <kbd>Delete</kbd>).
+
+</Steps>
+
+## <span class="sec-tag">Step 2</span>G, R and S, the modal way
+
+The fastest way to transform is from the keyboard. With an object selected and the mouse over the viewport:
+
+<Steps title="Move, then lock, then type">
+
+1. Press <kbd>G</kbd> and move the mouse: the object follows freely. Left-click or <kbd>Enter</kbd> confirms; right-click or <kbd>Esc</kbd> cancels and puts it back.
+2. Press <kbd>G</kbd>, then <kbd>Z</kbd>: now it only moves up and down, and a blue line shows the axis. Press <kbd>Z</kbd> again to use the object's own (local) Z instead of the world's.
+3. Press <kbd>G</kbd>, <kbd>Shift</kbd>+<kbd>Z</kbd>: it moves in X and Y but never in Z, which is how you slide something along the floor.
+4. Press <kbd>G</kbd>, <kbd>X</kbd>, type `3`, <kbd>Enter</kbd>: exactly 3 m along X. Type `-3` to go the other way. Hold <kbd>Ctrl</kbd> while moving to snap in whole steps, <kbd>Shift</kbd> for fine control.
+5. <kbd>R</kbd> <kbd>Z</kbd> `45` <kbd>Enter</kbd> turns 45° around Z. Pressing <kbd>R</kbd> twice gives a free **trackball** rotation.
+6. <kbd>S</kbd> `2` <kbd>Enter</kbd> doubles the size. <kbd>S</kbd> <kbd>Z</kbd> `0.5` squashes it to half height. <kbd>S</kbd> <kbd>X</kbd> `-1` mirrors it along X.
+
+</Steps>
+
+You can also use the **Move**, **Rotate** and **Scale** tools in the Toolbar, which show gizmo handles to drag, or type numbers straight into the Sidebar's **Item** tab (<kbd>N</kbd>). In any number field you can type maths: `2*3`, `1.5m+20cm` or `360/12`.
+
+<Callout kind="tip" title="Mouse distance matters">
+For R and S, where you start the mouse sets how fine the control is. Start far from the object and small mouse moves make small changes. Starting right on top of the object makes it jump wildly.
+</Callout>
+
+## <span class="sec-tag">Step 3</span>Pivot points and the 3D cursor
+
+When you rotate or scale several things, they turn around the **Pivot Point** set in the header (or the <kbd>.</kbd> period pie menu):
+
+| Pivot | Rotates or scales around |
+|---|---|
+| **Median Point** (default) | The middle of everything selected |
+| **Individual Origins** | Each object's own origin: each one spins in place |
+| **3D Cursor** | The cursor, wherever you put it |
+| **Active Element** | The active (last selected) object |
+| **Bounding Box Center** | The centre of the selection's bounding box |
+
+The **3D cursor** is a placing tool. <kbd>Shift</kbd>+right-click puts it on a surface where you click (drag to slide it). <kbd>Shift</kbd>+<kbd>S</kbd> opens the snap pie: **Cursor to Selected**, **Cursor to World Origin**, **Selection to Cursor** and **Cursor to Active**. A classic use: put the cursor on a table top, then add a mug: it appears on the table.
+
+## <span class="sec-tag">Step 4</span>Origins and applying transforms
+
+The **origin** (the small orange dot) is where an object's location is measured from and what it rotates around by default. A door's origin should be on its hinge side so it swings properly.
+
+- **Object > Set Origin > Origin to Geometry** puts the origin in the middle of the mesh.
+- **Origin to 3D Cursor** puts it wherever the cursor is: snap the cursor to a hinge edge first, then use this.
+- **Origin to Geometry Bottom**? There's no such menu item, but you can get it: in Edit Mode select the bottom faces, <kbd>Shift</kbd>+<kbd>S</kbd> > **Cursor to Selected**, back in Object Mode **Set Origin > Origin to 3D Cursor**.
+- In the header's **Options** menu, **Affect Only: Origins** lets you move the origin with <kbd>G</kbd> directly.
+
+**Applying** transforms (<kbd>Ctrl</kbd>+<kbd>A</kbd>) bakes the current rotation or scale into the mesh and resets the object to rotation 0, scale 1, while it looks the same. Apply **Scale** before you bevel, add modifiers, use physics, unwrap or export to a game engine. A cube scaled to 3 × 1 × 1 but not applied gets stretched bevels, uneven solidify thickness and wrong physics mass, and arrives in Unity or Unreal with odd scale values.
+
+<Callout kind="warn" title="Unapplied scale is the number-one beginner bug">
+If a modifier, bevel or simulation looks wrong only on one object, look at its scale in the Sidebar. If it isn't 1, 1, 1, press <kbd>Ctrl</kbd>+<kbd>A</kbd> > **Scale** and try again.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Snapping
+
+Turn on snapping with the magnet icon in the header (or hold <kbd>Ctrl</kbd> while moving). The drop-down next to it chooses **Snap To**: **Increment** (grid steps), **Vertex**, **Edge**, **Face** (with **Align Rotation to Target** to stand objects on a slope) and **Volume**. **Snap Base** chooses which point of the moving object snaps: **Closest**, **Center**, **Median** or **Active**. In 5.x you can also press <kbd>B</kbd> during a move to pick the exact point on your object that should snap.
+
+## <span class="sec-tag">Step 6</span>Build it: a snowman and street lamps
+
+<Steps title="Snowman by numbers">
+
+1. New file, delete the cube. <kbd>Shift</kbd>+<kbd>A</kbd> > Mesh > **UV Sphere**, radius **1 m**, location Z **1**. That's the bottom ball sitting on the floor.
+2. Add another sphere, radius **0.7**, Z **2.5** (1 + 1 + 0.7 − a little overlap). A third: radius **0.45**, Z **3.55**.
+3. Nose: Mesh > **Cone**, radius 1 **0.08**, depth **0.5**. <kbd>R</kbd> <kbd>X</kbd> `90` <kbd>Enter</kbd>, then <kbd>G</kbd> <kbd>Y</kbd> `-0.5`, <kbd>G</kbd> <kbd>Z</kbd> `3.55`. (The front view, Numpad <kbd>1</kbd>, looks along +Y, so −Y is toward you.)
+4. Select all the parts and **Object > Shade Smooth**.
+
+</Steps>
+
+<Steps title="A row of lamps with snapping">
+
+1. Add a **Cylinder** radius 0.06, depth 3, location Z 1.5: the post. Add a **UV Sphere** radius 0.2 at Z 3.1: the lamp.
+2. Select both, <kbd>Ctrl</kbd>+<kbd>J</kbd> to join them into one object, then **Set Origin > Origin to 3D Cursor** with the cursor at the world origin, so the origin is at the foot of the post.
+3. <kbd>Shift</kbd>+<kbd>D</kbd> duplicates and starts a move: press <kbd>X</kbd>, type `4`, <kbd>Enter</kbd>. Then <kbd>Shift</kbd>+<kbd>R</kbd> (**Repeat Last**) three times makes three more, each 4 m further along.
+
+</Steps>
+
+The same snowman and lamps from Python, so you can see that every number you typed is just a property:
+
+<Code file="snowman_and_lamps.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians
+
+# start clean: remove the default cube
+cube = bpy.data.objects.get("Cube")
+if cube:
+    bpy.data.objects.remove(cube)
+
+def ball(radius, z, name):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=radius, location=(0, 0, z))
+    obj = bpy.context.active_object
+    obj.name = name
+    bpy.ops.object.shade_smooth()
+    return obj
+
+ball(1.0, 1.0, "Snow_Bottom")
+ball(0.7, 2.5, "Snow_Middle")
+head = ball(0.45, 3.55, "Snow_Head")
+
+bpy.ops.mesh.primitive_cone_add(radius1=0.08, depth=0.5, location=(0, -0.55, 3.55))
+nose = bpy.context.active_object
+nose.name = "Snow_Nose"
+nose.rotation_euler.x = radians(90)        # R X 90: point the tip toward -Y (the front view)
+
+# one lamp post with its origin at the foot, then copies 4 m apart along X
+bpy.context.scene.cursor.location = (0, 0, 0)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.06, depth=3, location=(3, 2, 1.5))
+post = bpy.context.active_object
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.2, location=(3, 2, 3.1))
+lamp_ball = bpy.context.active_object
+post.select_set(True)
+bpy.context.view_layer.objects.active = post
+bpy.ops.object.join()                      # Ctrl+J: the post is the active object, the ball joins it
+bpy.context.scene.cursor.location = (3, 2, 0)
+bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+post.name = "Lamp"
+
+for i in range(1, 4):
+    copy = post.copy()                     # a full duplicate shares nothing it shouldn't...
+    copy.data = post.data.copy()           # ...so copy the mesh too (Shift+D does both)
+    copy.location.x += 4 * i
+    bpy.context.collection.objects.link(copy)
+
+lamps = [o for o in bpy.data.objects if o.name.startswith("Lamp")]
+print(len(lamps), "lamps at x =", sorted(round(o.location.x, 2) for o in lamps))
+# check: len(lamps) == 4 and sorted(round(o.location.x) for o in lamps) == [3, 7, 11, 15]
+# check: abs(bpy.data.objects['Lamp'].location.z) < 1e-6
+# check: abs(bpy.data.objects['Snow_Nose'].rotation_euler.x - radians(90)) < 1e-6
+```
+</Code>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| New objects appear somewhere odd | The 3D cursor was moved | <kbd>Shift</kbd>+<kbd>S</kbd> > Cursor to World Origin, or <kbd>Shift</kbd>+<kbd>C</kbd> (also frames all) |
+| An object rotates around a strange point | Its origin is elsewhere, or the pivot is the 3D cursor | Check the pivot point menu; Set Origin > Origin to Geometry |
+| Bevels or Solidify are uneven on one object | Unapplied scale | <kbd>Ctrl</kbd>+<kbd>A</kbd> > Scale |
+| Typed numbers do nothing | The mouse left the viewport during the move | Keep the mouse over the viewport until you press Enter |
+| The object won't move at all | Its transform is locked (the padlocks in the Sidebar) or it's a linked object | Unlock in Sidebar > Item |
+| Rotation numbers look strange (like 359.99°) | Rounding after free rotation | Type exact values in the Sidebar, or <kbd>Alt</kbd>+<kbd>R</kbd> and rotate again by typing |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which keys move an object exactly 2 m up?', o:['G 2 Z Enter','G Z 2 Enter','S Z 2 Enter','R Z 2 Enter'], a:1, w:'Press G to grab, Z to lock to the Z axis, type 2, then confirm. (Blender also accepts the number before the axis, but G Z 2 is the habit to learn.)'},
+  {q:'Where do newly added objects appear?', o:['At the world origin, always','At the 3D cursor','At the selected object','Where the mouse is'], a:1, w:'New objects go to the 3D cursor. Move it with Shift+right-click or the Shift+S pie.'},
+  {q:'A door should swing on its hinge. What do you change?', o:['Its scale','Its origin','The pivot to Median Point','Its material'], a:1, w:'Objects rotate around their origin; put the origin on the hinge edge.'},
+  {q:'Why apply scale before adding a Bevel modifier?', o:['It renders faster','Unapplied scale stretches the bevel unevenly','Bevel needs scale 0','It moves the origin'], a:1, w:'Modifiers work in the mesh\'s own space, so a non-uniform object scale distorts them.'},
+  {q:'You press G then Shift+Z. How can the object move?', o:['Only along Z','In X and Y but not Z','Not at all','Only along the view'], a:1, w:'Shift + an axis excludes that axis, leaving the other two.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A clock face
+
+Make twelve small cubes arranged in a circle of radius 3 m, like the hours on a clock, without calculating any positions by hand.
+
+<details>
+<summary>Show a solution</summary>
+
+Add a cube, scale it small (<kbd>S</kbd> `0.2`), and move it to the top of the circle: <kbd>G</kbd> <kbd>Y</kbd> `3`. Leave the 3D cursor at the world origin and set **Pivot Point: 3D Cursor**. Now double it up: <kbd>Shift</kbd>+<kbd>D</kbd>, then press <kbd>R</kbd> (a move can switch to a rotation), <kbd>Z</kbd> `30` <kbd>Enter</kbd>: two cubes. Select both, <kbd>Shift</kbd>+<kbd>D</kbd> <kbd>R</kbd> <kbd>Z</kbd> `60`: four. Select all four, <kbd>Shift</kbd>+<kbd>D</kbd> <kbd>R</kbd> <kbd>Z</kbd> `120`: eight. Finally select the first four and <kbd>Shift</kbd>+<kbd>D</kbd> <kbd>R</kbd> <kbd>Z</kbd> `240`: twelve, every 30°. (Scene 3's Array modifier with an empty does the same non-destructively.)
+</details>
+
+### 2. Fix a stretched crate
+
+You scaled a cube to 2 × 1 × 1 for a crate, added a **Bevel** modifier, and the bevels are fat on the ends and thin on the long sides. Fix it without starting again.
+
+<details>
+<summary>Show a solution</summary>
+
+The object scale is (2, 1, 1), so the bevel width is being scaled differently in X. Select the crate, <kbd>Ctrl</kbd>+<kbd>A</kbd> > **Scale**. The scale becomes (1, 1, 1), the mesh itself is now 4 m long, and the bevel becomes even everywhere. Check in the Sidebar's Item tab: **Dimensions** still reads 4 × 2 × 2 m.
+</details>
+
+### 3. Lamp posts along a slope
+
+Your street climbs a hill (a plane rotated 10° around X). Place lamp posts on it so they stand upright but sit exactly on the surface.
+
+<details>
+<summary>Show a solution</summary>
+
+Make sure each post's origin is at its foot (Step 6). Turn on snapping, **Snap To: Face**, **Snap Base: Active** or **Closest**, and leave **Align Rotation to Target** **off**, because lamps should stand vertically, not tilt with the hill. Press <kbd>G</kbd> and move each post over the slope: its foot snaps onto the surface. If you wanted trees growing straight out of the ground at right angles (like on a cliff), you'd turn Align Rotation on instead.
+</details>
