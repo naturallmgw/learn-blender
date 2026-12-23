@@ -1,0 +1,233 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "UV unwrapping"
+scene: d
+module: d1
+meta: about 2 hours · after Scene 2 · 5-question quiz · 3 exercises
+lede: "A texture is a flat picture; a model is a 3D surface. UVs are the map that says which point of the picture lands on which point of the surface. You'll learn what U and V are, use the UV Editing workspace, mark seams and Unwrap, try Smart UV Project and the cube and cylinder projections, check for stretching with a checker texture and the stretch overlay, and pin vertices with Live Unwrap on. Then you'll unwrap a crate and a barrel with no stretching at all."
+video: LqJGD6yjlDE
+videoNote: "Marking seams and unwrapping, shown slowly for beginners. This page adds the checker test, projections and a script that measures stretching."
+next:
+  href: lessons/uv-layout/
+  label: "Next: UV layout for games"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Cut, then flatten
+
+<Fig name="d1-seams" wide caption="Mark seams (red) where the box may be cut, then Unwrap lays the faces flat as a net in the UV Editor. The checker squares stay square on every face, which means no stretching. The green edge isn't a seam, so the lid stays joined to the front." />
+
+**U** and **V** are just the names for the picture's horizontal and vertical axes (X, Y and Z were taken), running from 0 to 1 across the image. Each corner of each face (each *loop*) stores a U,V position. Groups of faces that stay joined in the UV map are called **islands**.
+
+## <span class="sec-tag">Step 1</span>The UV Editing workspace
+
+Click the **UV Editing** tab: the **UV Editor** on the left, the 3D viewport in Edit Mode on the right. Only selected faces show in the UV Editor (turn on **UV Sync Selection**, the two-arrows icon, to see all and select in both at once). In the UV Editor, <kbd>G</kbd>, <kbd>R</kbd>, <kbd>S</kbd> move islands and vertices, <kbd>L</kbd> selects an island under the mouse, and <kbd>A</kbd> selects all.
+
+Every new primitive already has a UV map (Object Data > **UV Maps**), but rarely the one you want.
+
+## <span class="sec-tag">Step 2</span>Seams and Unwrap
+
+1. In Edge select mode, select the edges to cut, then <kbd>U</kbd> > **Mark Seam** (or right-click > Mark Seam). They turn red. **Clear Seam** removes them.
+2. Select all faces and <kbd>U</kbd> > **Unwrap**. Blender flattens each region between seams, trying to keep angles and areas true.
+3. **Angle Based** is the default method; **Conformal** suits simple shapes; **Minimum Stretch** (newer) evens out areas.
+
+Good places for seams: where nobody looks (the underside, the back, inside a fold), along hard edges where the texture would change anyway, and around parts that are naturally separate pieces. Every seam is a place where the texture may show a line, so hide them, but every closed shape needs enough cuts to lie flat.
+
+<Callout kind="tip" title="Seams from hard edges">
+For hard-surface models, select edges by angle (Select > Select Sharp Edges) and mark them as seams in one go. Or use Smart UV Project, which does a similar thing automatically.
+</Callout>
+
+## <span class="sec-tag">Step 3</span>Projections
+
+| <kbd>U</kbd> menu option | What it does | Use for |
+|---|---|---|
+| **Smart UV Project** | Splits by an **Angle Limit**, no seams needed | Hard-surface props, quick results, lightmaps |
+| **Cube Projection** | Projects from six sides | Boxes, walls, buildings |
+| **Cylinder Projection** | Wraps around an axis | Pipes, columns (from the right view) |
+| **Sphere Projection** | Wraps like a globe | Balls, planets |
+| **Project from View** | Flattens what the viewport shows | Flat panels, a face from the front |
+| **Follow Active Quads** | Lays a grid of quads out straight from the active one | Belts, roads, ropes |
+
+## <span class="sec-tag">Step 4</span>Checking for stretching
+
+- **Checker texture**: in the UV Editor, **Image > New**, Generated Type **UV Grid** or **Color Grid**. Put it in the material's Base Color (shot 5-1 has the details, or use the script). Squares that turn into rectangles or diamonds mean stretching; squares of different sizes on different parts mean uneven texel density (next shot).
+- **Stretch overlay**: in the UV Editor's **Overlays** menu, **Display Stretch** colours each face blue (good) to red (badly stretched), by **Area** or **Angle**.
+- **Pinning**: select UV vertices and <kbd>P</kbd> to pin them; the next Unwrap keeps them where they are. With **Live Unwrap** (UV menu) on, moving pinned vertices reshapes the rest live: handy for straightening a strip.
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="Crate">
+
+1. A cube for the crate (or your tavern crate from shot 2-8).
+2. Mark seams down the four vertical corners and along three of the four top edges (the lid stays hinged on the fourth).
+3. Select all, Unwrap. Apply the checker: every square should be square.
+
+</Steps>
+
+<Steps title="Barrel">
+
+1. A cylinder with 24 sides.
+2. Mark seams around both caps (Alt+click each rim) and down one straight line on the side, at the back.
+3. Unwrap: two discs and one long rectangle. A wood-plank texture runs straight along it.
+
+</Steps>
+
+The script builds both with a checker material, and compares the barrel with Smart UV Project. Its `stretch` function measures how much each face's UV area differs from its real area, after scaling to match overall; 0 means perfectly even:
+
+<Code file="unwrap_crate_barrel.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, bmesh
+from math import radians
+from statistics import mean, pstdev
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+def edit(obj):
+    bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode='EDIT')
+
+def stretch(obj):
+    """How much each face's UV area differs from its 3D area, after scaling to match overall."""
+    bm = bmesh.new(); bm.from_mesh(obj.data)
+    uv = bm.loops.layers.uv.active
+    ratios = []
+    for f in bm.faces:
+        pts = [l[uv].uv for l in f.loops]
+        a = 0.5 * abs(sum(pts[i].x * pts[i - 1].y - pts[i - 1].x * pts[i].y for i in range(len(pts))))
+        ratios.append(a / f.calc_area())
+    bm.free()
+    return pstdev(ratios) / mean(ratios)       # 0 means every face is scaled the same
+
+# ---- a checker image to judge stretching by eye
+checker = bpy.data.images.new("Checker", 1024, 1024)
+checker.generated_type = 'UV_GRID'
+mat = bpy.data.materials.new("M_Checker")
+tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
+tex.image = checker
+mat.node_tree.links.new(tex.outputs["Color"], mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+
+# ---- crate: seams down all four corners and along three top edges, like a cardboard box net
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.5))
+crate = bpy.context.active_object
+crate.name = "Crate"
+crate.data.materials.append(mat)
+edit(crate)
+bm = bmesh.from_edit_mesh(crate.data)
+for e in bm.edges:
+    a, b = e.verts
+    vertical = abs(a.co.z - b.co.z) > 0.5
+    top_edge = a.co.z > 0.4 and b.co.z > 0.4
+    lid_hinge = top_edge and a.co.y < 0 and b.co.y < 0    # the lid stays joined along the front
+    e.seam = vertical or (top_edge and not lid_hinge)
+bmesh.update_edit_mesh(crate.data)
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0.02)
+bpy.ops.object.mode_set(mode='OBJECT')
+crate_seams = sum(e.use_seam for e in crate.data.edges)
+
+# ---- barrel: seams around both caps and one straight line down the side
+bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.4, depth=1, location=(2, 0, 0.5))
+barrel = bpy.context.active_object
+barrel.name = "Barrel"
+barrel.data.materials.append(mat)
+edit(barrel)
+bm = bmesh.from_edit_mesh(barrel.data)
+for e in bm.edges:
+    a, b = e.verts
+    cap_rim = abs(a.co.z - b.co.z) < 1e-4
+    side_line = not cap_rim and abs(a.co.y) < 1e-4 and a.co.x > 0
+    e.seam = cap_rim or side_line
+bmesh.update_edit_mesh(barrel.data)
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0.02)
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# ---- for comparison: the same barrel with Smart UV Project, no seams needed
+bpy.ops.object.duplicate()
+smart = bpy.context.active_object
+smart.name = "Barrel_Smart"
+edit(smart)
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.uv.smart_project(angle_limit=radians(66), island_margin=0.02)
+bpy.ops.object.mode_set(mode='OBJECT')
+
+print(f"Crate: {crate_seams} seams; stretch {stretch(crate):.3f}")
+print(f"Barrel with seams: stretch {stretch(barrel):.3f}; Smart UV Project: {stretch(smart):.3f}")
+# check: crate_seams == 7
+# check: stretch(crate) < 0.05 and stretch(barrel) < 0.05
+# check: all(0 <= l.uv.x <= 1 and 0 <= l.uv.y <= 1 for l in barrel.data.uv_layers.active.data)
+```
+</Code>
+
+Both seam-based unwraps measure 0: a box and a cylinder can be opened out exactly flat. Smart UV Project still works, but it scales its islands to fill the square, so the barrel's sides and caps end up at different sizes, which the checker would show as squares of different sizes.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| UV Editor is empty | Not in Edit Mode, or no faces selected | Tab into Edit Mode; select all; or UV Sync Selection |
+| The unwrap is a tangled mess | Not enough seams for the shape to lie flat | Add seams so every part can open out |
+| The texture is stretched on one side | Unapplied scale | Ctrl+A > Scale, then unwrap again |
+| One face is a thin sliver | A seam missing or one too many | Check seams around that face; Display Stretch |
+| Unwrap ignores the seams | Unwrap run on Smart UV Project by mistake, or seams cleared | U > Unwrap (not Smart UV Project) |
+| Texture lines don't match across a seam | Islands at different scales or angles | Average Islands Scale; rotate islands to line up |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What are U and V?', o:['Two kinds of vertex','The horizontal and vertical axes of the texture image','Two render engines','Undo and Redo'], a:1, w:'They\'re the image\'s axes, named so they aren\'t confused with X, Y, Z.'},
+  {q:'Which key opens the UV unwrap menu in Edit Mode?', o:['V','U','W','Y'], a:1, w:'U opens the UV Mapping menu.'},
+  {q:'A checker\'s squares look like long rectangles on one face. What does it mean?', o:['The texture is too small','That face is stretched in the UVs','The normals are flipped','It\'s fine'], a:1, w:'Distorted checker squares mean UV stretching.'},
+  {q:'Which projection needs no seams and splits by angle?', o:['Unwrap','Smart UV Project','Follow Active Quads','Project from View'], a:1, w:'Smart UV Project cuts wherever the angle between faces passes the limit.'},
+  {q:'What does pinning (P) do?', o:['Deletes vertices','Keeps those UV vertices fixed on the next unwrap','Marks a seam','Packs islands'], a:1, w:'Pinned UVs stay put, and Live Unwrap reshapes the rest around them.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A mug
+
+Unwrap the tavern mug from shot 2-8 (body, inside, base and handle) with seams in places a drinker wouldn't look.
+
+<details>
+<summary>Show a solution</summary>
+
+Body: a vertical seam behind the handle, plus rings where the outside meets the rim and the base. Inside: its own island, cut by a ring at the rim and a vertical seam continuing the outer one. Base: a ring around the bottom edge so the base is a disc. Handle: a seam along the inner (hidden) side so it unwraps as a long strip, then **Follow Active Quads** or pin and straighten. Check with the checker; every island should show squares of similar size.
+</details>
+
+### 2. Straighten a ring
+
+After unwrapping the barrel, its side strip comes out slightly curved. Make it perfectly straight.
+
+<details>
+<summary>Show a solution</summary>
+
+In the UV Editor, select one face on the strip, make it the active face, and use <kbd>U</kbd> > **Follow Active Quads** (in the 3D viewport with all side faces selected and that one active). The whole strip lines up with the active quad's grid. Or: select the strip's top row of UV vertices, <kbd>S</kbd> <kbd>Y</kbd> <kbd>0</kbd> to flatten them into a line, pin them (<kbd>P</kbd>), do the same for the bottom row, and Unwrap again.
+</details>
+
+### 3. Report the seams
+
+Write a script that prints how many seams and UV islands the active mesh has.
+
+<details>
+<summary>Show a solution</summary>
+
+Seams are on the edges; islands come from `bpy_extras.mesh_utils`:
+
+```python
+import bpy
+from bpy_extras.mesh_utils import mesh_linked_uv_islands
+obj = bpy.context.active_object
+seams = sum(e.use_seam for e in obj.data.edges)
+islands = mesh_linked_uv_islands(obj.data)
+print(f"{obj.name}: {seams} seams, {len(islands)} UV islands")
+```
+
+Run it in Object Mode, because Edit Mode changes aren't written to `obj.data` until you leave it. The crate gives 7 seams and 1 island; the barrel 49 seams (two rims of 24 and one side line) and 3 islands.
+</details>

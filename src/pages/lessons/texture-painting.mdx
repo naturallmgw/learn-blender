@@ -1,0 +1,232 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Texture painting"
+scene: d
+module: d3
+meta: about 2½ hours · after shot 4-2 · 5-question quiz · 3 exercises
+lede: "Blender can paint straight onto a model, like painting a miniature. You'll set up Texture Paint mode and a texture slot (the image you paint on), learn the paint brushes and the settings that decide where paint lands, paint in the 3D view and in the Image Editor, use stencils, clone and masks, and above all save and pack your images so you don't lose the work. The build is a hand-painted stylised sword."
+video: 7kSRXnAi7uA
+videoNote: "A detailed beginner's guide to texture painting in Blender 5.1, which works the same way in 5.3. This page adds the setup by script and the saving rules."
+next:
+  href: lessons/baking/
+  label: "Next: baking, high poly to low poly"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Paint goes into the image
+
+<Fig name="d3-paint" wide caption="A dab of paint on the blade in the 3D view lands on the blade's island in the image, because the UVs connect the two. Without good UVs (shots 4-1 and 4-2) painting smears or lands in the wrong place." />
+
+The **Texture Paint** workspace shows the 3D view in **Texture Paint** mode on the right and the **Image Editor** on the left showing the image you're painting into. Strokes in either one appear in both.
+
+## <span class="sec-tag">Step 1</span>Something to paint on
+
+1. Make sure the model has UVs and no overlapping islands where you'll paint differently.
+2. In the tool settings (the **Texture Slots** panel in the header or sidebar), with **Mode: Material**, click **+** and choose **Base Color**. Give it a name, a size (1024 or 2048) and a starting colour, and Blender creates the image *and* wires an Image Texture node into the material for you.
+3. For a stylised look, set the material's Roughness high and Metallic 0 for now; the colour does all the work.
+
+## <span class="sec-tag">Step 2</span>Brushes and controls
+
+| Brush | Does |
+|---|---|
+| **Draw** (the paint brushes) | Lays down colour; hard or soft edged |
+| **Soften** | Blurs what's there |
+| **Smear** | Drags colour along the stroke |
+| **Clone** | Copies from one place to another (set the source with <kbd>Ctrl</kbd>+click in the 3D view) |
+| **Fill** | Fills an area with a colour or gradient |
+| **Mask** | Paints a mask that protects areas from paint |
+
+| Key | Does |
+|---|---|
+| <kbd>F</kbd> / <kbd>Shift</kbd>+<kbd>F</kbd> | Radius / strength |
+| <kbd>S</kbd> | Sample the colour under the mouse |
+| <kbd>X</kbd> | Swap foreground and background colours |
+| <kbd>Ctrl</kbd> while painting | Paint with the secondary colour |
+| <kbd>E</kbd> | Stroke method (Space, Line, Dots, Airbrush) |
+
+**Blend** modes change how a stroke combines with what's there: **Mix** (normal), **Multiply** (darken, for shadows and dirt), **Screen** and **Add** (lighten, for highlights), **Overlay**.
+
+## <span class="sec-tag">Step 3</span>Where the paint lands
+
+In the brush's **Options** (projection painting):
+
+- **Occlude**: paint only the surface you can see, not the faces behind it.
+- **Backface Culling**: don't paint faces pointing away from you.
+- **Normal Falloff**: fade paint on surfaces that face away at a steep angle, so a dab on a curved surface doesn't stretch.
+- **Bleed**: paints a few pixels beyond each island's edge, so seams don't show a thin line.
+
+**Face Selection Masking** (the cube icon in the header) limits painting to faces you've selected in Edit Mode: select the blade's edge faces, turn it on, and you can't spill onto the flat sides.
+
+## <span class="sec-tag">Step 4</span>Stencils and the Image Editor
+
+- **Texture on a brush**: in the brush's **Texture** panel, pick an image texture; with **Mapping: Stencil** it overlays the screen. Right-drag moves it, <kbd>Shift</kbd>+right-drag scales, <kbd>Ctrl</kbd>+right-drag rotates. Paint through it to stamp a logo, a rune or wood grain.
+- **Painting in 2D**: set the Image Editor's mode (top left) to **Paint** and paint directly on the flat image, handy for straight lines along a UV island.
+- **External editor**: Image > **Edit Externally** opens the image in Krita or Photoshop (set the path in Preferences > File Paths); reload with **Image > Reload** (<kbd>Alt</kbd>+<kbd>R</kbd>).
+
+<Callout kind="warn" title="Save your images separately">
+Painted images live in memory, **not** in the .blend, until you save or pack them. Saving the .blend alone doesn't save the paint. Use **Image > Save** (<kbd>Alt</kbd>+<kbd>S</kbd>) in the Image Editor, or **File > External Data > Pack Resources** to put images inside the .blend. Blender warns about unsaved images when you quit, but don't rely on it.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it: a stylised sword
+
+<Steps title="Base">
+
+1. Model a simple sword (blade, guard, grip, pommel), join, apply scale, unwrap with Smart UV Project or seams.
+2. Add a **Base Color** texture slot, 1024 px, a mid grey-brown.
+3. Fill each part with a flat colour: use **Face Selection Masking** to fill the blade grey-blue, the guard and pommel brass, the grip leather red.
+
+</Steps>
+
+<Steps title="Shading by hand">
+
+1. **Multiply** blend, a soft brush with a darker colour: shadow under the guard and in the grip wraps.
+2. **Screen** or **Add**, a hard brush: bright highlights along the blade's edges and the top of the guard.
+3. **Line** stroke (<kbd>E</kbd>): a straight fuller line down the middle of the blade.
+4. Small details: scratches with a thin hard brush, a rune through a stencil, worn brass on the edges.
+5. **Image > Save As** `Sword_BaseColor.png`, then save the .blend.
+
+</Steps>
+
+The script makes the sword, unwraps it, creates and wires the image exactly as a Base Color slot does, then "paints" by writing pixels: a cool grey on every blade face with a bright 3-pixel rim, found through the UVs. Then it saves and packs the image:
+
+<Code file="paint_sword.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, os, tempfile
+from math import radians
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+# ---- a simple low-poly sword: blade, guard, grip, pommel
+def box(name, size, loc):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    o = bpy.context.active_object
+    o.name, o.scale = name, size
+    return o
+parts = [box("Blade", (0.06, 0.012, 0.7), (0, 0, 0.55)),
+         box("Guard", (0.24, 0.04, 0.035), (0, 0, 0.19)),
+         box("Grip", (0.03, 0.03, 0.16), (0, 0, 0.09))]
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.03, location=(0, 0, 0))
+parts.append(bpy.context.active_object)
+bpy.ops.object.select_all(action='DESELECT')
+for p in parts:
+    p.select_set(True)
+bpy.context.view_layer.objects.active = parts[0]
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bpy.ops.object.join()
+sword = bpy.context.active_object
+sword.name = "Sword"
+
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.uv.smart_project(angle_limit=radians(66), island_margin=0.02)
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# ---- the image to paint on: what Texture Slots > + > Base Color does
+img = bpy.data.images.new("Sword_BaseColor", 512, 512)
+img.generated_color = (0.35, 0.33, 0.3, 1)     # a mid grey-brown base coat
+mat = bpy.data.materials.new("M_Sword")
+nodes, links = mat.node_tree.nodes, mat.node_tree.links
+tex = nodes.new("ShaderNodeTexImage")
+tex.image = img
+links.new(tex.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
+sword.data.materials.append(mat)
+
+# ---- "paint" by script: a bright edge on every face of the blade, by its UVs
+uv = sword.data.uv_layers.active.data
+w, h = img.size
+px = list(img.pixels)                          # flat RGBA list, bottom row first
+blade_faces = [p for p in sword.data.polygons if (sword.matrix_world @ p.center).z > 0.25]   # world height
+for poly in blade_faces:
+    us = [uv[i].uv for i in poly.loop_indices]
+    x0, x1 = int(min(u.x for u in us) * w), int(max(u.x for u in us) * w)
+    y0, y1 = int(min(u.y for u in us) * h), int(max(u.y for u in us) * h)
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            edge = min(x - x0, x1 - 1 - x, y - y0, y1 - 1 - y) < 3   # a 3-pixel highlight rim
+            i = (y * w + x) * 4
+            px[i:i + 3] = (0.9, 0.88, 0.8) if edge else (0.6, 0.62, 0.66)
+img.pixels = px
+
+# ---- save it next to the .blend (here: a temp folder) and pack it into the file
+path = os.path.join(tempfile.mkdtemp(), "Sword_BaseColor.png")
+img.filepath_raw = path
+img.file_format = 'PNG'
+img.save()
+img.pack()
+painted = sum(1 for i in range(0, len(px), 4) if px[i] > 0.5) / (w * h)
+print(f"Painted {painted:.0%} of the 512 x 512 image; saved {os.path.getsize(path) // 1024} KB and packed")
+# check: 0.02 < painted < 0.9
+# check: img.packed_file is not None and os.path.exists(path)
+# check: sword.active_material.node_tree.nodes["Image Texture"].image == img
+```
+</Code>
+
+Writing pixels one by one in Python is slow for big images; it's here to show how UVs connect faces to pixels. For real painting, the brushes are faster and more fun. `img.pixels` is a flat list of red, green, blue and alpha values from 0 to 1, starting with the bottom-left pixel.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The model turns pink or purple | The image is missing (moved or never saved) | Find it with File > External Data > Find Missing Files; save and pack images |
+| Painting does nothing | No texture slot, or the active slot isn't used by the material | Add a Base Color slot; check the Texture Slots list |
+| Paint appears in two places at once | Overlapping UVs | Separate the islands (Pack without Merge Overlapping) |
+| Paint is blurry | Image too small for the model's size | A bigger image, or fewer islands per image |
+| Thin lines along seams | Paint stops exactly at the island edge | Raise Bleed; paint across seams in the 3D view |
+| Paint goes through to the back | Occlude off | Turn on Occlude and Backface Culling |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What decides where a dab painted on the 3D model lands in the image?', o:['The camera','The UV map','The modifier stack','The 3D cursor'], a:1, w:'The UVs map each spot on the surface to a spot in the image.'},
+  {q:'You save the .blend after painting. Is your paint saved?', o:['Yes, always','Only if the image was saved or packed','Only in Cycles','Only for PNG'], a:1, w:'Images are separate; save them or pack them.'},
+  {q:'Which key samples a colour from the model?', o:['S','C','X','K'], a:0, w:'S samples the colour under the mouse.'},
+  {q:'Which blend mode darkens, for painted shadows?', o:['Screen','Add','Multiply','Mix'], a:2, w:'Multiply darkens what\'s underneath.'},
+  {q:'How do you stop paint spilling onto faces you didn\'t select?', o:['Occlude','Face Selection Masking','Bleed','Normal Falloff'], a:1, w:'Face Selection Masking limits painting to the faces selected in Edit Mode.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A roughness map
+
+Add a second texture slot to the sword for **Roughness**, and paint it so the blade is shiny and the grip is rough.
+
+<details>
+<summary>Show a solution</summary>
+
+Texture Slots > **+** > **Roughness**: Blender adds a greyscale image wired to the Roughness input (set as Non-Color). Select it in the slots list so brushes paint into it. Fill the blade dark grey (about 0.2, shiny), the brass mid grey (0.4), the grip near white (0.85, rough). In the viewport with Material Preview, the blade now catches sharp reflections and the leather doesn't. Save the second image too.
+</details>
+
+### 2. Clone a rivet
+
+Paint one good rivet on the guard, then clone it to three more places.
+
+<details>
+<summary>Show a solution</summary>
+
+Paint the rivet: a dark circle, a lighter half-moon highlight on top. Switch to the **Clone** brush, <kbd>Ctrl</kbd>+click the centre of the rivet to set the source (the 3D cursor jumps there). Now each stroke copies from the source, offset by the same amount you moved from it: click once at each new spot with a radius just bigger than the rivet. If it copies the wrong part, Ctrl+click the source again.
+</details>
+
+### 3. Find unsaved images
+
+Write a script that lists every image that has unsaved changes, and saves each one that already has a file path.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+for img in bpy.data.images:
+    if img.is_dirty:
+        if img.filepath:
+            img.save()
+            print("saved", img.name, img.filepath)
+        else:
+            print("NOT SAVED (no file yet):", img.name)
+```
+
+`is_dirty` is true for images painted since they were last saved. Images with no file path need **Image > Save As** first, or `bpy.ops.file.pack_all()` to pack everything into the .blend.
+</details>

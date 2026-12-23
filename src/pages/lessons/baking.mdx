@@ -1,0 +1,213 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Baking: high poly to low poly"
+scene: d
+module: d4
+meta: about 2½ hours · after shots 3-5 and 4-2 · 5-question quiz · 3 exercises
+lede: "Baking records something about a model into an image: the fine surface detail of a sculpt, the shadowing in its creases, or a whole procedural material. It's how a game mesh with a few thousand triangles looks like the million-face sculpt. You'll learn what baking does, set up a bake in Cycles, bake a normal map from high poly to low poly with a cage and extrusion, bake ambient occlusion and bake to vertex colours, and fix the artefacts everyone meets. The build bakes your sculpted bust onto its retopologised mesh."
+video: Zxl38NpPWdo
+videoNote: "Baking high-poly detail onto a low-poly mesh, from setup to a working normal map. This page explains the cage, the settings and the fixes."
+next:
+  href: lessons/game-texturing/
+  label: "Next: a game texturing workflow"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Rays from a cage
+
+<Fig name="d4-bake" wide caption="Each ray starts on the cage (the low mesh pushed outward), travels in, hits the high-poly surface, and writes that surface's direction into the normal map. The coloured strip is what the bumps become: tilted one way reads pinker, the other way bluer." />
+
+A **normal map** stores a surface direction in each pixel as a colour: red for left/right tilt, green for up/down, blue for "facing straight out". A flat area is (0.5, 0.5, 1), the familiar lavender blue. In the game the lighting reads these directions, so bumps and grooves appear to catch light even though the mesh is smooth.
+
+## <span class="sec-tag">Step 1</span>Setting up a bake
+
+Baking is part of **Cycles**: set Render Engine to Cycles, and find **Render Properties > Bake**. Every bake needs:
+
+1. **UVs** on the object receiving the bake (the low poly), with no overlaps where the result must differ.
+2. A **target image**: in the low poly's material, add an **Image Texture** node with a new image (for normal maps, set its **Color Space** to **Non-Color**). The node must be **selected (active)** in the Shader Editor, but it doesn't need to be connected to anything.
+3. The right **selection**: for high to low, select the **high** poly, then **Shift-click the low** poly so it's active.
+4. **Bake Type** and settings, then **Bake**.
+
+<Callout kind="warn" title="Save the result">
+A bake writes into an image in memory, just like texture painting. Save it from the Image Editor (Image > Save As) or pack it. A low sample count (4 to 16) is enough for normal maps; AO needs more (64 or so) to avoid noise.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>Selected to Active, cage and extrusion
+
+| Setting | What it does |
+|---|---|
+| **Selected to Active** | Bake from the other selected objects onto the active one |
+| **Extrusion** | How far out the rays start; must clear the highest bumps of the sculpt |
+| **Max Ray Distance** | How far rays may travel; 0 means unlimited |
+| **Cage** | Use a separate cage object (a copy of the low, adjusted) instead of plain extrusion, for tricky shapes |
+| **Margin** | Pixels of padding painted outward around each island |
+| **Space: Tangent** | The normal map type games use; Object space is for special cases |
+
+Start with an Extrusion of a few centimetres, bake, and look. Black or missing patches mean rays started inside the high poly: raise it. Strange projected copies of nearby parts mean it's too large: lower it, or use a cage.
+
+## <span class="sec-tag">Step 3</span>Other bake types
+
+- **Ambient Occlusion**: how much each spot is hidden from the surrounding sky. Multiplied over the colour, it adds soft contact shadows in creases.
+- **Diffuse** (with only **Color** ticked), **Roughness**, **Emit**: turn a procedural material into flat images, the basis of the next shot.
+- **Combined**: all lighting, shadows included. Used for "baked lighting" on mobile or stylised games that don't light in real time.
+- **Output: Color Attribute** instead of Image Textures bakes into vertex colours (no UVs needed): a cheap AO for low-poly games.
+
+<Callout kind="game" title="Normal maps in Unity and Unreal">
+Blender bakes **OpenGL** style normal maps (green points up), which Unity uses directly; set the texture's type to **Normal map** on import. Unreal expects **DirectX** style (green points down): tick **Flip Green Channel** in the texture's settings in Unreal, and the bumps stop looking inside out.
+</Callout>
+
+## <span class="sec-tag">Step 4</span>Common artefacts
+
+| You see | Cause | Fix |
+|---|---|---|
+| Black or flat patches | Rays start inside the high poly | Raise Extrusion, or use a cage |
+| Ghost copies of nearby parts (an ear projected onto the cheek) | Extrusion too large, rays hit the wrong part | Lower Extrusion; bake parts separately ("exploded bake") |
+| Wavy lines on straight edges | The low poly's smooth normals bend the rays | Add supporting edges, or mark the edge sharp and split the UV there |
+| A visible line along a UV seam | Too little margin, or hard edges not split | Raise Margin; every hard edge must also be a UV seam |
+| Detail looks sideways or inverted | Wrong normal map convention, or image set to sRGB | Flip green for Unreal; Color Space Non-Color |
+| Stepped, jagged detail | Image too small | Bake at 2× the final size and scale down |
+
+## <span class="sec-tag">Step 5</span>Build it: the bust
+
+<Steps title="Bake the bust">
+
+1. Hide everything except `Sculpt_High` (with Multires at its top level) and `Retopo_Low` (UV-unwrapped, Shade Smooth or Smooth by Angle).
+2. Give `Retopo_Low` a material with an Image Texture node holding a new 2048 px image `Bust_Normal`, Non-Color, selected.
+3. Cycles, samples 8. Bake Type **Normal**, Space **Tangent**, **Selected to Active**, Extrusion 0.02 m, Margin 16 px.
+4. Select the sculpt, Shift-click the low poly, **Bake**. Save the image.
+5. Hook it up: `Bust_Normal` → **Normal Map** node → Principled BSDF **Normal**. Compare with the sculpt side by side.
+6. Change the image to `Bust_AO` (Color Space sRGB), Bake Type **AO**, samples 64, Bake, save.
+
+</Steps>
+
+The script runs the same process on a bumpy ball: a dense high poly, a 16 × 8 low poly, a normal bake with cage extrusion, then an AO bake. It checks the images look like a normal map and an AO map should:
+
+<Code file="bake_normals.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+scene.render.engine = 'CYCLES'                 # baking is a Cycles feature
+scene.cycles.device = 'CPU'
+scene.cycles.samples = 4
+
+# ---- high poly: a dense sphere with bumps (stand-in for a sculpt)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=1)
+high = bpy.context.active_object
+high.name = "Ball_High"
+bumps = high.modifiers.new("Bumps", 'DISPLACE')
+bumps.texture = bpy.data.textures.new("Cells", 'VORONOI')
+bumps.texture.noise_scale = 0.3
+bumps.strength = 0.06
+
+# ---- low poly: the same shape with few faces, unwrapped
+bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=1)
+low = bpy.context.active_object
+low.name = "Ball_Low"
+bpy.ops.object.shade_smooth()                  # bake onto smooth normals, as the game will show them
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.uv.smart_project(angle_limit=radians(66), island_margin=0.02)
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# ---- the target image, in an Image Texture node that is selected (active) in the low's material
+size = 256
+normal_img = bpy.data.images.new("Ball_Normal", size, size)
+normal_img.colorspace_settings.name = 'Non-Color'   # a normal map is data, not colour
+mat = bpy.data.materials.new("M_Ball")
+low.data.materials.append(mat)
+target = mat.node_tree.nodes.new("ShaderNodeTexImage")
+target.image = normal_img
+mat.node_tree.nodes.active = target            # bake writes into the active Image Texture node
+
+# ---- select high, then low (active), and bake Selected to Active
+bpy.ops.object.select_all(action='DESELECT')
+high.select_set(True)
+low.select_set(True)
+bpy.context.view_layer.objects.active = low
+bake = scene.render.bake
+bake.use_selected_to_active = True
+bake.cage_extrusion = 0.1                      # rays start 10 cm outside the low mesh
+bake.margin = 8                                # pixels of padding around islands
+bpy.ops.object.bake(type='NORMAL')
+
+# ---- ambient occlusion into a second image
+ao_img = bpy.data.images.new("Ball_AO", size, size)
+target.image = ao_img
+bpy.ops.object.bake(type='AO')
+
+def channel_stats(img, c):
+    vals = list(img.pixels)[c::4]
+    mean = sum(vals) / len(vals)
+    return mean, max(vals) - min(vals)
+blue_mean, _ = channel_stats(normal_img, 2)
+red_mean, red_range = channel_stats(normal_img, 0)
+ao_mean, ao_range = channel_stats(ao_img, 0)
+print(f"Normal map: red averages {red_mean:.2f} and spans {red_range:.2f}; blue averages {blue_mean:.2f}")
+print(f"AO: average {ao_mean:.2f}, range {ao_range:.2f}")
+# check: 0.4 < red_mean < 0.6 and red_range > 0.15
+# check: blue_mean > 0.75
+# check: ao_range > 0.2
+```
+</Code>
+
+The red channel averages 0.5 (tilts left and right balance out) but varies where the bumps are, and blue stays near 1: a tangent-space normal map. On your own bake, open the image and look for the same lavender base with coloured bumps.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| "No active image found in material" | The Image Texture node isn't selected, or the low poly has no material | Click the node so it's highlighted; add a material |
+| "No objects found to bake from" | Selected to Active on with only one object selected | Select the high, then Shift-click the low |
+| The bake is all one flat colour | The high and low don't overlap, or Extrusion is 0 | Line them up exactly; raise Extrusion |
+| The Bake button is missing | Render engine is EEVEE | Switch to Cycles |
+| The normal map looks washed out in the material | Image set to sRGB | Color Space Non-Color, through a Normal Map node |
+| Baking takes ages | High samples, huge image, GPU off | Samples 4 to 16 for normals; GPU in Preferences |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'For a high to low bake, which object must be active?', o:['The high poly','The low poly','The cage','The camera'], a:1, w:'Select the high, then Shift-click the low so it\'s active: Selected to Active.'},
+  {q:'What colour is a flat area of a tangent-space normal map?', o:['Black','White','Lavender blue (0.5, 0.5, 1)','Mid grey'], a:2, w:'Red and green at 0.5 mean no tilt; blue 1 means facing straight out.'},
+  {q:'Your bake has black patches where the sculpt bulges out. What do you change?', o:['Lower the Margin','Raise the Extrusion','Use EEVEE','Switch to Object space'], a:1, w:'Rays started inside the high poly; push the cage out further.'},
+  {q:'A normal map from Blender looks inverted in Unreal. Why?', o:['Unreal can\'t use normal maps','Blender bakes OpenGL style; Unreal expects DirectX, with green flipped','Wrong UV map','Too few samples'], a:1, w:'Tick Flip Green Channel on the texture in Unreal.'},
+  {q:'Where does the bake write its result?', o:['Into the first image in the file','Into the selected Image Texture node\'s image in the active object\'s material','Into a new file automatically','Into the render result'], a:1, w:'The active (selected) Image Texture node chooses the target image.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A bevelled box in a few triangles
+
+Make a crate whose edges look rounded in the game, though the game mesh is a plain 12-triangle box.
+
+<details>
+<summary>Show a solution</summary>
+
+High poly: a cube with a **Bevel** modifier (width 2 cm, 4 segments) and Smooth by Angle, plus a few Ctrl+Draw grooves sculpted in if you like. Low poly: a plain cube, unwrapped with every edge a seam (each face its own island), packed with a margin. Bake **Normal**, Selected to Active, Extrusion 0.03 m. Mark all the low poly's edges sharp: each face is its own island, so hard edges and UV seams line up and there are no seam lines. The rounded edges now catch light on a 12-triangle box.
+</details>
+
+### 2. Exploded bake
+
+The bust's ear projects onto the side of the head when you bake. Fix it without a cage.
+
+<details>
+<summary>Show a solution</summary>
+
+Separate the ear from both the high and the low (in Edit Mode, select the ear, <kbd>P</kbd> > Selection), and move both ears the same distance away from the head (say 1 m along X). Bake: now each ray can only find the right part. Move the ears back (or snap them with the 3D cursor) and join them again. For many parts, put each pair on its own keyframe or offset collection; the idea is that nothing is near anything it shouldn't hit.
+</details>
+
+### 3. Bake AO to vertex colours
+
+Give a low-poly scene cheap ambient occlusion with no textures at all.
+
+<details>
+<summary>Show a solution</summary>
+
+Add a **Color Attribute** to each mesh (Object Data > Color Attributes > +). In Bake, set **Output: Target** to **Color Attributes**, Bake Type **AO**, no Selected to Active. Select the objects and Bake. In the material, a **Color Attribute** node multiplied over the base colour (a **Mix** node set to Color and Multiply) shows it. Low-poly meshes have few vertices, so the shading is soft; add a few loop cuts where you want sharper contact shadows. In Python: `scene.render.bake.target = 'VERTEX_COLORS'`.
+</details>

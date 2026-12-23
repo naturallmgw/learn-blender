@@ -27,4 +27,9 @@ export const VIDEOS = {
   'kPkVLgD8--c': { title: 'Tutorial: Blender Sculpting Brushes (Getting Started)', channel: 'PIXXO 3D', handle: '@PIXXO3D', length: '', checked: '2026-12-23' },
   '22cESY9s3QM': { title: 'Sculpting a Male Human Bust in Blender - Beginner Tutorial', channel: 'CG Cookie – Learn Blender', handle: '@cg_cookie', length: '', checked: '2026-12-23' },
   '1myOZaxtHes': { title: 'Retopology for Beginners (Blender Tutorial)', channel: 'Ryan King Art', handle: '@RyanKingArt', length: '', checked: '2026-12-23' },
+  LqJGD6yjlDE: { title: 'Marking Seams and Unwrapping || Blender Beginners UV Tutorial', channel: 'Deepak Graphics', handle: '@DeepakGraphics11', length: '', checked: '2026-12-23' },
+  Zxl38NpPWdo: { title: 'Texture Bake High Poly Details to a Low Poly Mesh (Blender Tutorial)', channel: 'Ryan King Art', handle: '@RyanKingArt', length: '', checked: '2026-12-23' },
+  QXRkBB6oPew: { title: 'New UV Packing Features in Blender 3.6', channel: 'MEDICCI', handle: '@medicciGame', length: '', checked: '2026-12-23' },
+  '7kSRXnAi7uA': { title: 'Blender 5.1 Texture Painting: A Detailed Guide for Beginners', channel: 'Grant Abbitt (Gabbitt)', handle: '@grabbitt', length: '', checked: '2026-12-23' },
+  zs7G1fOO0nE: { title: 'How to get your Blender Material Nodes into a Game Engine', channel: 'Nebulaoblivion', handle: '@Nebulaoblivion', length: '', checked: '2026-12-23' },
 };

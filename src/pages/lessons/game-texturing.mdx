@@ -1,0 +1,285 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "A game texturing workflow"
+scene: d
+module: d5
+meta: about 3 hours · after shot 4-4 · 5-question quiz · 3 exercises
+lede: "Game engines don't run Blender's shader nodes; they read a set of images. This shot puts Scene 4 together into the workflow studios use: the PBR texture set and what each map means, baking a procedural material into images, packing ambient occlusion, roughness and metallic into one ORM image, picking texture sizes, the painting tools people use beside Blender, and exporting the set so Unity and Unreal read it correctly. You'll finish with a complete PBR texture set for the tavern barrel."
+video: zs7G1fOO0nE
+videoNote: "How Blender materials become textures a game engine can use. This page adds the ORM packing script and the engine import settings."
+next:
+  href: lessons/principled-bsdf/
+  label: "Next scene: the Principled BSDF"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>The texture set
+
+<Fig name="d5-orm" wide caption="Base Color and Normal stay as their own images. Ambient occlusion, roughness and metallic are each just one grey channel, so they're packed into the red, green and blue of one image, called ORM." />
+
+**PBR** (physically based rendering) means materials are described by measurable properties rather than painted lighting. Blender's Principled BSDF, Unity's Lit shader and Unreal's default material all read the same set:
+
+| Map | Holds | Colour space |
+|---|---|---|
+| **Base Color** (Albedo) | The surface colour with no lighting or shadows painted in | sRGB |
+| **Normal** | Small surface detail, as directions (shot 4-4) | Non-Color |
+| **Roughness** | 0 mirror-smooth, 1 completely matte | Non-Color |
+| **Metallic** | 1 for bare metal, 0 for everything else; rarely in between | Non-Color |
+| **Ambient Occlusion** | Soft contact shadow in creases | Non-Color |
+| **Emission** | Parts that glow | sRGB |
+| **Height** (optional) | For parallax or displacement | Non-Color |
+
+Unity uses **Smoothness** instead of Roughness: smoothness = 1 − roughness, usually stored in an alpha channel.
+
+## <span class="sec-tag">Step 1</span>Baking a procedural material
+
+A material built from nodes (shot 5-3) looks great in Blender but means nothing to a game engine until it's baked into images. With the object UV-unwrapped and an active Image Texture node in its material (shot 4-4):
+
+- **Base Color**: Bake Type **Diffuse** with only **Color** ticked (Direct and Indirect off), so no lighting is baked in.
+- **Roughness**: Bake Type **Roughness**.
+- **Normal**: Bake Type **Normal**; with no high poly, this bakes the material's own bump and normal nodes.
+- **Metallic**: there's no Metallic bake type. Temporarily wire whatever feeds Metallic into an **Emission** shader connected to the output, bake **Emit**, then reconnect the real shader.
+- **AO**: Bake Type **AO**.
+
+Turn **Selected to Active** off for these: the object bakes from itself.
+
+## <span class="sec-tag">Step 2</span>Packing ORM
+
+Each greyscale map uses only one channel's worth of information, so packing three into one image saves loading and sampling. Blender has no single "pack channels" button, but you can do it two ways:
+
+- **Compositor**: load the three images, **Combine Color** (RGB mode) with AO into R, Roughness into G, Metallic into B, render the composite at the texture size, and save it.
+- **Python**: read the pixel arrays and write them into one image's channels, as the script below does. This is the quickest way once it's a script.
+
+Different engines expect different packings: **ORM** (R occlusion, G roughness, B metallic) is common in Unreal projects and in glTF; Unity's URP and HDRP **Mask Map** is R metallic, G occlusion, B detail mask, A smoothness. Pack for the engine you're targeting.
+
+## <span class="sec-tag">Step 3</span>Sizes and formats
+
+- Use **powers of two** (256, 512, 1024, 2048, 4096): engines compress and mipmap them efficiently, and some platforms require them.
+- Pick the size from texel density (shot 4-2), not by habit: a small prop at 512, a large crate at 1024, a hero weapon at 2048 or 4096.
+- Save as **PNG** (lossless, 8-bit is fine for colour and masks; 16-bit for normal maps if you see banding) or **TGA**. Never save normal maps as JPEG.
+- Name them clearly: `Barrel_BaseColor.png`, `Barrel_Normal.png`, `Barrel_ORM.png`. Engines and other artists rely on the suffixes.
+
+## <span class="sec-tag">Step 4</span>Painting tools beside Blender
+
+Blender can do all of this, and for stylised art its texture painting is often enough. Many studios also use dedicated painting tools that layer smart materials and masks: **Adobe Substance 3D Painter** (the industry standard, paid), **ArmorPaint** (open source) and **Material Maker** (free, node-based, for tileable materials). All of them take your low-poly model and baked maps from Blender and export the same PBR texture set, so the rest of this workflow doesn't change.
+
+<Callout kind="unity" title="In Unity">
+Base Color into the Lit shader's **Base Map**. The normal map's **Texture Type: Normal map**. For URP/HDRP, pack metallic, AO and smoothness into a **Mask Map** as listed above, and untick **sRGB (Color Texture)** for it.
+</Callout>
+
+<Callout kind="unreal" title="In Unreal">
+Base Color stays sRGB. The ORM texture: untick **sRGB** and set **Compression** to **Masks**, then wire R to Ambient Occlusion, G to Roughness and B to Metallic in the material. The normal map: **Flip Green Channel** for a Blender bake (shot 4-4).
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it: the barrel's texture set
+
+<Steps title="Texture set">
+
+1. Barrel unwrapped with seams (shot 4-1); scale applied.
+2. A procedural material: wood from a Wave texture through a Color Ramp, iron bands chosen by height, Metallic 1 and Roughness 0.35 on the iron, 0.8 on the wood.
+3. Bake Base Color (Diffuse, Color only), Roughness, AO, and Metallic through the Emission trick. Save each.
+4. Pack AO, Roughness, Metallic into `Barrel_ORM.png`.
+5. Make a new material using only the image textures and check it looks like the procedural one.
+
+</Steps>
+
+The script does all five steps on a simple barrel, saving the images into a temporary folder, and checks that the iron bands got the iron roughness and that the packed ORM's blue channel is exactly the metallic map:
+
+<Code file="barrel_texture_set.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, os, tempfile
+import numpy as np
+from math import radians
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+scene.render.engine = 'CYCLES'
+scene.cycles.device = 'CPU'
+scene.cycles.samples = 8
+SIZE = 256
+out_dir = tempfile.mkdtemp()
+
+# ---- the barrel, unwrapped
+bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.4, depth=1, location=(0, 0, 0.5))
+barrel = bpy.context.active_object
+barrel.name = "Barrel"
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.uv.smart_project(angle_limit=radians(66), island_margin=0.02)
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# ---- a procedural material: wood with iron bands round the side at the bottom, middle and top
+mat = bpy.data.materials.new("M_Barrel")
+nt = mat.node_tree
+N, L = nt.nodes, nt.links
+bsdf = N["Principled BSDF"]
+geo = N.new("ShaderNodeNewGeometry")
+sep = N.new("ShaderNodeSeparateXYZ")
+L.new(geo.outputs["Position"], sep.inputs["Vector"])
+band = N.new("ShaderNodeMath"); band.operation = 'PINGPONG'     # repeats 0..0.25..0
+band.inputs[1].default_value = 0.25
+L.new(sep.outputs["Z"], band.inputs[0])
+is_iron = N.new("ShaderNodeMath"); is_iron.operation = 'LESS_THAN'
+is_iron.inputs[1].default_value = 0.05                           # near each band line
+L.new(band.outputs[0], is_iron.inputs[0])
+side = N.new("ShaderNodeSeparateXYZ")                            # lids face up or down: not iron
+L.new(geo.outputs["Normal"], side.inputs["Vector"])
+lid = N.new("ShaderNodeMath"); lid.operation = 'ABSOLUTE'
+L.new(side.outputs["Z"], lid.inputs[0])
+on_side = N.new("ShaderNodeMath"); on_side.operation = 'LESS_THAN'
+on_side.inputs[1].default_value = 0.5
+L.new(lid.outputs[0], on_side.inputs[0])
+iron_side = N.new("ShaderNodeMath"); iron_side.operation = 'MULTIPLY'
+L.new(is_iron.outputs[0], iron_side.inputs[0])
+L.new(on_side.outputs[0], iron_side.inputs[1])
+is_iron = iron_side                                              # from here on, "iron" means bands on the side
+wood = N.new("ShaderNodeTexWave")
+wood.inputs["Scale"].default_value = 3
+wood.inputs["Distortion"].default_value = 6
+ramp = N.new("ShaderNodeValToRGB")
+ramp.color_ramp.elements[0].color = (0.18, 0.09, 0.04, 1)
+ramp.color_ramp.elements[1].color = (0.45, 0.27, 0.12, 1)
+L.new(wood.outputs["Fac"], ramp.inputs["Fac"])
+mix = N.new("ShaderNodeMix"); mix.data_type = 'RGBA'
+L.new(is_iron.outputs[0], mix.inputs["Factor"])
+L.new(ramp.outputs["Color"], mix.inputs["A"])
+mix.inputs["B"].default_value = (0.25, 0.25, 0.27, 1)
+L.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+L.new(is_iron.outputs[0], bsdf.inputs["Metallic"])
+rough = N.new("ShaderNodeMapRange")                              # wood 0.8, iron 0.35
+rough.inputs["To Min"].default_value, rough.inputs["To Max"].default_value = 0.8, 0.35
+L.new(is_iron.outputs[0], rough.inputs["Value"])
+L.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
+barrel.data.materials.append(mat)
+
+target = N.new("ShaderNodeTexImage")
+N.active = target
+
+def bake(name, kind, colorspace='Non-Color', **settings):
+    img = bpy.data.images.new(name, SIZE, SIZE)
+    img.colorspace_settings.name = colorspace
+    target.image = img
+    N.active = target
+    bpy.ops.object.bake(type=kind, **settings)
+    img.filepath_raw = os.path.join(out_dir, name + ".png")
+    img.file_format = 'PNG'
+    img.save()
+    return img
+
+def pixels(img):
+    a = np.empty(SIZE * SIZE * 4, dtype=np.float32)
+    img.pixels.foreach_get(a)
+    return a.reshape(SIZE, SIZE, 4)
+
+bpy.ops.object.select_all(action='DESELECT')
+barrel.select_set(True)
+bpy.context.view_layer.objects.active = barrel
+scene.render.bake.margin = 4
+base = bake("Barrel_BaseColor", 'DIFFUSE', 'sRGB', pass_filter={'COLOR'})   # colour only, no lighting
+roughness = bake("Barrel_Roughness", 'ROUGHNESS')
+ao = bake("Barrel_AO", 'AO')
+
+# metallic can't be baked directly: route it to Emission for a moment and bake Emit
+emit = N.new("ShaderNodeEmission")
+out = N["Material Output"]
+surface_link = out.inputs["Surface"].links[0]
+from_socket = surface_link.from_socket
+L.new(is_iron.outputs[0], emit.inputs["Color"])
+L.new(emit.outputs["Emission"], out.inputs["Surface"])
+metallic = bake("Barrel_Metallic", 'EMIT')
+L.new(from_socket, out.inputs["Surface"])                         # put the real shader back
+
+# ---- pack O, R, M into one image's red, green and blue channels
+orm = bpy.data.images.new("Barrel_ORM", SIZE, SIZE)
+orm.colorspace_settings.name = 'Non-Color'
+packed = np.ones((SIZE, SIZE, 4), dtype=np.float32)
+packed[..., 0] = pixels(ao)[..., 0]
+packed[..., 1] = pixels(roughness)[..., 0]
+packed[..., 2] = pixels(metallic)[..., 0]
+orm.pixels.foreach_set(packed.ravel())
+orm.filepath_raw = os.path.join(out_dir, "Barrel_ORM.png")
+orm.file_format = 'PNG'
+orm.save()
+
+r = pixels(roughness)[..., 0]; m = pixels(metallic)[..., 0]
+covered = r > 0.1                              # pixels inside UV islands (the rest stay black)
+iron = (m > 0.5) & covered
+wood_px = (m <= 0.5) & covered
+print(f"Saved: {sorted(os.listdir(out_dir))}")
+print(f"Iron covers {iron.sum() / covered.sum():.0%} of the barrel's pixels; roughness there {r[iron].mean():.2f}, on wood {r[wood_px].mean():.2f}")
+check_orm = pixels(orm)
+# check: set(os.listdir(out_dir)) >= {"Barrel_BaseColor.png", "Barrel_ORM.png"}
+# check: 0.05 < iron.sum() / covered.sum() < 0.4
+# check: abs(r[iron].mean() - 0.35) < 0.05 and abs(r[wood_px].mean() - 0.8) < 0.05
+# check: np.allclose(check_orm[..., 2], m, atol=0.01)
+```
+</Code>
+
+`foreach_get` and `foreach_set` move a whole image's pixels between Blender and a NumPy array at once, hundreds of times faster than the per-pixel loop in shot 4-3. NumPy comes with Blender's Python.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The baked colour has shadows and highlights in it | Diffuse bake with Direct and Indirect on | Tick only Color |
+| Base Color looks washed out or too dark in the engine | Colour space wrong | Base Color sRGB; every other map linear (sRGB off) |
+| The baked roughness is the same everywhere | Roughness came from a value, not the nodes you meant | Check what feeds Roughness; bake again |
+| Metallic bake is black | Emission wiring not connected to the output | Connect Emission to Material Output > Surface while baking |
+| Seams in the engine | Margin too small for the mipmaps | Bake with a margin of 8 to 16 px |
+| The engine material looks shinier than Blender | Unity reads smoothness, not roughness | Invert roughness into the smoothness channel |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which maps go into an ORM texture?', o:['Opacity, Reflection, Mask','Occlusion, Roughness, Metallic','Origin, Rotation, Movement','Outline, Rim, Matcap'], a:1, w:'R occlusion, G roughness, B metallic.'},
+  {q:'How do you bake only the colour of a material, with no lighting?', o:['Combined bake','Diffuse with only Color ticked','Emit','Normal'], a:1, w:'Turn off Direct and Indirect so only the colour contribution bakes.'},
+  {q:'Blender has no Metallic bake type. What\'s the usual trick?', o:['Bake Glossy','Wire the metallic value into an Emission shader and bake Emit','Bake AO and invert it','Paint it by hand'], a:1, w:'Emission passes any value straight through to the bake.'},
+  {q:'Which texture should stay in sRGB colour space?', o:['Normal','Roughness','Base Color','ORM'], a:2, w:'Only colour maps (Base Color, Emission) are sRGB; data maps are linear.'},
+  {q:'Unity\'s Lit shader uses smoothness. How does it relate to roughness?', o:['Same thing','Smoothness = 1 − roughness','Smoothness = roughness × 2','No relation'], a:1, w:'Invert roughness to get smoothness.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A Unity mask map
+
+Change the packing in the script to produce Unity's URP/HDRP Mask Map instead of ORM.
+
+<details>
+<summary>Show a solution</summary>
+
+The Mask Map is R metallic, G occlusion, B detail mask, A smoothness:
+
+```python
+mask = np.ones((SIZE, SIZE, 4), dtype=np.float32)
+mask[..., 0] = pixels(metallic)[..., 0]
+mask[..., 1] = pixels(ao)[..., 0]
+mask[..., 2] = 0.0                        # no detail map
+mask[..., 3] = 1.0 - pixels(roughness)[..., 0]   # smoothness
+```
+
+Create the image with `bpy.data.images.new("Barrel_Mask", SIZE, SIZE, alpha=True)` so the saved PNG keeps its alpha channel. In Unity, untick sRGB on the texture.
+</details>
+
+### 2. Rebuild the material from images
+
+After baking, make a second material that uses only the images, and switch the barrel to it to compare.
+
+<details>
+<summary>Show a solution</summary>
+
+New material. Add three Image Texture nodes: `Barrel_BaseColor` (sRGB) into Base Color; `Barrel_ORM` (Non-Color) into a **Separate Color** node, with **Green** into Roughness and **Blue** into Metallic; multiply Base Color by **Red** (AO) with a Mix node set to Multiply if you want baked AO in Blender too (game engines apply AO themselves). If there's a normal map, through a Normal Map node into Normal. Swap between the two materials in the material slot: they should look almost the same.
+</details>
+
+### 3. Choose the sizes
+
+You have a 2 m tall wardrobe seen up close and a 20 cm mug on a shelf. Your target is 1024 px/m. What texture sizes do you pick?
+
+<details>
+<summary>Show a solution</summary>
+
+The wardrobe's surface is roughly 2 × (2 × 1) + 2 × (2 × 0.6) + 2 × (1 × 0.6) ≈ 7.6 m². At 1024 px/m that's about 8 million pixels, and with 70% packing about 11 million: a 4096 texture (16.7 million) is needed, or 2048 with a lower density on the back and top no one sees. The mug has about 0.04 m² of surface: 42,000 pixels, so even 256 (65,000) covers it; use 256, or better, pack it into an atlas with other small props.
+</details>

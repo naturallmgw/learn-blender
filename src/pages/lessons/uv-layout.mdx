@@ -1,0 +1,204 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "UV layout for games"
+scene: d
+module: d2
+meta: about 2 hours · after shot 4-1 · 5-question quiz · 3 exercises
+lede: "Unwrapping is half the job; the other half is how the islands sit on the texture. You'll learn texel density (how many pixels each metre of surface gets) and how to keep it even, pack islands tightly with Pack Islands, straighten islands so textures run cleanly, save space with overlapping and mirrored islands, choose between one shared atlas and UDIM tiles, and make a second UV map for lightmaps. The build is a set of props packed onto one atlas at the same density."
+video: QXRkBB6oPew
+videoNote: "Blender's island packing options, shown on real models. This page explains texel density and the lightmap UV map."
+next:
+  href: lessons/texture-painting/
+  label: "Next: texture painting"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Pixels are a budget
+
+<Fig name="d2-atlas" wide caption="Unwrapped one by one, each prop fills the square on its own scale, so a small bottle can end up with more pixels than a big crate. Averaging the island scales gives every square metre the same number of pixels, and packing fits them tightly onto one texture." />
+
+A texture has a fixed number of pixels. **Texel density** is how many of them each metre of surface gets, in pixels per metre. If the crate has 100 px/m and the bottle 2,000 px/m, the bottle's wood grain looks razor sharp and the crate's blurry, side by side. Keeping density the same across a set of props, or a whole level, is what makes a game look consistent.
+
+## <span class="sec-tag">Step 1</span>Even density and packing
+
+1. Select all the props, Tab into Edit Mode: Blender edits them together (**multi-object editing**) and the UV Editor shows all their islands.
+2. Select all UVs, then **UV > Average Islands Scale** (<kbd>Ctrl</kbd>+<kbd>A</kbd> in the UV Editor): every island gets the same pixels per metre.
+3. **UV > Pack Islands**: fits them into the 0 to 1 square. Its options (press F9 or open the panel after running it):
+
+| Option | Use |
+|---|---|
+| **Shape Method** | **Exact Shape** packs tightest; **Bounding Box** is fastest and keeps straight islands neat |
+| **Rotate** | Lets islands turn to fit; turn off for wood grain or text that must stay upright |
+| **Margin** | Gap between islands so colours don't bleed when the texture is scaled down: 2 to 4 pixels at final size |
+| **Merge Overlapping** | Keeps islands you stacked on purpose on top of each other |
+| **Lock Pinned Islands** | Leaves pinned islands where you put them |
+
+<Callout kind="game" title="Margin and mipmaps">
+Engines shrink textures for distant objects (mipmaps), averaging neighbouring pixels. Islands packed edge to edge then pick up each other's colours as a thin line along the seam. A margin of about 4 pixels at 1024 (0.004 in UV space) prevents it; bakes and painting tools also add **padding** around islands.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>Straight islands
+
+Wood planks, brick rows and trim strips look right only if their islands are straight. **Follow Active Quads** (shot 4-1) straightens a strip from one active face; **UV > Align > Straighten** lines up a selected row; rotating an island so its main edge runs along U (select an edge, **UV > Align Rotation**) makes the grain run horizontally. Straight, rectangular islands also pack much more tightly.
+
+## <span class="sec-tag">Step 3</span>Saving space: overlap and mirror
+
+- **Overlapping**: identical parts (the four legs of a table, the six faces of a simple crate) can share the same island, so each gets the full resolution. Stack them by unwrapping one and copying its UVs (**UV > Copy UVs / Paste UVs**), then pack with **Merge Overlapping** on.
+- **Mirrored**: for a symmetrical character, model and unwrap one half with a **Mirror** modifier; when applied, the mirrored half's UVs land on the same island, doubling resolution. Text or a logo will read backwards on one side, so keep those on unmirrored islands.
+- Both break **baked lighting** and baked ambient occlusion, which need every face to have its own space: that's what the second UV map is for.
+
+## <span class="sec-tag">Step 4</span>Atlas, UDIMs and lightmaps
+
+- **One atlas**: many props share one texture set (one material), which means fewer draw calls in a game. The usual choice for game props.
+- **UDIMs**: the UV space continues past 1 in tiles numbered 1001, 1002 and so on, each with its own image. Used in film for hero characters with huge texture detail. Unity and Unreal support them only partly (Unreal through virtual textures), so for games stick to the 0 to 1 square.
+- **Second UV map**: Object Data > UV Maps > **+** adds another. A **lightmap** UV map needs no overlaps at all; Smart UV Project with a margin is a quick way to make one. Unity and Unreal use the *second* UV channel for baked lighting, and both can also generate one on import.
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="Props on one atlas">
+
+1. A crate, a barrel and a bottle at their real sizes (scale applied).
+2. Select all three, Edit Mode, select all, unwrap (seams from shot 4-1, or Smart UV Project).
+3. **Average Islands Scale**, then **Pack Islands** with a small margin.
+4. Put one checker material on all three: every square should be the same size on every prop.
+5. Add a second UV map named `Lightmap` to each, Smart UV Project it with a margin of 0.02, and set the first map back as active for texturing.
+
+</Steps>
+
+<Code file="atlas_layout.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, bmesh
+from math import radians, sqrt
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+props = []
+def prop(op, name, **kw):
+    op(**kw)
+    o = bpy.context.active_object
+    o.name = name
+    props.append(o)
+    return o
+
+prop(bpy.ops.mesh.primitive_cube_add, "Crate", size=1, location=(0, 0, 0.5))
+prop(bpy.ops.mesh.primitive_cylinder_add, "Barrel", vertices=16, radius=0.4, depth=1, location=(1.5, 0, 0.5))
+prop(bpy.ops.mesh.primitive_cylinder_add, "Bottle", vertices=12, radius=0.05, depth=0.3, location=(3, 0, 0.15))
+
+def uv_area_per_m2(obj, layer=None):
+    """UV area (share of the texture) per square metre of surface: texel density, squared."""
+    uv = obj.data.uv_layers[layer] if layer else obj.data.uv_layers.active
+    total_uv = total_3d = 0.0
+    for p in obj.data.polygons:
+        pts = [uv.data[i].uv for i in p.loop_indices]
+        total_uv += 0.5 * abs(sum(pts[i].x * pts[i - 1].y - pts[i - 1].x * pts[i].y for i in range(len(pts))))
+        total_3d += p.area
+    return total_uv / total_3d
+
+# ---- edit all three at once (multi-object editing) and lay out one shared atlas
+bpy.ops.object.select_all(action='DESELECT')
+for o in props:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = props[0]
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.uv.smart_project(angle_limit=radians(60), island_margin=0.0)
+bpy.ops.uv.average_islands_scale()            # same texel density on every island
+bpy.ops.uv.pack_islands(rotate=True, margin=0.01)
+bpy.ops.object.mode_set(mode='OBJECT')
+density = [sqrt(uv_area_per_m2(o)) for o in props]
+
+# ---- a second UV map for lightmaps: every face gets its own unshared space
+for o in props:
+    lm = o.data.uv_layers.new(name="Lightmap")
+    o.data.uv_layers.active = lm               # tools work on the active map; rendering still uses the first
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.uv.smart_project(angle_limit=radians(60), island_margin=0.02)
+bpy.ops.object.mode_set(mode='OBJECT')
+for o in props:
+    o.data.uv_layers.active = o.data.uv_layers["UVMap"]
+
+used = sum(uv_area_per_m2(o, "UVMap") * sum(p.area for p in o.data.polygons) for o in props)
+px = 1024
+print("Texels per metre on a 1024 px atlas:", [round(d * px) for d in density])
+print(f"Atlas filled: {used:.0%}")
+print("UV maps:", {o.name: [l.name for l in o.data.uv_layers] for o in props})
+inside = all(0 <= l.uv.x <= 1 and 0 <= l.uv.y <= 1 for o in props for l in o.data.uv_layers["UVMap"].data)
+# check: max(density) / min(density) < 1.02
+# check: inside and 0.5 < used <= 1.0
+# check: all([l.name for l in o.data.uv_layers] == ["UVMap", "Lightmap"] for o in props)
+```
+</Code>
+
+All three props end up at the same 278 texels per metre on a 1024 px texture. That's low for a close-up game prop: the fix is a 2048 or 4096 texture, or fewer props per atlas, which is exactly the kind of decision texel density lets you make with numbers instead of guessing.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Only one object's UVs show | Others not in Edit Mode | Select all the objects before Tab |
+| Average Islands Scale makes no difference between props | Unapplied scale on one prop | Ctrl+A > Scale on every prop first |
+| Thin coloured lines along seams in the game | No margin or padding | Pack with a margin; bake with padding |
+| Lightmaps look blotchy or leak light | Overlapping or tightly packed lightmap UVs | A separate lightmap UV map with no overlaps and a bigger margin |
+| The engine uses the wrong UV map | Order of UV maps | The first map is for textures, the second for lightmaps |
+| Text on a mirrored prop reads backwards | Mirrored UVs | Give the text area its own unmirrored island |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What is texel density?', o:['The file size of a texture','Pixels of texture per metre of surface','The number of UV islands','The margin between islands'], a:1, w:'It\'s how much texture resolution each part of the surface gets.'},
+  {q:'Which command gives every island the same density?', o:['Pack Islands','Average Islands Scale','Smart UV Project','Follow Active Quads'], a:1, w:'Average Islands Scale rescales islands by their real surface area.'},
+  {q:'Why leave a margin between islands?', o:['To save memory','So colours don\'t bleed between islands when the texture is shrunk','To make baking faster','Engines require it'], a:1, w:'Mipmaps blend neighbouring pixels; a margin keeps islands apart.'},
+  {q:'Which needs every face to have its own unshared UV space?', o:['A tiling brick texture','Baked lighting (lightmaps)','A mirrored character','A trim sheet'], a:1, w:'Lightmaps store unique lighting per spot, so nothing may overlap.'},
+  {q:'For a set of game props, what\'s usually best?', o:['UDIMs','One shared atlas','A separate 4K texture per bolt','No UVs'], a:1, w:'A shared atlas means one material and fewer draw calls.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Work out a texture size
+
+Your props cover 6 m² of surface, and the game's target is 512 px/m. Islands fill about 70% of the square. What texture size do you need?
+
+<details>
+<summary>Show a solution</summary>
+
+At 512 px/m, 6 m² needs 6 × 512² ≈ 1.57 million pixels of island. Islands use 70% of the square, so the square needs 1.57 / 0.7 ≈ 2.25 million pixels, a side of √2.25 M ≈ 1,500 px. Round up to the next power of two: **2048**. A 1024 texture (about 1 million pixels) would give only about 350 px/m. Rounding up gives some spare room; spend it on the props seen closest.
+</details>
+
+### 2. Four table legs, full resolution
+
+A table has four identical legs. Make them share one island so they get four times the pixels.
+
+<details>
+<summary>Show a solution</summary>
+
+Unwrap one leg. Select it in the 3D view, **UV > Copy UVs**; select another leg (same topology), **UV > Paste UVs**; repeat. Or model one leg, unwrap it, then duplicate it three times *after* unwrapping: duplicates keep the same UVs. When packing, turn on **Merge Overlapping** so the stack stays a stack. The legs now look identical up close, which is fine for legs; add a little dirt in vertex colour or a detail texture if they look too copied.
+</details>
+
+### 3. Check the lightmap
+
+Write a check that prints how many faces in the active object's `Lightmap` UV map share space with another face (they should be zero).
+
+<details>
+<summary>Show a solution</summary>
+
+A quick test compares each face's UV bounding box with every other's. It's slow on big meshes but fine for props:
+
+```python
+import bpy
+obj = bpy.context.active_object
+uv = obj.data.uv_layers["Lightmap"].data
+boxes = []
+for p in obj.data.polygons:
+    us = [uv[i].uv for i in p.loop_indices]
+    boxes.append((min(u.x for u in us), min(u.y for u in us), max(u.x for u in us), max(u.y for u in us)))
+shared = sum(1 for i, a in enumerate(boxes) for b in boxes[i + 1:]
+             if a[0] < b[2] - 1e-5 and b[0] < a[2] - 1e-5 and a[1] < b[3] - 1e-5 and b[1] < a[3] - 1e-5)
+print(f"Pairs of faces whose UV boxes overlap: {shared}")
+```
+
+Bounding boxes can overlap when the faces themselves don't (two triangles side by side in one island), so treat a non-zero count as "look closer" rather than a definite fault. In the UV Editor, **Select > Select Overlap** finds the real overlaps.
+</details>
