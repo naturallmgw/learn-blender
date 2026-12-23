@@ -1,0 +1,213 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Sculpting basics"
+scene: c
+module: c3
+meta: about 2½ hours · after Scene 2 · 5-question quiz · 3 exercises
+lede: "Sculpting shapes a mesh like clay instead of moving vertices one by one. You'll set up Sculpt Mode, learn the handful of brushes that do most of the work (Draw, Clay Strips, Inflate, Grab, Smooth, Crease, Flatten, Snake Hook), control radius, strength and falloff, sculpt both sides at once with symmetry, protect parts with masks and face sets, and choose between Voxel Remesh, Dyntopo and Multires to get enough vertices. Then you'll sculpt a cartoon creature head from a ball."
+video: kPkVLgD8--c
+videoNote: "A tour of the sculpt brushes and what each one feels like. This page explains the settings behind them and walks a first sculpt."
+next:
+  href: lessons/sculpting-bust/
+  label: "Next: sculpting a character bust"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>A brush is a soft push
+
+<Fig name="c3-brush" wide caption="Left: a Draw dab lifts the vertices inside its circle along their normals, most at the centre, fading to nothing at the edge. Right: sculpting only works if there are enough vertices under the brush, and Blender has three ways to supply them." />
+
+Switch to the **Sculpting** workspace tab (or choose **Sculpt Mode** from the mode menu, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> pie). The toolbar on the left lists brush types, and since Blender 4.3 brushes are **assets**: pick them from the brush shelf along the bottom of the viewport or the brush selector in the header. A drawing tablet with pressure helps a lot, but every lesson here works with a mouse.
+
+## <span class="sec-tag">Step 1</span>Radius, strength and direction
+
+| Key | Does |
+|---|---|
+| <kbd>F</kbd> | Change brush **radius**: move the mouse, click to confirm |
+| <kbd>Shift</kbd>+<kbd>F</kbd> | Change **strength** |
+| <kbd>Ctrl</kbd> while stroking | The opposite direction (Draw digs in, Inflate deflates) |
+| <kbd>Shift</kbd> while stroking | Temporarily **Smooth**, whatever brush is active |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo a stroke |
+| <kbd>X</kbd>, <kbd>Y</kbd>, <kbd>Z</kbd> in the header | **Symmetry**: mirror strokes across that axis (X is on by default) |
+
+Radius is in **screen pixels** by default, so zooming in makes the brush smaller on the model: zoom in for detail, out for big forms. **Falloff** (in the brush settings) shapes how the push fades from centre to edge; **Smooth** is the default curve in the figure.
+
+<Callout kind="warn" title="Symmetry follows the object's origin">
+Symmetry mirrors across the object's own axes through its **origin**. If the origin isn't in the middle of the head, the mirrored stroke lands in the wrong place. Set the origin to geometry first (right-click > Set Origin > Origin to Geometry), and keep the head facing −Y.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>The brushes you'll use most
+
+| Brush | What it does | Use for |
+|---|---|---|
+| **Draw** | Pushes out (Ctrl: in) | General build-up, lines |
+| **Clay Strips** | Adds flat, layered strips like real clay | Blocking out muscles, cheekbones, brows |
+| **Inflate** | Puffs the surface out in all directions | Lips, eyelids, cartoon cheeks |
+| **Grab** (<kbd>G</kbd>) | Drags a lump of the surface | Big proportion changes: jaw, nose length |
+| **Snake Hook** | Pulls out long shapes | Horns, ears, tentacles |
+| **Smooth** (<kbd>Shift</kbd>) | Relaxes bumps | Clean-up between passes |
+| **Crease** | Pinches into a sharp groove | Wrinkles, eyelid lines, the line between lips |
+| **Flatten** / **Scrape** | Levels high spots | Planes of the face, hard-ish surfaces |
+| **Pinch** | Pulls vertices together | Sharpen a ridge after Inflate or Draw |
+| **Mask** (<kbd>M</kbd>) | Paints a mask: masked areas don't move | Protect the eye area while working the cheek |
+
+Work **big to small**: block out the overall shape with Grab and Clay Strips at a large radius, then refine forms, and only then add detail with Crease and Draw at a small radius. Rotate the view constantly and look at the silhouette.
+
+## <span class="sec-tag">Step 3</span>Enough vertices: three methods
+
+- **Voxel Remesh** (Remesh panel in the header; <kbd>R</kbd> to set **Voxel Size** interactively, <kbd>Ctrl</kbd>+<kbd>R</kbd> to remesh): rebuilds the whole surface as even quads. Block out with a large voxel size, remesh whenever triangles get stretched, lower the size as you add detail. It also joins overlapping pieces into one surface.
+- **Dyntopo** (<kbd>Ctrl</kbd>+<kbd>D</kbd>): adds triangles only where the brush touches, at a set **Detail Size**. Great for free exploration and pulling out horns; the topology is messy and it can't keep Multires or UVs.
+- **Multires** modifier: subdivides a clean, retopologised mesh into levels. You sculpt at a high level and can drop to a lower one for big changes. Its detail bakes to a normal map (Scene 4), which is how game characters are made.
+
+## <span class="sec-tag">Step 4</span>Masks and face sets
+
+- **Mask**: <kbd>M</kbd> paints a mask; <kbd>Alt</kbd>+<kbd>M</kbd> clears it; <kbd>A</kbd> opens the mask pie (invert, clear, grow, shrink). **Mask > Mask Extract** turns a masked area into a new object: a quick way to make a helmet or clothing that fits.
+- **Face Sets**: coloured groups of faces. Draw them with the Face Sets brush or <kbd>Ctrl</kbd>+<kbd>W</kbd> to make one from the masked area. <kbd>H</kbd> over a face set hides everything else; <kbd>Alt</kbd>+<kbd>H</kbd> shows all. Brushes can be limited so they don't cross face-set borders.
+
+## <span class="sec-tag">Step 5</span>Build it: a cartoon creature head
+
+<Steps title="Block out">
+
+1. Add a **UV Sphere**, enter Sculpt Mode. Set **Voxel Size** 0.04 m and **Ctrl+R** to remesh into even quads. Check symmetry X is on.
+2. **Grab** at a large radius: pull the lower half forward and down into a muzzle, pinch the back of the skull up a little. Remesh again when the surface stretches.
+3. **Snake Hook**: pull two ears (or horns) out of the top. Remesh to fill them with even geometry.
+
+</Steps>
+
+<Steps title="Forms">
+
+1. **Clay Strips**: build brow ridges over the eyes and cheek pads. **Ctrl+Clay Strips** to carve the eye sockets.
+2. Add two **UV Spheres** as eyeballs (in Object Mode), and sculpt the lids around them with **Inflate** and **Draw**.
+3. **Smooth** (Shift) everything lightly; check the silhouette from the front, side and top.
+
+</Steps>
+
+<Steps title="Details">
+
+1. Lower the voxel size to 0.02 m and remesh once more (or switch to **Dyntopo** for local detail).
+2. **Crease** a line for the mouth and nostrils; **Pinch** the ridges of the brow.
+3. In Object Mode, Shade Smooth, and give it a matcap (Viewport Shading > Lighting > MatCap) to judge the forms.
+
+</Steps>
+
+Scripting real brush strokes isn't practical, but the script does the setup and writes out what one **Draw** dab does to each vertex, including the mirrored dab that X symmetry adds:
+
+<Code file="sculpt_setup.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from mathutils import Vector
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+# ---- a sculpt-ready head blob: even voxels so every brush has vertices to move
+bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1)
+head = bpy.context.active_object
+head.name = "Head_Blob"
+head.data.remesh_voxel_size = 0.04             # the same field as Sculpt Mode's Remesh panel
+bpy.ops.object.voxel_remesh()                  # Ctrl+R in Sculpt Mode
+before = len(head.data.vertices)
+head.data.use_mirror_x = True                  # Symmetry: X, as in the Sculpt header
+
+# ---- what a Draw brush does to each vertex under it, written out by hand
+def draw_dab(mesh, centre, radius, strength):
+    """Push vertices out along their normals, most at the centre, none at the edge."""
+    targets = [centre]
+    if mesh.use_mirror_x:                      # symmetry: the same dab, mirrored across X
+        targets.append(Vector((-centre.x, centre.y, centre.z)))
+    for c in targets:
+        for v in mesh.vertices:
+            d = (v.co - c).length
+            if d < radius:
+                t = 1 - d / radius
+                falloff = t * t * (3 - 2 * t)  # Smooth falloff curve: 3t² - 2t³
+                v.co += v.normal * strength * falloff
+    mesh.update()
+
+cheek = Vector((0.55, -0.75, -0.1))
+cheek = cheek.normalized()                     # a point on the sphere's surface
+draw_dab(head.data, cheek, radius=0.35, strength=0.12)
+
+right = max(head.data.vertices, key=lambda v: v.co.dot(cheek)).co.length
+mirror_dir = Vector((-cheek.x, cheek.y, cheek.z))
+left = max(head.data.vertices, key=lambda v: v.co.dot(mirror_dir)).co.length
+back = max(head.data.vertices, key=lambda v: -v.co.y).co.length
+
+# ---- then a Multires modifier for fine detail on top of the blocked-out form
+multi = head.modifiers.new("Multires", 'MULTIRES')
+for _ in range(2):
+    bpy.ops.object.multires_subdivide(modifier="Multires", mode='CATMULL_CLARK')
+print(f"Voxel remesh: {before} vertices; cheek out to {right:.3f} m, mirrored cheek {left:.3f} m, back of head {back:.3f} m")
+print(f"Multires: {multi.total_levels} levels, sculpting at level {multi.sculpt_levels}")
+# check: before > 5000
+# check: abs(right - left) < 0.01 and right > back + 0.08
+# check: multi.total_levels == 2 and multi.sculpt_levels == 2
+```
+</Code>
+
+The cheek and its mirror rise by the same amount (within a few millimetres, since remeshed vertices aren't perfectly mirrored), while the back of the head stays at the sphere's 1 m radius. That's exactly what a symmetric Draw stroke does.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The brush does nothing | The area is masked, or hidden by a face set | Alt+M to clear the mask, Alt+H to show all |
+| Strokes look jagged and faceted | Too few vertices | Lower Voxel Size and Ctrl+R, or Dyntopo |
+| The mirrored stroke is in the wrong place | Origin not centred, or the object is rotated | Origin to Geometry; apply rotation |
+| Remesh deleted the eyes or thin parts | Voxel Size bigger than the part | Lower Voxel Size; keep eyes as separate objects |
+| Sculpting is very slow | Millions of vertices | Higher Voxel Size; hide parts with face sets; Multires level lower |
+| Multires won't subdivide | Dyntopo is on, or the mesh has n-gons/bad topology | Turn Dyntopo off; retopologise first (shot 3-5) |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which key changes the brush radius?', o:['R','F','S','B'], a:1, w:'F for radius, Shift+F for strength.'},
+  {q:'Holding Shift while sculpting with any brush does what?', o:['Inverts the brush','Smooths','Masks','Grabs'], a:1, w:'Shift switches temporarily to Smooth.'},
+  {q:'You want to rebuild the whole mesh as even quads to keep sculpting. Which tool?', o:['Dyntopo','Voxel Remesh','Decimate','Multires'], a:1, w:'Voxel Remesh (Ctrl+R) rebuilds the surface evenly at the Voxel Size.'},
+  {q:'Which brush is best for pulling out long horns?', o:['Flatten','Snake Hook','Crease','Mask'], a:1, w:'Snake Hook drags out long forms; add Dyntopo or remesh afterwards for geometry.'},
+  {q:'Which method lets a game character\'s sculpted detail be baked to a normal map on a low-poly mesh?', o:['Dyntopo','Voxel Remesh','Multires on a clean mesh','Decimate'], a:2, w:'Multires keeps the clean base mesh and stores detail in levels.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A stone with character
+
+Sculpt a smooth river stone, then a rough cliff rock, from the same cube.
+
+<details>
+<summary>Show a solution</summary>
+
+Cube, Sculpt Mode, Voxel Size 0.05, Ctrl+R. **River stone**: Smooth at a big radius until it's pebble-shaped, Flatten one side to sit on, a few Inflate dabs for unevenness. **Cliff rock**: start again from the cube, use **Scrape**/**Flatten** with a square-ish brush to cut flat faces at angles, **Ctrl+Draw** for cracks and **Crease** along them, little Smooth. The lesson: what the brush leaves (planes vs curves) sets the material's character before any texture.
+</details>
+
+### 2. Mask Extract a helmet
+
+On your creature head, make a separate helmet that fits it exactly.
+
+<details>
+<summary>Show a solution</summary>
+
+In Sculpt Mode, paint a **Mask** (M) over the top of the skull where the helmet goes. **Mask > Mask Extract**: set Thickness to about 0.05 m and OK. A new object appears, shaped to the head, with thickness. Tab into it or sculpt it separately: Flatten the top for a hard helmet, Crease a rim line. Clear the head's mask with Alt+M.
+</details>
+
+### 3. Symmetry by script
+
+Turn on Y and Z symmetry as well as X for the active mesh, and set its voxel size to 2 cm, in Python.
+
+<details>
+<summary>Show a solution</summary>
+
+Symmetry and voxel size are stored on the mesh data, so they travel with the mesh:
+
+```python
+import bpy
+mesh = bpy.context.active_object.data
+mesh.use_mirror_x = mesh.use_mirror_y = mesh.use_mirror_z = True
+mesh.remesh_voxel_size = 0.02
+```
+
+Because they're per mesh, a creature can keep X symmetry while a rock beside it has none.
+</details>

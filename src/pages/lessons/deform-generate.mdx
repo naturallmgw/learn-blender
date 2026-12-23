@@ -1,0 +1,248 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Deform and generate modifiers"
+scene: c
+module: c2
+meta: about 2½ hours · after shot 3-1 · 5-question quiz · 3 exercises
+lede: "Beyond Array and Mirror sit the modifiers that bend, twist, wrap and rebuild a mesh. Deform modifiers (Simple Deform, Curve, Lattice, Shrinkwrap, Displace, Smooth, Cast) move the vertices that are already there. Generate modifiers (Remesh, Decimate, Weld, Wireframe, Skin) build new geometry. You'll learn which to reach for, why a deform modifier needs enough vertices to work with, and how to keep a heavy result fast. Then you'll make a twisted column, a hilly terrain, a game-ready rock and a label wrapped onto a barrel."
+video: Hk2tNysYf2g
+videoNote: "Lattice and Shrinkwrap, two of the most useful deform modifiers, shown step by step. This page adds Simple Deform, Displace, Remesh and Decimate."
+next:
+  href: lessons/sculpting-basics/
+  label: "Next: sculpting basics"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Bend what's there
+
+<Fig name="c2-deform" wide caption="Four deform modifiers on simple shapes. Each only moves existing vertices: the twisted and bent columns have rows of edges along their height, and the terrain is a dense grid. A plain eight-vertex cube would barely change." />
+
+The rule that saves the most confusion: **a deform modifier can only move vertices that exist**. Twist a default cube 90° and you get a strange skewed box, because it only has vertices at the top and bottom. Add rows of edges first (loop cuts, or a **Subdivision Surface** set to **Simple** above the deform in the stack) and it twists smoothly.
+
+## <span class="sec-tag">Step 1</span>Deform modifiers
+
+| Modifier | What it does | Typical use |
+|---|---|---|
+| **Simple Deform** | **Twist**, **Bend**, **Taper** or **Stretch** along one axis, around the origin (or an **Origin** object) | Twisted columns, bent pipes, tapered horns |
+| **Curve** | Bends the mesh along a curve object | Chains, roads, tentacles, text on a path |
+| **Lattice** | A cage of control points (a Lattice object); move its points and the mesh follows smoothly | Squash a character's head, bulge a bottle, cartoon proportions |
+| **Shrinkwrap** | Pulls vertices onto another object's surface (**Nearest Surface Point**, **Project**, **Nearest Vertex**, **Target Normal Project**) | Labels and decals, clothing on a body, retopology |
+| **Displace** | Moves vertices along their normals (or an axis) by a texture's brightness | Terrain, rough rock, wavy cloth |
+| **Smooth / Laplacian Smooth / Corrective Smooth** | Relaxes vertex positions | Soften a scan, fix pinching after a rig moves |
+| **Cast** | Pushes the shape toward a sphere, cylinder or cuboid | Round off a rough blob |
+| **Wave** | Animated ripples | Water surface, a flag's wave |
+
+**Simple Deform** works around the object's **origin** on the chosen axis: move the origin to the base of a pipe to bend it from the base. **Limits** restricts it to part of the length; **Lock X/Y** stops sideways drift.
+
+**Lattice**: add a **Lattice** object (<kbd>Shift</kbd>+<kbd>A</kbd> > Lattice), scale it to surround the mesh, set its **Resolution** U/V/W (for example 2 × 2 × 3), then add a **Lattice** modifier on the mesh pointing at it. Tab into the lattice and move its points: the mesh follows smoothly. A lattice can deform many objects at once, which keeps a set of props in the same cartoon style.
+
+<Callout kind="tip" title="Parent to the lattice">
+Parent the mesh to the lattice (select mesh, then lattice, <kbd>Ctrl</kbd>+<kbd>P</kbd> > Lattice Deform) and Blender adds the modifier for you, and moving the lattice moves the mesh with it.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>Generate modifiers
+
+| Modifier | What it does | Watch out |
+|---|---|---|
+| **Remesh** (Voxel) | Rebuilds the surface as even quads of a set **Voxel Size** | Loses UVs and sharp edges; small voxel sizes get heavy fast |
+| **Decimate** | Reduces face count: **Collapse** (by **Ratio**), **Un-Subdivide**, **Planar** (merge flat areas) | Collapse makes triangles; Ratio counts triangles |
+| **Weld** | Merges vertices closer than a distance | Same as Merge by Distance, but live |
+| **Wireframe** | Turns every edge into a thin strut | Great for lattices, cages, stylised looks |
+| **Skin** | Builds a tube around edges and vertices | Quick base meshes for creatures and trees |
+| **Triangulate** | Splits faces into triangles | Match what a game engine will do before baking |
+
+A common chain for rocks and scanned objects is **Remesh → Displace → Decimate**: even geometry so the texture has vertices to push, detail, then a sensible face count for a game.
+
+<Callout kind="game" title="For a game engine">
+Displace and Remesh can produce hundreds of thousands of faces. Decimate (or proper retopology in shot 3-5) before export, and bake the fine detail into a normal map in Scene 4. A background rock should rarely need more than a few hundred triangles.
+</Callout>
+
+## <span class="sec-tag">Step 3</span>Textures for Displace
+
+Displace uses a **texture** from the **Texture Properties** tab (the checkerboard icon), not a shader node. Click **New** in the modifier's texture slot, then pick a type: **Clouds** (soft hills), **Voronoi** (cells, good for rock and stone), **Musgrave** (fractal, good for terrain), or an **Image or Movie** for a heightmap. Key settings:
+
+- **Strength**: how far vertices move (negative pushes inward).
+- **Midlevel**: the brightness that means "don't move" (0.5 by default, so dark goes down, light goes up).
+- **Coordinates**: **Local** moves the pattern with the object, **Global** keeps it fixed in the world (slide the object across it), **UV** follows the UV map (shot 4-1).
+- **Direction**: **Normal** or a fixed axis (Z for terrain).
+
+## <span class="sec-tag">Step 4</span>Build it
+
+<Steps title="Twisted column">
+
+1. A cube scaled to 0.4 × 0.4 × 3 m, scale applied, origin at its centre.
+2. **Subdivision Surface**, **Simple**, Levels 3: rows of edges without rounding.
+3. **Simple Deform**, **Twist**, axis **Z**, angle 90°. Add a Bevel above it for softer edges.
+
+</Steps>
+
+<Steps title="Terrain">
+
+1. **Grid**, 64 × 64 subdivisions, size 10 m.
+2. **Displace** with a new **Clouds** texture, Noise Size 1.5, Coordinates **Global**, Strength 1.2.
+3. Move the grid with <kbd>G</kbd>: with Global coordinates the hills stay put and you slide a "window" across them, a quick way to find a nice patch.
+
+</Steps>
+
+<Steps title="Game-ready rock">
+
+1. **Ico Sphere**, subdivisions 2, scaled 1.3 × 1 × 0.7, scale applied.
+2. **Remesh** (Voxel, 0.04 m), then **Displace** with a **Voronoi** texture (strength 0.15), then **Decimate** at **Ratio 0.1**.
+3. Shade **Flat** for a faceted low-poly rock, or **Smooth by Angle** for a softer one.
+
+</Steps>
+
+<Steps title="Label on a barrel">
+
+1. A cylinder radius 1 m as the barrel, and a subdivided **Grid** standing in front of it as the label.
+2. **Shrinkwrap** on the label: target the barrel, **Nearest Surface Point**, **Offset** 0.005 m so it sits just above and never flickers (z-fighting).
+3. Give the label its own material. Move it with <kbd>G</kbd> and it slides over the surface.
+
+</Steps>
+
+The script builds all four, then reads the evaluated result of each to prove the modifiers did what we said:
+
+<Code file="deform_generate.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians, atan2, degrees
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+def evaluated(o):
+    return o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+
+# ---- 1. twisted column: Simple Deform needs vertices along its height
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 1.5))
+column = bpy.context.active_object
+column.name = "Column"
+column.dimensions = (0.4, 0.4, 3)
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+cuts = column.modifiers.new("Cuts", 'SUBSURF')
+cuts.subdivision_type = 'SIMPLE'               # adds rows without rounding the box
+cuts.levels = 3
+twist = column.modifiers.new("Twist", 'SIMPLE_DEFORM')
+twist.deform_method = 'TWIST'
+twist.deform_axis = 'Z'
+twist.angle = radians(90)
+
+# ---- 2. terrain: a dense grid pushed up by a cloud texture
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=64, y_subdivisions=64, size=10, location=(8, 0, 0))
+terrain = bpy.context.active_object
+terrain.name = "Terrain"
+clouds = bpy.data.textures.new("Hills", 'CLOUDS')
+clouds.noise_scale = 1.5
+disp = terrain.modifiers.new("Displace", 'DISPLACE')
+disp.texture = clouds
+disp.texture_coords = 'GLOBAL'
+disp.strength = 1.2
+
+# ---- 3. rock: remesh to even voxels, roughen, then decimate for a game-friendly count
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.6, location=(-3, 0, 0.6))
+rock = bpy.context.active_object
+rock.name = "Rock"
+rock.scale = (1.3, 1, 0.7)
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+rem = rock.modifiers.new("Remesh", 'REMESH')
+rem.mode = 'VOXEL'
+rem.voxel_size = 0.04
+rough = rock.modifiers.new("Rough", 'DISPLACE')
+rough.texture = bpy.data.textures.new("Rocky", 'VORONOI')
+rough.texture.noise_scale = 0.35
+rough.strength = 0.15
+dec = rock.modifiers.new("Decimate", 'DECIMATE')
+dec.ratio = 0.1
+
+# ---- 4. a label shrink-wrapped onto a barrel-like cylinder
+bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=1, depth=2, location=(0, -4, 1))
+barrel = bpy.context.active_object
+barrel.name = "Barrel"
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=20, y_subdivisions=10, size=1, location=(0, -5.2, 1),
+                                rotation=(radians(90), 0, 0))
+label = bpy.context.active_object
+label.name = "Label"
+wrap = label.modifiers.new("Shrinkwrap", 'SHRINKWRAP')
+wrap.target = barrel
+wrap.wrap_method = 'NEAREST_SURFACEPOINT'
+wrap.offset = 0.005                            # sit just above the surface, so it never flickers
+
+col_mesh = evaluated(column)
+top = [v.co for v in col_mesh.vertices if v.co.z > 1.49 and v.co.xy.length > 0.28]   # the 4 corners
+corner_angles = {round(degrees(atan2(v.y, v.x))) % 90 for v in top}
+heights = [v.co.z for v in evaluated(terrain).vertices]
+dist = [((barrel.matrix_world.inverted() @ (label.matrix_world @ v.co)).xy.length)
+        for v in evaluated(label).vertices]
+rock_faces = len(evaluated(rock).polygons)
+dec.show_viewport = False                      # how many faces before decimating?
+rock_full = len(evaluated(rock).polygons)
+dec.show_viewport = True
+print(f"Column: {len(col_mesh.vertices)} vertices, top corners now at {corner_angles} degrees from an axis")
+print(f"Terrain: heights from {min(heights):.2f} to {max(heights):.2f} m")
+print(f"Rock: {rock_full} faces cut to {rock_faces}; label: {min(dist):.3f} to {max(dist):.3f} m from the barrel's axis")
+# check: len(top) == 4 and corner_angles == {0}
+# check: max(heights) - min(heights) > 0.5
+# check: rock_faces < 0.25 * rock_full   # Ratio counts triangles; a quad is two
+# check: all(0.99 < d < 1.02 for d in dist)
+```
+</Code>
+
+The first check reads the four top corners of the column: before the twist they sat at 45° between the axes; after a 90° twist around the middle, the top has turned 45° so its corners lie on the axes (the bottom turned the other way). The rock line shows Decimate's **Ratio** counting triangles: 0.1 of the triangles is about a fifth of the quads.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Twist or Bend barely changes the mesh, or skews it | Not enough edges along the axis | Loop cuts, or Subdivision (Simple) above the deform |
+| Bend happens from the wrong end or around the wrong point | Origin is elsewhere | Move the origin, or set an Origin object in Simple Deform |
+| The label flickers through the barrel | Offset 0, the surfaces overlap | Shrinkwrap Offset a few millimetres |
+| Displace makes spikes | Too few vertices, or Strength too high | More subdivisions, lower Strength; Smooth after |
+| Displace texture moves with the object | Coordinates Local | Set Coordinates to Global |
+| Remesh is slow or freezes | Voxel Size tiny for the object's size | Start large (0.1) and lower it; apply scale first |
+| Remesh lost the UVs and sharp edges | That's what Remesh does | Remesh first, then unwrap; for hard edges, retopologise instead (shot 3-5) |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'You twist a default cube 90° with Simple Deform and it looks wrong. Why?', o:['Twist only works on cylinders','It has vertices only at the top and bottom','The origin is at the centre','Twist needs Apply first'], a:1, w:'Deform modifiers move existing vertices; add rows of edges first.'},
+  {q:'Which modifier pulls a mesh onto another object\'s surface?', o:['Lattice','Shrinkwrap','Curve','Cast'], a:1, w:'Shrinkwrap projects or snaps vertices onto a target surface.'},
+  {q:'In Displace, what does Midlevel 0.5 mean?', o:['Half the vertices move','Mid-grey does not move; darker goes down, lighter goes up','Strength is halved','The texture repeats twice'], a:1, w:'Midlevel is the brightness treated as zero displacement.'},
+  {q:'A good chain for a rough game rock is:', o:['Decimate → Remesh → Displace','Remesh → Displace → Decimate','Displace → Remesh → Weld','Wireframe → Skin → Remesh'], a:1, w:'Even geometry first, then detail, then reduce the count.'},
+  {q:'Displace\'s pattern stays still while you move the object. Which Coordinates setting?', o:['Local','UV','Global','Normal'], a:2, w:'Global samples the texture in world space.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A tapered horn
+
+Make a curved horn that's wide at the base and comes to a point, using only modifiers on a cylinder.
+
+<details>
+<summary>Show a solution</summary>
+
+Add a **Cylinder** (16 sides, depth 2) and move its origin to the bottom face. Loop-cut it 12 times along its height, or add Subdivision **Simple** level 3. Add **Simple Deform: Taper**, axis Z, **Factor** around 0.9; the sign decides which end narrows, so try −0.9 too and keep the one that points the right way. Add a second **Simple Deform: Bend**, axis X, angle 90° (bend works around the origin, so it curls from the base). Order matters: taper then bend gives a smooth curling horn; bend then taper tapers along the world axis instead.
+</details>
+
+### 2. Squash a mug with a lattice
+
+Give the tavern mug from shot 2-8 a cartoon bulge without editing the mug's mesh.
+
+<details>
+<summary>Show a solution</summary>
+
+Add a **Lattice**, scale it to just enclose the mug, set Resolution **2 × 2 × 3**. Select the mug then the lattice, <kbd>Ctrl</kbd>+<kbd>P</kbd> > **Lattice Deform**. Tab into the lattice, select the middle ring of points (Alt+click an edge), and scale them out 1.3 with <kbd>S</kbd>. Scale the top ring down a little. The mug bulges; Tab out, and the mug's own mesh is untouched, so turning the modifier off brings it back.
+</details>
+
+### 3. Heightmap terrain
+
+You have a grey image where white is high ground. Turn it into a 20 × 20 m terrain whose highest point is 3 m above its lowest.
+
+<details>
+<summary>Show a solution</summary>
+
+Add a **Grid** of 128 × 128, size 20. Add **Displace**, **New** texture, set its type to **Image or Movie** and open the file. Set the modifier's **Coordinates** to **UV** (the grid has a UV map filling the image exactly), **Direction Z**, **Midlevel 0** (black stays at the ground), and **Strength 3** (white rises 3 m). Add **Smooth** after it if the image's pixels show as steps. In Python, the image texture is `tex = bpy.data.textures.new("Height", 'IMAGE')` with `tex.image = bpy.data.images.load(path)`.
+</details>

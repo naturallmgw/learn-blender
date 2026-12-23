@@ -1,0 +1,225 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Sculpting a character bust"
+scene: c
+module: c4
+meta: about 4 hours · after shot 3-3 · 5-question quiz · 3 exercises
+lede: "A full sculpting project, start to finish. You'll block out a bust from simple shapes and remesh it into one surface, work in three passes (primary, secondary and tertiary detail), split the model into face sets so you can isolate the ears or the hair, move to Multires for fine detail, sculpt from reference images, and add surface texture with brush alphas and stencils. The result is a stylised character bust with ears, a nose and clumps of hair."
+video: 22cESY9s3QM
+videoNote: "A complete bust sculpted from a sphere, explained for beginners. This page gives the same process in passes you can check off, plus Multires and alphas."
+next:
+  href: lessons/retopology/
+  label: "Next: retopology"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Three passes
+
+<Fig name="c4-levels" wide caption="Primary forms are the big masses and proportions; secondary forms are the features; tertiary detail is what you'd only see up close. A beginner's sculpt usually goes wrong by jumping to wrinkles while the skull is still the wrong shape." />
+
+Squint at your sculpt: if it doesn't read as a head with your eyes half closed, no amount of pores will help. Spend about half your time on the primary pass.
+
+## <span class="sec-tag">Step 1</span>References and blockout
+
+1. **Reference images**: in Object Mode, <kbd>Shift</kbd>+<kbd>A</kbd> > **Image > Reference**, pick a front view, then press <kbd>Numpad 3</kbd> and add the side view. Lower their **Opacity** in the Object Data properties and turn on **Depth: Back** so they sit behind the sculpt. Keep them in a collection you can hide.
+2. **Blockout from shapes**: a sphere for the skull, a squashed sphere for the jaw, a cylinder for the neck, a cone for the nose, flattened spheres for the ears. Getting proportions right with shapes you can scale is far quicker than pushing clay.
+3. **Join and remesh**: select all the blockout pieces (not the eyes), <kbd>Ctrl</kbd>+<kbd>J</kbd>, enter Sculpt Mode and **Voxel Remesh**. Overlapping shapes merge into one surface.
+
+<Callout kind="tip" title="Keep the eyes separate">
+Eyeballs stay as their own spheres. Sculpt the lids around them, and they stay perfectly round however much you remesh the head.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>Primary pass
+
+- Work with **Grab**, **Clay Strips** and **Smooth** at a big radius; remesh with a large voxel size (around 1% of the head's height) whenever stretching appears.
+- Check the classic proportions: eyes halfway down the head, the bottom of the nose about halfway between eyes and chin, ears between the brow and the bottom of the nose, the back of the skull further back than you think.
+- Look from every side. Turn the matcap on and spin the view: the silhouette shows most mistakes.
+
+## <span class="sec-tag">Step 3</span>Face sets
+
+**Face Sets > Initialize Face Sets > By Loose Parts** before joining, or paint them with the **Draw Face Sets** tool, gives each region its own colour. Then:
+
+- <kbd>H</kbd> over a face set hides everything else; <kbd>Alt</kbd>+<kbd>H</kbd> brings it back. Work on an ear without hitting the cheek.
+- Hold <kbd>Ctrl</kbd> and click a face set with the Face Set tool to mask the rest.
+- **Auto-masking > Face Sets** in the brush options limits any brush to the face set you start on.
+
+## <span class="sec-tag">Step 4</span>Secondary pass with Multires
+
+Once the forms are blocked out, lower the voxel size one last time, then add a **Multires** modifier and click **Subdivide** two or three times. The modifier has three level numbers:
+
+| Setting | Means |
+|---|---|
+| **Level Viewport** | What you see while not sculpting; keep it low to stay fast |
+| **Sculpt** | The level brushes work on; drop it to make broad changes that smoothly carry the fine detail along |
+| **Render** | The level used for final renders |
+
+Now sculpt the features: **Clay Strips** for brows and cheekbones, **Inflate** for lips and eyelids, **Crease** for the line between lips and around the nostrils, **Pinch** to sharpen ridges. For hair, block **clumps** with Snake Hook and Clay Strips, then Crease a few grooves along each clump: stylised hair reads as big shapes, not strands.
+
+<Callout kind="game" title="Why Multires for a game character">
+Multires keeps a clean low-poly base under all the detail. After retopology (next shot), you bake the high levels into a **normal map** (shot 4-4), so the game mesh with a few thousand triangles shows the detail of hundreds of thousands.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Tertiary detail: alphas and stencils
+
+A brush can carry a **texture** (an image, called an alpha) that shapes each dab: skin pores, stone grain, scales, fabric weave.
+
+1. Pick the **Draw** brush, open **Brush Settings > Texture** and click **New**, then open a greyscale image in the Texture properties.
+2. **Mapping**: **Area Plane** stamps the texture along the stroke; **Stencil** overlays it on the screen like a sheet you brush through. With Stencil: right-drag moves it, <kbd>Shift</kbd>+right-drag scales, <kbd>Ctrl</kbd>+right-drag rotates.
+3. Lower the strength and stroke lightly; detail should be subtle. Use the **Layer** brush for raised scales or bands that stop at a set height.
+
+## <span class="sec-tag">Step 6</span>Build it
+
+<Steps title="Stylised bust">
+
+1. Add front and side reference images; block out skull, jaw, neck, nose and ears from shapes; eyes as separate spheres.
+2. Join the blockout, remesh, and do the primary pass with Grab and Clay Strips (symmetry X on).
+3. Face sets by region; sculpt ears with everything else hidden.
+4. Add Multires, subdivide twice, and do the secondary pass: brows, lids, nose, lips, hair clumps.
+5. Tertiary: crease lines, a few hair grooves, a light skin texture with a stencil.
+6. Give it a clay-like material and a three-point light (shot 6-1) and render a turntable later in Scene 6.
+
+</Steps>
+
+The script makes the blockout, joins and remeshes it, and sets up Multires with the levels split as above:
+
+<Code file="bust_blockout.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, bmesh
+from math import radians
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+parts = []
+
+def add(op, name, **kw):
+    op(**kw)
+    o = bpy.context.active_object
+    o.name = name
+    parts.append(o)
+    return o
+
+# ---- primary blockout from simple shapes (sizes for a stylised bust about 30 cm tall)
+add(bpy.ops.mesh.primitive_uv_sphere_add, "Skull", radius=0.1, location=(0, 0, 0.18))
+jaw = add(bpy.ops.mesh.primitive_uv_sphere_add, "Jaw", radius=0.075, location=(0, -0.035, 0.11))
+jaw.scale = (1, 1.1, 0.8)
+add(bpy.ops.mesh.primitive_cylinder_add, "Neck", radius=0.05, depth=0.14, location=(0, 0.01, 0.03))
+nose = add(bpy.ops.mesh.primitive_cone_add, "Nose", radius1=0.02, depth=0.05, location=(0, -0.1, 0.15),
+           rotation=(radians(-100), 0, 0))
+for side in (1, -1):
+    ear = add(bpy.ops.mesh.primitive_uv_sphere_add, f"Ear_{side}", radius=0.03, location=(0.1 * side, 0.01, 0.16))
+    ear.scale = (0.35, 0.8, 1)
+
+# eyes stay separate objects so remeshing never melts them into the head
+eyes = []
+for side in (1, -1):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.018, location=(0.035 * side, -0.083, 0.175))
+    eye = bpy.context.active_object
+    eye.name = f"Eye_{side}"
+    eyes.append(eye)
+
+# ---- join the blockout and voxel-remesh it into one continuous surface
+bpy.ops.object.select_all(action='DESELECT')
+for o in parts:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = parts[0]
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bpy.ops.object.join()
+bust = bpy.context.active_object
+bust.name = "Bust"
+
+def islands(mesh):
+    bm = bmesh.new(); bm.from_mesh(mesh)
+    seen, count = set(), 0
+    for v in bm.verts:
+        if v in seen:
+            continue
+        count += 1
+        stack = [v]
+        while stack:
+            w = stack.pop()
+            if w in seen:
+                continue
+            seen.add(w)
+            stack.extend(e.other_vert(w) for e in w.link_edges)
+    bm.free()
+    return count
+
+pieces_before = islands(bust.data)
+bust.data.remesh_voxel_size = 0.004
+bpy.ops.object.voxel_remesh()
+pieces_after = islands(bust.data)
+
+# ---- Multires for secondary and tertiary detail
+multi = bust.modifiers.new("Multires", 'MULTIRES')
+bpy.ops.object.multires_subdivide(modifier="Multires", mode='CATMULL_CLARK')
+bpy.ops.object.multires_subdivide(modifier="Multires", mode='CATMULL_CLARK')
+multi.levels = 1                               # keep the viewport light when not sculpting
+deps = bpy.context.evaluated_depsgraph_get()
+shown = len(bust.evaluated_get(deps).data.vertices)
+height = bust.dimensions.z
+print(f"Blockout: {pieces_before} pieces -> {pieces_after} surface, {len(bust.data.vertices)} base vertices")
+print(f"Multires: {multi.total_levels} levels; viewport {multi.levels}, sculpt {multi.sculpt_levels}, render {multi.render_levels}; {shown} vertices shown")
+print(f"Bust height {height * 100:.0f} cm; eyes kept as {len(eyes)} separate objects")
+# check: pieces_before == 6 and pieces_after == 1
+# check: multi.total_levels == 2 and multi.levels == 1 and multi.sculpt_levels == 2
+# check: 0.25 < height < 0.35
+```
+</Code>
+
+The island count is the proof that remeshing worked: six separate blockout shapes become one continuous surface, ready to sculpt without seams. With the viewport level at 1, you see about a quarter of the vertices the brushes work on.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The head looks wrong but you can't say why | Proportions | Overlay the references at low opacity; check eye line and ear placement |
+| Remesh fused the ears into the head or filled the gaps | Voxel size too big | Lower Voxel Size before remeshing |
+| Multires Subdivide is greyed out | Dyntopo is on | Turn Dyntopo off |
+| Fine detail disappears after a big Grab | Sculpting at the top level | Drop Sculpt level, make the big change, go back up |
+| The alpha stamps in a grid or smears | Wrong mapping or spacing | Area Plane mapping; lower Spacing in Stroke settings |
+| Hair looks like noodles | Too many small strands | Big clumps first, a few grooves, smooth the rest |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which pass comes first?', o:['Tertiary detail','Secondary forms','Primary forms and proportions','Alphas'], a:2, w:'Big to small: proportions before features before detail.'},
+  {q:'Why keep the eyeballs as separate objects?', o:['They render faster','Remeshing can\'t distort them, and you sculpt the lids around them','Blender requires it','For physics'], a:1, w:'Separate spheres stay round however often you remesh the head.'},
+  {q:'With Multires, why lower the Sculpt level?', o:['To delete detail','To make broad changes that carry the fine detail along','To bake normals','To add UVs'], a:1, w:'Lower levels move big areas smoothly; higher detail follows.'},
+  {q:'With a Stencil texture, how do you move the stencil?', o:['G','Right-drag','Middle mouse','Alt+click'], a:1, w:'Right-drag moves it; Shift and Ctrl with right-drag scale and rotate.'},
+  {q:'Which key hides everything except the face set under the mouse?', o:['H','M','A','F'], a:0, w:'H isolates that face set; Alt+H shows all.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Age the bust
+
+Make an older version of your character without starting over.
+
+<details>
+<summary>Show a solution</summary>
+
+Save a copy of the file (File > Save As with a new name). Drop the Multires **Sculpt** level to 1 and use **Grab** lightly to let the jaw and cheeks sag, the nose and ears grow a little (they do with age). Go back to the top level: **Crease** nasolabial folds (nose to mouth corners), forehead lines and crow's feet; **Inflate** under the eyes for bags; **Flatten** the lips slightly. The point: proportion changes at a low level, wrinkles at a high one.
+</details>
+
+### 2. A stone tile with a stencil
+
+Make a 1 m square stone tile with a carved pattern and grain, using alphas.
+
+<details>
+<summary>Show a solution</summary>
+
+A **Plane** subdivided (Multires, 6 levels, or a Grid with 256 subdivisions). Draw a square pattern with **Ctrl+Draw** and a straight-line stroke (**Stroke Method > Line**: drag out each straight line). For the grain, give the Draw brush a noise image texture (or the built-in **Clouds** texture), mapping **Area Plane**, low strength, and stroke across the whole tile. Later this becomes a texture by baking (shot 4-4).
+</details>
+
+### 3. Face sets by script
+
+After joining your blockout, you want each of the original parts as its own face set. What's the order of steps, and why does the order matter?
+
+<details>
+<summary>Show a solution</summary>
+
+Make the face sets **while the parts are still separate pieces**: join them, enter Sculpt Mode, **Face Sets > Initialize Face Sets > By Loose Parts**, and *then* Voxel Remesh. If you remesh first, the parts fuse into one piece and "loose parts" finds only one. (Voxel Remesh carries face sets across only when **Preserve Attributes** is ticked in the Remesh options; otherwise paint them again with the Draw Face Sets tool.) In Python the first step is `bpy.ops.sculpt.face_sets_init(mode='LOOSE_PARTS')` while in Sculpt Mode.
+</details>

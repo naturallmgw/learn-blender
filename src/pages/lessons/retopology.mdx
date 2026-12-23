@@ -1,0 +1,211 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Retopology"
+scene: c
+module: c5
+meta: about 3 hours · after shot 3-4 · 5-question quiz · 3 exercises
+lede: "A sculpt is millions of tiny, even faces: lovely to sculpt, useless to animate, UV-unwrap or put in a game. Retopology builds a new, light mesh over the sculpt's surface, with edge loops where the model will bend. You'll set up snapping and the Retopology overlay, build faces with Poly Build and extrusion, keep the new mesh glued on with Shrinkwrap, lay loops around the eyes and mouth, and compare the quick automatic options (QuadriFlow and Decimate) with a hand-made result. The build is a clean low-poly game mesh over your bust."
+video: 1myOZaxtHes
+videoNote: "Retopology from scratch for beginners: snapping, drawing faces and edge loops. This page adds the Shrinkwrap setup, automatic options and game budgets."
+next:
+  href: lessons/uv-unwrapping/
+  label: "Next: UV unwrapping"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Why build it again
+
+<Fig name="c5-retopo" wide caption="The sculpt (left) has detail but far too many faces. Decimating it (middle) cuts the count, but the triangles run anywhere, so the face can't deform cleanly and UVs are hard to cut. Retopology (right) uses few quads, with loops that follow the eyes and mouth, mirrored down the middle." />
+
+A good retopo mesh has:
+
+- **Quads**, mostly, so loops run cleanly (shot 2-3).
+- **Edge loops where it bends**: around eyes and mouth, across elbows and knees, around the shoulder.
+- **Even spacing**, with denser areas only where there's detail or movement.
+- **The right count**: a stylised game head can be 1,000 to 3,000 triangles; a hero character 10,000 to 50,000 in total. The sculpt's detail comes back through a baked normal map (shot 4-4).
+
+## <span class="sec-tag">Step 1</span>Set up
+
+1. Hide everything but the sculpt. Rename it `Sculpt_High` and lock it from selection (Outliner filter > Selectable, then click its arrow icon) so you can't grab it by mistake.
+2. Add a **Plane**, name it `Retopo_Low`, Tab into Edit Mode.
+3. **Snapping** (magnet icon in the header, or <kbd>Shift</kbd>+<kbd>Tab</kbd>): **Snap To: Face Project**, and turn on **Project Individual Elements** if your version shows it. Now every vertex you move lands on the sculpt's surface.
+4. **Viewport Overlays > Retopology**: the low mesh is drawn in a see-through colour on top of the sculpt, so it's never hidden inside it. Raise its **Offset** if the sculpt still pokes through.
+5. Add a **Mirror** modifier first (Clipping on) and, below it, a **Shrinkwrap** targeting the sculpt with **On Cage** and **Show in Edit Mode** on. You model one half; both halves hug the surface.
+
+## <span class="sec-tag">Step 2</span>Laying faces
+
+- **Extrude** edges with <kbd>Ctrl</kbd>+click or <kbd>E</kbd>; snapping keeps them on the surface.
+- The **Poly Build** tool (Edit Mode toolbar): <kbd>Ctrl</kbd>+click adds a vertex and connects it into a face with the nearest edge, click-drag an edge to extrude a quad, <kbd>Shift</kbd>+click deletes. It's the fastest way to "draw" quads.
+- **F** fills between selected edges; **Grid Fill** fills a ring of edges with a grid (shot 2-2).
+- Use **Relax** (LoopTools, built in since 5.3: <kbd>F3</kbd> and type the name) or **Smooth Vertices** to even spacing; Shrinkwrap pulls them back onto the surface.
+
+Lay out the face in this order: loops around each **eye**, a loop around the **mouth**, then a loop from the nose to the corners of the mouth (the nasolabial fold), then fill the forehead, cheeks and jaw with quads that join these loops. Put the unavoidable poles (shot 2-3) in flat areas like the cheek, not on the lids or lips.
+
+<Callout kind="core" title="Fewer loops than you think">
+Start with as few loops as the silhouette allows; you can always add a loop cut later. Too dense a retopo is as hard to UV and rig as a sculpt.
+</Callout>
+
+## <span class="sec-tag">Step 3</span>Automatic options
+
+| Method | Where | Good for | Weak at |
+|---|---|---|---|
+| **QuadriFlow** | Object Data > Remesh > **Quad** (or Sculpt Mode's Remesh menu) | Rocks, props, organic statues that won't deform | Loops don't follow eyes and mouth; can fail on non-manifold meshes |
+| **Decimate** (Collapse) | Modifier | Static background props, LODs | All triangles, random flow |
+| **Voxel Remesh** | Object Data > Remesh | Even mesh for sculpting | Far too dense for games |
+| **By hand** | Edit Mode + snapping | Characters and anything that animates | Takes time |
+
+A common mix: QuadriFlow for a quick base, then fix the face loops by hand.
+
+<Callout kind="game" title="Budgets for a game engine">
+Unity and Unreal both triangulate everything. What matters is the triangle count and the number of separate materials. A prop in the background: a few hundred triangles. A weapon in first person: 5,000 to 15,000. Make **LODs** (lower-detail versions) with Decimate for things seen far away; Unreal can also generate them on import.
+</Callout>
+
+## <span class="sec-tag">Step 4</span>Build it
+
+<Steps title="Game mesh over the bust">
+
+1. Set up `Retopo_Low` with Face Project snapping, the Retopology overlay, Mirror then Shrinkwrap.
+2. Eye loops (8 vertices round each eye is plenty at this level), a mouth loop, and the nose-to-mouth loop.
+3. Fill the face, then extrude down the neck and around the skull with long strips of quads. Ears: a simple loop of quads around the rim, then fill.
+4. Check: no triangles or n-gons where the face moves; poles in flat areas; Select > Select All by Trait > Non Manifold shows only the open neck edge.
+5. Apply the Mirror, keep the Shrinkwrap until you're happy, then apply it. Count: Statistics overlay. Aim for 1,500 to 3,000 triangles for the whole bust.
+
+</Steps>
+
+The script makes a lumpy stand-in sculpt, sets up Face Project snapping, then compares the two automatic routes: QuadriFlow aiming at 800 quads with a Shrinkwrap holding it on the surface, and Decimate at the same budget:
+
+<Code file="retopo_setup.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+ts = bpy.context.scene.tool_settings
+
+# ---- a stand-in "sculpt": a dense, lumpy head shape
+bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1)
+sculpt = bpy.context.active_object
+sculpt.name = "Sculpt_High"
+sculpt.scale = (0.85, 1, 1.1)
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+lumps = sculpt.modifiers.new("Lumps", 'DISPLACE')
+lumps.texture = bpy.data.textures.new("Lumpy", 'CLOUDS')
+lumps.texture.noise_scale = 0.6
+lumps.strength = 0.12
+bpy.ops.object.modifier_apply(modifier="Lumps")
+sculpt.data.remesh_voxel_size = 0.03
+bpy.ops.object.voxel_remesh()
+high_faces = len(sculpt.data.polygons)
+
+# ---- manual retopology setup: snap new vertices onto the sculpt's surface
+ts.use_snap = True
+ts.snap_elements = {'FACE_PROJECT'}            # Snap To: Face Project
+ts.use_snap_self = False                       # don't snap to the mesh being drawn
+
+# ---- automatic retopology: QuadriFlow aims for an all-quad mesh near a face count
+bpy.ops.object.duplicate()
+low = bpy.context.active_object
+low.name = "Retopo_Low"
+bpy.ops.object.quadriflow_remesh(target_faces=800, use_preserve_sharp=False, seed=1)
+quads = sum(1 for p in low.data.polygons if len(p.vertices) == 4)
+
+# ---- keep the low mesh hugging the sculpt while you tweak it
+wrap = low.modifiers.new("Shrinkwrap", 'SHRINKWRAP')
+wrap.target = sculpt
+wrap.wrap_method = 'NEAREST_SURFACEPOINT'
+
+# ---- the quick-and-rough alternative: Decimate to the same face count
+bpy.ops.object.select_all(action='DESELECT')
+sculpt.select_set(True)
+bpy.context.view_layer.objects.active = sculpt
+bpy.ops.object.duplicate()
+dec_obj = bpy.context.active_object
+dec_obj.name = "Decimated"
+dec = dec_obj.modifiers.new("Decimate", 'DECIMATE')
+dec.ratio = 1600 / (2 * high_faces)           # Ratio counts triangles, and each quad is two
+deps = bpy.context.evaluated_depsgraph_get()
+dec_mesh = dec_obj.evaluated_get(deps).data
+dec_tris = sum(1 for p in dec_mesh.polygons if len(p.vertices) == 3)
+
+low_eval = low.evaluated_get(deps)
+gaps = [sculpt.closest_point_on_mesh(v.co)[1] - v.co for v in low_eval.data.vertices]
+worst = max(g.length for g in gaps)
+print(f"Sculpt: {high_faces} faces. QuadriFlow: {len(low.data.polygons)} faces, {quads} quads")
+print(f"Decimate: {len(dec_mesh.polygons)} faces, {dec_tris} triangles")
+print(f"Shrinkwrapped retopo: worst gap to the sculpt {worst * 1000:.2f} mm")
+# check: 600 < len(low.data.polygons) < 1100 and quads == len(low.data.polygons)
+# check: worst < 0.001
+# check: 1400 < len(dec_mesh.polygons) < 1800 and dec_tris > 0.9 * len(dec_mesh.polygons)
+```
+</Code>
+
+QuadriFlow lands near its target and every face is a quad; Decimate hits a similar budget but almost every face is a triangle. The Shrinkwrap check measures how far each retopo vertex is from the sculpt: practically zero, which is what you want before baking.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| New vertices float or sink into the sculpt | Snapping off or set to Increment | Snap To Face Project, magnet on |
+| New vertices snap to the low mesh itself | Snapping to self | In the Snapping menu, under Target Selection, turn off Include Edited |
+| The sculpt hides the low mesh | Overlay off | Viewport Overlays > Retopology; raise its Offset |
+| QuadriFlow says the mesh must be manifold | Holes, pinched vertices or flipped normals | Voxel Remesh at a slightly different size first; Mesh > Clean Up |
+| The mirrored half has a seam | Centre vertices off the mirror line | Mirror Clipping on; snap centre vertices to X = 0 |
+| The bake will look wavy | Retopo doesn't follow the silhouette | Add loops where the outline curves; keep Shrinkwrap on |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Why does a sculpt need retopology before it goes in a game?', o:['Sculpts can\'t have materials','Too many faces and no edge loops for deformation or UVs','Sculpts are always triangles','Game engines can\'t read voxels'], a:1, w:'Retopology gives a light mesh with loops where it bends.'},
+  {q:'Which snapping target keeps new vertices on the sculpt surface?', o:['Increment','Vertex','Face Project','Volume'], a:2, w:'Face Project drops moved vertices onto the surface under them.'},
+  {q:'What does the Retopology overlay do?', o:['Draws the edited mesh on top, see-through, so the sculpt doesn\'t hide it','Automatically retopologises','Counts triangles','Mirrors the mesh'], a:0, w:'It draws the low mesh in front of the sculpt.'},
+  {q:'Where should edge loops circle on a face?', o:['Forehead and chin','Eyes and mouth','Ears only','Nowhere'], a:1, w:'Eyes and mouth open and close, so loops follow them.'},
+  {q:'QuadriFlow is a good choice for:', o:['A talking character\'s face','A static statue or rock','An elbow joint','A hand'], a:1, w:'Its loops don\'t follow features, so keep it for things that don\'t deform.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A rock in three budgets
+
+Make LOD0, LOD1 and LOD2 versions of a sculpted rock at about 1,000, 300 and 80 triangles.
+
+<details>
+<summary>Show a solution</summary>
+
+Duplicate the rock three times. LOD0: **QuadriFlow** with target 500 faces (about 1,000 triangles) and a Shrinkwrap to the sculpt. LOD1 and LOD2: duplicates of LOD0 with **Decimate Collapse** at ratios about 0.3 and 0.08. Name them `Rock_LOD0`, `Rock_LOD1`, `Rock_LOD2`: Unity groups meshes named with the `_LOD0`, `_LOD1`… suffix into an LOD Group when it imports the file, and Unreal can import LODs from the file or generate its own (shot 11-3). A rock doesn't deform, so triangles in the lower LODs don't matter.
+</details>
+
+### 2. Retopo an arm joint
+
+A cylinder-shaped arm sculpt needs to bend at the elbow. How many loops go around the elbow, and why?
+
+<details>
+<summary>Show a solution</summary>
+
+Three loops close together at the elbow (one on the joint, one either side), compared with the wider spacing along the forearm and upper arm. When the arm bends, the inner side compresses and the outer side stretches: the extra loops keep the volume and stop the joint collapsing into a thin crease. Keep the loops perpendicular to the bone. The same rule applies at knees, fingers and the neck.
+</details>
+
+### 3. Report the counts
+
+Write a short script that prints, for each selected mesh, its triangle count after modifiers, so you can check a model against a budget.
+
+<details>
+<summary>Show a solution</summary>
+
+A face with n corners makes n − 2 triangles:
+
+```python
+import bpy
+deps = bpy.context.evaluated_depsgraph_get()
+for obj in bpy.context.selected_objects:
+    if obj.type == 'MESH':
+        mesh = obj.evaluated_get(deps).data
+        tris = sum(len(p.vertices) - 2 for p in mesh.polygons)
+        print(f"{obj.name}: {tris} triangles")
+```
+
+Using the evaluated mesh counts what the modifiers add, which is what the game will get on export.
+</details>

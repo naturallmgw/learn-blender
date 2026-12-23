@@ -1,0 +1,251 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "The modifier stack"
+scene: c
+module: c1
+meta: about 2 hours · after Scene 2 · 5-question quiz · 3 exercises
+lede: "A modifier changes how an object looks without changing the mesh you edit: copies, mirrors, thickness, bevels and much more, all adjustable at any time. You'll learn how the stack works and why its order matters, the four modifiers you'll use most (Array, Mirror, Solidify and Screw), how to see modifiers while you edit, when to apply them, and how to copy them to other objects. Then you'll make a chain, a fence and a spiral staircase, each from a single small piece."
+video: 5Om94sHYOY4
+videoNote: "Five modifiers every beginner should know, shown on simple objects. This page explains the stack and builds three things with them."
+next:
+  href: lessons/deform-generate/
+  label: "Next: deform and generate modifiers"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Order matters
+
+<Fig name="c1-stack" wide caption="Modifiers run from the top of the list down, each one working on the result of the one above. An <b>Array</b> followed by a <b>Curve</b> bends the whole row of copies along the path; the <b>Curve</b> first bends one piece, and the <b>Array</b> then repeats that bent piece in a straight line." />
+
+Modifiers live in **Properties > Modifiers** (the blue wrench). **Add Modifier** sorts them into **Edit** (changes data like UVs or weights), **Generate** (adds geometry: Array, Bevel, Boolean, Mirror, Solidify, Subdivision…), **Deform** (moves vertices: Curve, Lattice, Shrinkwrap…), **Normals** (Smooth by Angle, Weighted Normal) and **Physics**. Each modifier is a panel you can collapse, rename, reorder and switch off.
+
+## <span class="sec-tag">Step 1</span>Working with the stack
+
+| Control | Where | Use |
+|---|---|---|
+| **Show in Edit Mode** | Monitor-with-square icon in the header | See the modifier's result while editing the mesh |
+| **On Cage** | Triangle icon (when Edit Mode display is on) | Edit vertices on the modified result (Mirror, Array) |
+| **Realtime / Render** | Monitor / camera icons | Hide it in the viewport (faster) or exclude it from renders |
+| **Move up / down** | Drag the grip at the panel's right, or the drop-down > Move to First / Last | Change the order |
+| **Apply** | Drop-down, or <kbd>Ctrl</kbd>+<kbd>A</kbd> with the mouse over the panel | Bake the result into the mesh and remove the modifier |
+| **Duplicate** | Drop-down, or <kbd>Shift</kbd>+<kbd>D</kbd> over the panel | Copy it in the same stack |
+| **Copy to Selected** | Drop-down | Give the same modifier to all selected objects (the active one's settings) |
+
+<kbd>Ctrl</kbd>+<kbd>L</kbd> > **Copy Modifiers** replaces the selected objects' whole stacks with the active object's. Many people never apply modifiers until export: the less you apply, the more you can still change.
+
+## <span class="sec-tag">Step 2</span>Array
+
+**Array** repeats the object along an offset.
+
+- **Relative Offset**: multiples of the object's own size; X 1 puts copies exactly side by side, X 1.1 leaves a 10% gap.
+- **Constant Offset**: a fixed distance in metres.
+- **Object Offset**: uses an **Empty**: each copy is moved, rotated and scaled by the Empty's transform relative to the object. Rotate the Empty 30° and you get a circle of copies; rotate *and* raise it and you get a spiral staircase.
+- **Fit Type**: **Fixed Count**, **Fit Length** (as many as fit in a length) or **Fit Curve** (fill a curve).
+- **Merge**: weld touching copies so they become one continuous mesh (a fence rail, a pipe).
+- **Start Cap / End Cap**: different objects at the ends.
+
+## <span class="sec-tag">Step 3</span>Mirror, Solidify and Screw
+
+- **Mirror**: model one half; the other half is reflected across the object's origin (or a **Mirror Object**). **Clipping** keeps centre vertices from crossing; **Bisect** removes anything that strays past. Put it **first** in the stack.
+- **Solidify**: gives thickness to surfaces: a plane becomes a board, a sphere's top half becomes a bowl, a wine glass gets glass thickness. **Offset** −1 grows inward, 1 outward, 0 both ways. **Even Thickness** keeps it uniform at corners. **Rim** fills the open edges.
+- **Screw**: spins a profile around an axis, like the Spin tool but adjustable. **Screw** (height per turn) above zero makes a spiral: springs, threads, corkscrews. **Iterations** repeats the turns; **Steps** sets smoothness.
+
+<Callout kind="warn" title="Apply scale first, again">
+Array with Relative Offset, Solidify thickness and Bevel width all happen in the object's own space. An object with unapplied scale gets stretched offsets and uneven thickness. <kbd>Ctrl</kbd>+<kbd>A</kbd> > Scale before adding them.
+</Callout>
+
+## <span class="sec-tag">Step 4</span>Build it: chain, fence, staircase
+
+<Steps title="Chain">
+
+1. Add a **Torus**, major radius 0.2, minor 0.04, 16 × 8 segments. <kbd>S</kbd> <kbd>X</kbd> `1.6` for an oval link, apply scale.
+2. Add **Array**, Count 20, **Relative Offset** off, **Object Offset** on. Add an **Empty**, move it 0.42 m along X and rotate it 90° around X. Choose it as the offset object: each link turns 90° from the last, like a real chain.
+3. Add a **Curve** modifier after the Array, pointing at a Bezier curve, so the chain hangs along it.
+
+</Steps>
+
+<Steps title="Fence">
+
+1. One post (a box 0.1 × 0.1 × 1.2 m, origin at the bottom) and one rail (0.04 m thick, 2 m long), each with a Bevel modifier.
+2. Post: **Array**, Fit Type **Fit Length** 20 m, Constant Offset 2 m: posts every 2 m. Rail: Array with **Merge** on, count 10, Relative Offset 1: one continuous rail. Duplicate the rail higher for a second rail.
+3. Later, add a **Curve** modifier to all of them to follow a path round a field.
+
+</Steps>
+
+<Steps title="Spiral staircase">
+
+1. One step: a box 1.2 × 0.3 × 0.05 m with its origin moved to its inner end (the 3D cursor trick from shot 1-3), at the centre of the stair.
+2. Add an **Empty** at the same place, rotated **20°** around Z and moved up **0.18 m**.
+3. Step: **Array** with **Object Offset** = that Empty, Count 36. The steps climb and turn: two full turns. A cylinder in the middle as the column, and a **Screw** modifier on a small profile for a handrail.
+
+</Steps>
+
+The script builds all three with the same settings, then evaluates each object to count the geometry the modifiers made, while the meshes you'd edit stay tiny:
+
+<Code file="chain_fence_stairs.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+def empty(name, loc, rot):
+    e = bpy.data.objects.new(name, None)
+    e.location, e.rotation_euler = loc, rot
+    scene.collection.objects.link(e)
+    return e
+
+def apply_scale(obj):
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+
+# ---- chain: one oval link, arrayed with an Empty that turns each copy 90 degrees
+bpy.ops.mesh.primitive_torus_add(major_radius=0.2, minor_radius=0.04,
+                                 major_segments=16, minor_segments=8, location=(0, -3, 1))
+link = bpy.context.active_object
+link.name = "Chain"
+link.scale.x = 1.6
+apply_scale(link)
+step_empty = empty("Chain_Offset", (0.42, -3, 1), (radians(90), 0, 0))
+step_empty.parent = link                       # keeps the offset relative if the chain moves
+step_empty.location = (0.42, 0, 0)
+arr = link.modifiers.new("Array", 'ARRAY')
+arr.count = 20
+arr.use_relative_offset = False
+arr.use_object_offset = True
+arr.offset_object = step_empty
+
+# ---- fence: posts every 2 m along 20 m, and a merged continuous rail
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.6))
+post = bpy.context.active_object
+post.name = "Fence_Post"
+post.dimensions = (0.1, 0.1, 1.2)
+apply_scale(post)
+parr = post.modifiers.new("Array", 'ARRAY')
+parr.fit_type = 'FIT_LENGTH'
+parr.fit_length = 20
+parr.use_relative_offset = False
+parr.use_constant_offset = True
+parr.constant_offset_displace = (2, 0, 0)
+
+bpy.ops.mesh.primitive_cube_add(size=1, location=(1, 0, 0.9))
+rail = bpy.context.active_object
+rail.name = "Fence_Rail"
+rail.dimensions = (2, 0.04, 0.08)
+apply_scale(rail)
+rarr = rail.modifiers.new("Array", 'ARRAY')
+rarr.count = 10
+rarr.use_merge_vertices = True                 # weld the copies into one rail
+for o in (post, rail):
+    b = o.modifiers.new("Bevel", 'BEVEL')
+    b.width, b.segments = 0.01, 2
+
+# ---- spiral staircase: one step, an Empty turned 20 degrees and raised 18 cm
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0.6, 4, 0.025))
+step = bpy.context.active_object
+step.name = "Stair_Step"
+step.dimensions = (1.2, 0.3, 0.05)
+apply_scale(step)
+scene.cursor.location = (0, 4, 0)              # origin at the inner end: the stair's centre
+bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+turn = empty("Stair_Offset", (0, 4, 0.18), (0, 0, radians(20)))
+sarr = step.modifiers.new("Array", 'ARRAY')
+sarr.count = 36
+sarr.use_relative_offset = False
+sarr.use_object_offset = True
+sarr.offset_object = turn
+
+deps = bpy.context.evaluated_depsgraph_get()
+def faces(o):
+    return len(o.evaluated_get(deps).data.polygons)
+top = max((step.evaluated_get(deps).matrix_world @ v.co).z for v in step.evaluated_get(deps).data.vertices)
+print(f"Chain: {len(link.data.polygons)} faces edited -> {faces(link)} shown")
+print(f"Posts: {faces(post)} faces; stair top at {top:.2f} m")
+# check: faces(link) == 20 * len(link.data.polygons)
+# check: abs(top - (35 * 0.18 + 0.05)) < 0.01
+
+rail.modifiers["Bevel"].show_viewport = False   # look at the bare array for a moment
+deps.update()
+merged = len(rail.evaluated_get(deps).data.vertices)
+rarr.use_merge_vertices = False
+deps.update()
+unmerged = len(rail.evaluated_get(deps).data.vertices)
+rarr.use_merge_vertices = True
+rail.modifiers["Bevel"].show_viewport = True
+print(f"Rail: {unmerged} vertices as separate copies, {merged} merged")
+# check: unmerged == 80 and merged == 80 - 9 * 4
+```
+</Code>
+
+The last part shows what **Merge** did: ten separate rail boxes have 10 × 8 = 80 vertices, but merged, each of the 9 joins shares its 4 vertices, leaving 44 and one continuous rail. The stair check confirms the top step is 35 steps × 18 cm up (the first step is at the bottom, so 36 steps climb 35 times).
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The array spreads unevenly or in the wrong direction | Unapplied scale or rotation | Ctrl+A > Scale (and Rotation) on the object |
+| Object Offset copies fly away | The Empty is far from the object, or the object's origin isn't where you think | Put the Empty at the object's origin, then offset it a little |
+| The mirrored half is missing or doubled | The origin isn't on the mirror line | Move the origin to the centre; or use a Mirror Object |
+| A gap or seam down the mirror line | Centre vertices not on the line | Turn on Clipping, then move the centre vertices onto it |
+| Solidify makes spiky corners | Even Thickness off, or very sharp angles | Even Thickness on; High Quality Normals |
+| Edits in Edit Mode don't show the modifier | Show in Edit Mode off | Click the monitor icon in the modifier header |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'In which direction does the modifier stack run?', o:['Bottom to top','Top to bottom','All at once','Alphabetically'], a:1, w:'Each modifier works on the result of the one above it.'},
+  {q:'You want copies placed exactly side by side whatever the object\'s size. Which offset?', o:['Constant Offset X 1','Relative Offset X 1','Object Offset','Merge'], a:1, w:'Relative Offset is measured in multiples of the object\'s own size.'},
+  {q:'How do you make each array copy turn as well as move?', o:['Relative Offset','Object Offset with a rotated Empty','Fit Curve','Start Cap'], a:1, w:'The Empty\'s rotation and position are applied cumulatively to each copy.'},
+  {q:'Which modifier gives a flat plane real thickness?', o:['Array','Solidify','Screw','Mirror'], a:1, w:'Solidify extrudes the surface into a shell.'},
+  {q:'Where should Mirror usually go in the stack?', o:['Last','First','After Subdivision','It does not matter'], a:1, w:'Mirror first, so later modifiers like Bevel and Subdivision treat both halves as one continuous mesh.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A spring with Screw
+
+Make a coil spring 30 cm tall with 8 turns of wire 1 cm thick.
+
+<details>
+<summary>Show a solution</summary>
+
+Add a **Circle** with 12 vertices, radius 0.005 m (the wire), and move it 0.04 m out along X from the origin, standing up (rotate 90° around X so it faces along Y). Add a **Screw** modifier: **Axis Z**, **Angle 360°**, **Screw** 0.0375 m (30 cm ÷ 8 turns), **Iterations 8**, **Steps** 32. The circle sweeps round and up, eight times. Shade smooth; turn on **Calc Order** if shading looks odd. Alternatively, a Bezier curve shaped as a helix with Bevel Depth does the same.
+</details>
+
+### 2. A row of columns with caps
+
+Make a colonnade: 10 columns with a different base and top piece, all from one column object.
+
+<details>
+<summary>Show a solution</summary>
+
+Model one column shaft (a cylinder) with its origin at the bottom. Model the base and capital as separate objects. On the shaft, add an **Array** along X (Constant Offset 3 m, count 10). Base and capital each get the same Array settings, so they line up under and over every shaft: select the shaft, then the base and capital, and use **Copy to Selected** on the Array modifier. (The Array's Start/End Cap options only add caps at the two ends of the whole row, not on every copy.)
+</details>
+
+### 3. One modifier, many objects
+
+Twenty crates need the same Bevel modifier (width 1 cm, 2 segments, Harden Normals). Do it by hand once and copy, then write the Python that does it in one go.
+
+<details>
+<summary>Show a solution</summary>
+
+By hand: add the Bevel to one crate, select all twenty with that crate **active** (last), then the modifier's drop-down > **Copy to Selected**. In Python:
+
+```python
+import bpy
+for obj in bpy.context.selected_objects:
+    if obj.type != 'MESH' or obj.modifiers.get("Bevel"):
+        continue
+    b = obj.modifiers.new("Bevel", 'BEVEL')
+    b.width, b.segments, b.harden_normals = 0.01, 2, True
+```
+
+Skipping objects that already have a modifier named Bevel means running the script twice doesn't stack two bevels.
+</details>

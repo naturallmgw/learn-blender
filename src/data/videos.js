@@ -22,4 +22,9 @@ export const VIDEOS = {
   As9BqdAu6VE: { title: '#1: The Very Basics : Blender 5 From the Ground Up', channel: 'BornCG', handle: '@BornCG', length: '', checked: '2026-12-23' },
   UKWqr1lOny4: { title: 'How to Use Blender Without a Numpad (Emulate Numpad on Laptop)', channel: 'Michael Bullo', handle: '@MichaelBullo', length: '', checked: '2026-12-23' },
   IJdGOroNtFQ: { title: 'Blender Cursor & Origin Explained for Beginners | Master the Basics!', channel: 'Blender Cubed', handle: '@blendercubed', length: '', checked: '2026-12-23' },
+  '5Om94sHYOY4': { title: 'Blender Tutorials for Beginners: 5-Blender Modifiers Every Beginner Should Know!', channel: 'Obyno Animations', handle: '@ObynoAnimations', length: '', checked: '2026-12-23' },
+  Hk2tNysYf2g: { title: 'Lattice And Shrinkwrap Modifiers Blender Tutorial', channel: 'Blender Study', handle: '@BlenderStudy', length: '', checked: '2026-12-23' },
+  'kPkVLgD8--c': { title: 'Tutorial: Blender Sculpting Brushes (Getting Started)', channel: 'PIXXO 3D', handle: '@PIXXO3D', length: '', checked: '2026-12-23' },
+  '22cESY9s3QM': { title: 'Sculpting a Male Human Bust in Blender - Beginner Tutorial', channel: 'CG Cookie – Learn Blender', handle: '@cg_cookie', length: '', checked: '2026-12-23' },
+  '1myOZaxtHes': { title: 'Retopology for Beginners (Blender Tutorial)', channel: 'Ryan King Art', handle: '@RyanKingArt', length: '', checked: '2026-12-23' },
 };
