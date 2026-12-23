@@ -1,0 +1,216 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Subdivision surface modelling"
+scene: b
+module: b4
+meta: about 2.5 hours · after shot 2-3 · 5-question quiz · 3 exercises
+lede: "Smooth, organic and product-style models are usually built as a simple low-poly cage that the Subdivision Surface modifier smooths. You'll learn what subdivision does to each face, how support loops and edge creases control how round or sharp each edge ends up, why quads matter so much here, and you'll model a coffee mug and a game controller from cages of a few dozen faces."
+video: WPn-vH3l694
+videoNote: "Blender Secrets shows five ways to add the support loops that keep edges tight under subdivision. Watch it after Step 2."
+more:
+  - YGP1V9Z4Wv0
+next:
+  href: lessons/hard-surface/
+  label: "Next: hard-surface modelling"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Cage in, smooth surface out
+
+<Fig name="b4-subdivision" wide caption="Subdivide a plain cube twice and you get a blob: every corner pulls toward the middle. Add <b>support loops</b> close to each edge and the same subdivision gives a rounded box with tight edges. The closer the loops, the sharper the edge. These shapes were computed with the same Catmull-Clark rules Blender uses." />
+
+The **Subdivision Surface** modifier (often "subsurf" or "SubD") splits every face into four and moves every vertex toward the average of its neighbours, once per **level**. The rules are called **Catmull-Clark** after the people who published them in 1978; Pixar still uses them. You model the low-poly **cage** with a few dozen faces and let the modifier make the thousands of faces that look smooth. Changing the cage stays easy because there's so little of it.
+
+## <span class="sec-tag">Step 1</span>Adding subdivision
+
+<Steps title="Subdivide a cube">
+
+1. Select the default cube and press <kbd>Ctrl</kbd>+<kbd>2</kbd>: a Subdivision Surface modifier at level 2 appears in **Properties > Modifiers** (the blue wrench). <kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>5</kbd> set the level; <kbd>Ctrl</kbd>+<kbd>0</kbd> sets 0.
+2. **Levels Viewport** is what you see while working (1 or 2 keeps things fast); **Render** is what F12 uses (2 or 3).
+3. Right-click > **Shade Smooth** so the result looks smooth, not faceted.
+4. <kbd>Tab</kbd>: you edit the cage (shown as wires) while the smooth result updates live. In the modifier header, **On Cage** (the triangle icon) puts the cage's vertices on the smooth surface instead; most people leave it off.
+
+</Steps>
+
+Each level multiplies the face count by four. A 1,000-face cage at level 3 is 64,000 faces; at level 5 over a million. Keep viewport levels low.
+
+## <span class="sec-tag">Step 2</span>Controlling sharpness
+
+| Method | How | Good for | Cost |
+|---|---|---|---|
+| **Support loops** | <kbd>Ctrl</kbd>+<kbd>R</kbd> near an edge, slide it close | Most edges; works in every program and game engine | Extra edges in the cage |
+| **Bevel the edge** | <kbd>Ctrl</kbd>+<kbd>B</kbd> with 2 segments | Adding two support loops at once around a corner | Same |
+| **Edge crease** | Select edges, <kbd>Shift</kbd>+<kbd>E</kbd>, type 1 (fully sharp) or 0.5 | Quick sharp edges with no extra geometry | Only Blender's (and some engines') subdivision understands creases |
+| **Inset** | <kbd>I</kbd> on a face | A support loop around a flat face's border | Same as loops |
+
+The distance between the edge and its support loop sets the radius of the rounding: loops far apart give soft curves, loops very close give near-sharp edges.
+
+<Callout kind="tip" title="Holding a flat face flat">
+A flat face on a subdivided model sags unless every edge around it has support. Put loops on all sides of a flat area, not just one, and keep its inner loops as straight lines.
+</Callout>
+
+## <span class="sec-tag">Step 3</span>Rules of thumb
+
+- **Quads only** on anything that subdivides. Triangles make small pinches; n-gons make bigger dents.
+- **Even spacing**: loops bunched in one place and sparse in another give wobbly surfaces.
+- **Poles away from highlights**: a 5-edge pole on a flat panel is invisible; on a curved, shiny surface it ripples.
+- **Fewest edges that hold the shape**: if you can delete a loop and the shape barely changes, delete it.
+- **Check with a matcap or a shiny material**: Viewport Shading > Lighting **MatCap** shows every wobble.
+
+## <span class="sec-tag">Step 4</span>Build it: a coffee mug
+
+<Steps title="Mug cage">
+
+1. Add a **Cylinder** with **12** vertices, depth 1, radius 0.45. <kbd>Ctrl</kbd>+<kbd>2</kbd>, Shade Smooth: it becomes a soft pill. That's why we add support.
+2. <kbd>Tab</kbd>, face mode. Select the **top** face, <kbd>I</kbd> inset **0.05**: that's the wall thickness. <kbd>E</kbd> `-0.9`: the inside of the mug.
+3. Bottom: select the bottom face, <kbd>I</kbd> inset **0.05** (a support loop round the base) and <kbd>I</kbd> again **0.15** so the base is flat.
+4. Rim: <kbd>Ctrl</kbd>+<kbd>R</kbd> one loop just below the outer top edge, and one just inside the rim on the inner wall. The rim is now tight and rounded.
+5. Handle: add a **Torus**, 12 major and 8 minor segments, rotate it upright (<kbd>R</kbd> <kbd>X</kbd> `90`), delete the half that would be inside the mug, scale it to fit and push its cut ends into the mug wall. Shade it smooth and give it its own Subdivision modifier (<kbd>Ctrl</kbd>+<kbd>2</kbd>).
+
+</Steps>
+
+## <span class="sec-tag">Step 5</span>Build it: a game controller
+
+<Steps title="Controller cage">
+
+1. Start from a cube scaled to 1.6 × 1 × 0.3 m with scale applied. In the **top** view, <kbd>Ctrl</kbd>+<kbd>R</kbd> two loops along X and one along Y, so the top is a 3 × 2 grid of quads.
+2. Add a **Mirror** modifier (Scene 3) on X and delete the left half, so you model one side only. Move the outer bottom vertices down and out to make a **grip**: select the bottom-outer faces and <kbd>E</kbd> downward and backward.
+3. <kbd>Ctrl</kbd>+<kbd>2</kbd> and Shade Smooth. Add a loop near the top and bottom edges all the way round (<kbd>Ctrl</kbd>+<kbd>R</kbd> on a vertical edge) to hold the flat top and bottom.
+4. Buttons: inset four small faces on the right side of the top, <kbd>E</kbd> them up a little. Thumbstick holes: inset a face and <kbd>E</kbd> down.
+5. When the shape is right, check it from every angle in MatCap. Count the cage faces in Statistics: a good controller cage is around 200 to 400 faces.
+
+</Steps>
+
+The script builds the mug cage with the same insets and extrusions, adds support loops with a bisect, sets a crease on the base edge, adds the modifier with the shortcut's operator, and compares face counts at each level:
+
+<Code file="subd_mug.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, bmesh
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.45, depth=1, location=(0, 0, 0.5))
+mug = bpy.context.active_object
+mug.name = "Mug"
+
+bm = bmesh.new()
+bm.from_mesh(mug.data)
+bm.faces.ensure_lookup_table()
+top = max(bm.faces, key=lambda f: f.calc_center_median().z)
+bottom = min(bm.faces, key=lambda f: f.calc_center_median().z)
+
+# top: inset (the wall thickness), then extrude the smaller face down (the inside)
+bmesh.ops.inset_region(bm, faces=[top], thickness=0.05)              # I: the top face shrinks, a rim ring appears
+ext = bmesh.ops.extrude_face_region(bm, geom=[top])                  # E...
+bmesh.ops.translate(bm, vec=(0, 0, -0.9),                            # ...-0.9
+                    verts=[e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)])
+bmesh.ops.delete(bm, geom=[top], context='FACES_ONLY')               # the tool removes the old face for you; bmesh doesn't
+
+# bottom: two insets, a support loop and a flat base
+bmesh.ops.inset_region(bm, faces=[bottom], thickness=0.05)
+bmesh.ops.inset_region(bm, faces=[bottom], thickness=0.15)
+
+# support loops just below the rim and just above the base (like Ctrl+R, slid close)
+for z in (0.96, 0.04):
+    geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, z - 0.5), plane_no=(0, 0, 1))
+bm.to_mesh(mug.data)
+bm.free()
+
+# crease the outer base edges fully sharp: Shift+E 1
+crease = mug.data.attributes.new("crease_edge", 'FLOAT', 'EDGE')
+for e in mug.data.edges:
+    a, b = (mug.data.vertices[i].co for i in e.vertices)
+    if a.z < -0.49 and b.z < -0.49 and a.length > 0.44 and b.length > 0.44:
+        crease.data[e.index].value = 1.0
+
+bpy.ops.object.shade_smooth()
+bpy.ops.object.subdivision_set(level=2, relative=False)   # Ctrl+2
+sub = mug.modifiers["Subdivision"]
+sub.render_levels = 3
+
+deps = bpy.context.evaluated_depsgraph_get()
+counts = {}
+for level in (0, 1, 2, 3):
+    sub.levels = level
+    deps.update()
+    counts[level] = len(mug.evaluated_get(deps).data.polygons)
+print("Cage faces:", len(mug.data.polygons), "| faces per level:", counts)
+sub.levels = 2
+# check: all(counts[l + 1] == 4 * counts[l] for l in (1, 2))
+# check: counts[1] == sum(len(p.vertices) for p in mug.data.polygons)
+# check: counts[0] == len(mug.data.polygons)
+# check: all(len(p.vertices) == 4 for p in mug.data.polygons if p.center.z > -0.39)
+```
+</Code>
+
+The checks confirm the rule from Step 1, with one twist. The first level turns every face with *n* corners into *n* quads, so a 12-sided n-gon becomes 12 quads and level 1 has as many faces as the cage has corners. After that every face is a quad, and each level is exactly four times the one before. The last check makes sure the cage's walls are all quads; only the flat base and inside floor are n-gons, which is fine on flat faces.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The whole model melted into a blob | No support loops | Add loops near every edge that should stay crisp, or crease them |
+| Pinches or dents on a smooth surface | Triangles or n-gons on a curve, or a pole on a highlight | Re-route edges into quads; move the pole to a flat area |
+| Ripples on a shiny surface | Uneven loop spacing | Even out with Edge Slide or the Relax tool |
+| A flat face bulges or sinks | Only some of its borders have support | Support every side of the flat area |
+| The viewport is slow | High viewport levels | Levels Viewport 1; Render 2 or 3 |
+| Sharp edges disappear in the game engine | Creases aren't exported, or the engine doesn't subdivide | Use real support loops and apply the modifier before export |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'A cage has 200 faces, all quads. How many faces at subdivision level 2?', o:['400','800','3,200','40,000'], a:2, w:'Each level multiplies by 4: 200 × 4 × 4 = 3,200.'},
+  {q:'How do you make a subdivided edge sharper using geometry?', o:['Move its support loop closer to it','Move its support loop further away','Raise the level','Shade Flat'], a:0, w:'The closer the support loop, the tighter the rounding.'},
+  {q:'What does Shift+E do in Edit Mode?', o:['Extrude','Edge crease','Edge slide','Mark seam'], a:1, w:'Shift+E sets the crease weight of selected edges: 1 is fully sharp under subdivision.'},
+  {q:'Why are quads preferred on subdivided models?', o:['They use less memory','Triangles and n-gons subdivide into pinches and dents','The modifier ignores triangles','They render faster'], a:1, w:'Catmull-Clark gives the smoothest result on quads.'},
+  {q:'Why keep the viewport level lower than the render level?', o:['The viewport cannot show more','To keep the viewport fast while renders stay smooth','Render levels are ignored','To save the file smaller'], a:1, w:'You see a lighter preview while working; F12 uses the higher render level.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Three edge sharpnesses from one cube
+
+Make three rounded boxes from cubes: one very soft, one medium, one nearly sharp, all at level 2, without using creases.
+
+<details>
+<summary>Show a solution</summary>
+
+Each cube gets a Subdivision Surface at level 2 and Shade Smooth. Then add support loops on all three axes: <kbd>Ctrl</kbd>+<kbd>R</kbd> with **2 cuts** on an edge in each direction, then scale the pair outward (<kbd>S</kbd> <kbd>X</kbd>) so they sit near the faces. Soft: loops at about 0.5 from each edge (scale factor ~1.0, i.e. barely moved). Medium: about 0.2 (scale ~1.6). Sharp: about 0.03 (scale ~1.94). A quick way to place them exactly: bevel all twelve edges with <kbd>Ctrl</kbd>+<kbd>B</kbd>, **2 segments**, width 0.5, 0.2 or 0.03.
+</details>
+
+### 2. Fix a pinched corner
+
+Your controller grip has a small pinch where five edges meet on a curved, shiny area. What are your options?
+
+<details>
+<summary>Show a solution</summary>
+
+The pinch is a 5-edge pole on a highlight. Options: **move the pole** to a flatter area by re-routing loops (cut a new loop with the Knife and dissolve an old edge with <kbd>Ctrl</kbd>+<kbd>X</kbd>); **spread its influence** by relaxing the vertices around it (Relax tool, or select the ring around it and Smooth Vertices a few times); or **accept it** if the camera never sees it closely. Check with a MatCap after each change.
+</details>
+
+### 3. Measure the cost of subdivision
+
+Write a few lines of Python that print the face count of the active object at levels 0 to 4, so you can see the cost before choosing a render level.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+obj = bpy.context.active_object
+sub = obj.modifiers.get("Subdivision") or obj.modifiers.new("Subdivision", 'SUBSURF')
+deps = bpy.context.evaluated_depsgraph_get()
+old = sub.levels
+for level in range(5):
+    sub.levels = level
+    deps.update()
+    print(level, len(obj.evaluated_get(deps).data.polygons))
+sub.levels = old
+```
+
+`evaluated_get` gives the object as it looks after modifiers; `obj.data` alone is always the cage.
+</details>

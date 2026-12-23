@@ -1,0 +1,220 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Modelling to scale from references"
+scene: b
+module: b7
+meta: about 2 hours · after shot 2-5 · 5-question quiz · 3 exercises
+lede: "Models that are the wrong size cause trouble everywhere: physics falls too slowly, lights look too strong, characters can't fit through doors, and game engines import giants or ants. You'll set up units, bring in front and side photos as reference images at the right size, model over them with snapping, read and type exact dimensions, measure anything with the Measure tool, and check a model is ready for a 3D printer. You'll model a real chair from your own measurements."
+video: N_-u6Hk78EA
+videoNote: "The CG Essentials shows how to bring reference images in at the right real-world size, the setup this shot uses for the chair."
+next:
+  href: lessons/tavern-props/
+  label: "Next: project, a stylised tavern prop set"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>From tape measure to Blender
+
+<Fig name="b7-scale" wide caption="Measure the real chair (seat height 45 cm, width 42 cm, depth 40 cm, total height 85 cm), photograph it straight from the front and side, place the photos as references at those sizes, and model over them. The Sidebar shows the result's exact dimensions; the Measure tool checks any distance." />
+
+Blender's default unit is the **metre**: one grid square is 1 m, the default cube is 2 m across. Game engines agree (Unity and Unreal both treat 1 Blender metre as 1 metre when exported correctly, Scene 11). Physics and light falloff assume real sizes. So the habit is simple: **model everything at real size**.
+
+## <span class="sec-tag">Step 1</span>Units
+
+<Steps title="Properties > Scene > Units">
+
+1. **Unit System: Metric** (or Imperial if you measure in inches; Blender converts).
+2. **Unit Scale: 1.0**. Leave it at 1 unless you have a very good reason: other values make exports confusing.
+3. **Length**: choose how numbers are *shown*, e.g. **Centimeters** for furniture, **Millimeters** for 3D printing. It doesn't change sizes, only how they're displayed. You can always type any unit: `45cm`, `450mm`, `0.45` (metres), `18in`.
+
+</Steps>
+
+## <span class="sec-tag">Step 2</span>Reference images
+
+<Steps title="Front and side photos">
+
+1. Take photos as straight-on as you can, from far away with zoom (less perspective distortion). Or find orthographic drawings.
+2. Numpad <kbd>1</kbd> (front). <kbd>Shift</kbd>+<kbd>A</kbd> > **Image** > **Reference**, pick `front.jpg`. Reference images are only seen from the view they were added in. (**Background** images show behind everything; **Mesh Plane** makes a real textured plane.)
+3. In its **Object Data** tab (the image tab): **Opacity** to about 0.5 so you can see your model through it; **Depth: Back** keeps it behind objects; **Side: Front** hides it from behind.
+4. Scale it to size: add a temporary cube with the chair's known width (S to 0.42 m in X, or type it in the Sidebar), and scale the image (<kbd>S</kbd>) until the photo's chair matches the cube's width. Move it so the floor in the photo sits on Z = 0.
+5. Numpad <kbd>3</kbd> and add `side.jpg` the same way, matching the depth.
+6. Select both images and **lock** them (Outliner arrow icon off) so you don't move them by accident.
+
+</Steps>
+
+## <span class="sec-tag">Step 3</span>Exact sizes, snapping and measuring
+
+- **Sidebar > Item > Dimensions**: the object's bounding-box size. You can type into it: setting X to `42cm` scales the object to exactly that width. (Then apply scale, <kbd>Ctrl</kbd>+<kbd>A</kbd>.)
+- In Edit Mode the Sidebar shows the **median** of the selected vertices: type a value to put them exactly there. Enable Global to type world coordinates.
+- **Snapping** (shot 1-3): **Increment** with **Absolute Grid Snap** puts vertices on round numbers; **Vertex** snaps to existing points; **Face Project** slides along surfaces.
+- **Measure tool** (the ruler in the Toolbar): drag from one point to another. Hold <kbd>Ctrl</kbd> to snap to vertices and edges; drag from the middle of a ruler to make an angle protractor. Rulers stay until you delete them (<kbd>X</kbd> over one).
+- **Viewport Overlays > Measurement > Edge Length** shows the length of selected edges in Edit Mode. Same menu: **Face Area** and **Edge Angle**.
+
+<Callout kind="tip" title="Two reality checks">
+Put a simple human-sized figure in the scene (a 1.75 m capsule is enough, or **Add > Mesh > Monkey** scaled to a head). If your chair's seat comes up to the figure's chest, something's off. And look at the scene statistics: a chair with 2 million faces is a hint you forgot to apply a modifier, not a sign of quality.
+</Callout>
+
+## <span class="sec-tag">Step 4</span>Checking for 3D printing
+
+3D printers need a **manifold** mesh (closed, no holes, no faces inside each other), walls thick enough to print, and the right size in millimetres.
+
+<Steps title="The 3D-Print Toolbox">
+
+1. **Edit > Preferences > Get Extensions**, search **3D-Print Toolbox** and install it (it's an official extension; on first use Blender asks to allow online access).
+2. In the Sidebar's **3D-Print** tab: **Check All** reports non-manifold edges, intersecting faces, zero-area faces, thin walls and overhangs, and **Volume** and **Area** for estimating material.
+3. **Clean Up > Make Manifold** fixes many simple problems. Then **Export** to STL or 3MF, with **Scene Scale** applied, in millimetres.
+
+</Steps>
+
+## <span class="sec-tag">Step 5</span>Build it: a chair to size
+
+<Steps title="Model the chair">
+
+1. Measure a real chair: seat height, seat width and depth, total height, leg thickness, seat thickness. Photograph it from the front and side.
+2. Set up units (cm) and the two reference images at the right size, as above.
+3. Seat: a cube; type its **Dimensions** (42 × 40 × 4 cm) in the Sidebar, place its top at 45 cm, apply scale.
+4. One leg: a cube 3 × 3 × 41 cm under a corner. Mirror it with a Mirror modifier on X and Y, using the seat as the **Mirror Object**, so four legs come from one.
+5. Back: two uprights continuing the back legs up to 85 cm, and a back panel between them. Tilt the back 8–10° (<kbd>R</kbd> <kbd>X</kbd>) around the seat's back edge (put the 3D cursor there first and use it as the pivot).
+6. Check with the Measure tool against your numbers, then bevel all edges a little (Bevel modifier, 0.3 cm).
+
+</Steps>
+
+The script sets the units, adds empty reference-image slots you can fill with your own photos, builds the chair to exact sizes and checks its dimensions and that it's manifold (ready to print):
+
+<Code file="chair_to_scale.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, bmesh
+
+scene = bpy.context.scene
+scene.unit_settings.system = 'METRIC'
+scene.unit_settings.scale_length = 1.0
+scene.unit_settings.length_unit = 'CENTIMETERS'       # how numbers are shown, not how big things are
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+cm = 0.01   # one centimetre in Blender units (metres)
+
+# reference image slots: an Empty that displays an image, facing front and side
+for name, rot in (("Ref_Front", (1.5708, 0, 0)), ("Ref_Side", (1.5708, 0, 1.5708))):
+    img = bpy.data.images.new(name, 64, 64)            # placeholder: load your photo here instead
+    ref = bpy.data.objects.new(name, None)
+    ref.empty_display_type = 'IMAGE'
+    ref.data = img
+    ref.empty_display_size = 100 * cm                  # the image's width in the viewport
+    ref.rotation_euler = rot
+    ref.empty_image_depth = 'BACK'
+    ref.color[3] = 0.5                                 # opacity
+    ref.hide_select = True                             # locked so it can't be moved by accident
+    scene.collection.objects.link(ref)
+
+parts = []
+def box(name, size_cm, centre_cm):
+    """A box with exact dimensions in centimetres, centred at a point in centimetres."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=[c * cm for c in centre_cm])
+    o = bpy.context.active_object
+    o.name = name
+    o.dimensions = [s * cm for s in size_cm]          # like typing in Sidebar > Dimensions
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    parts.append(o)
+    return o
+
+W, D, SEAT_H, TOTAL_H, LEG, SEAT_T = 42, 40, 45, 85, 3, 4
+box("Seat", (W, D, SEAT_T), (0, 0, SEAT_H - SEAT_T / 2))
+for x in (-1, 1):
+    for y in (-1, 1):
+        top = TOTAL_H if y == 1 else SEAT_H - SEAT_T     # back legs carry on up as the uprights
+        box("Leg", (LEG, LEG, top), (x * (W - LEG) / 2, y * (D - LEG) / 2, top / 2))
+box("Back", (W - 2 * LEG, 2, 25), (0, (D - LEG) / 2, TOTAL_H - 12.5 - 2))
+
+bpy.ops.object.select_all(action='DESELECT')
+for p in parts:
+    p.select_set(True)
+bpy.context.view_layer.objects.active = parts[0]
+bpy.ops.object.join()                                    # Ctrl+J: one chair
+chair = bpy.context.active_object
+chair.name = "Chair"
+
+bpy.ops.object.mode_set(mode='EDIT')                     # join the overlapping parts into one solid
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.mesh.remove_doubles()
+bpy.ops.object.mode_set(mode='OBJECT')
+
+dims_cm = [round(d / cm, 1) for d in chair.dimensions]
+print("Chair dimensions (cm):", dims_cm)
+bm = bmesh.new(); bm.from_mesh(chair.data)
+open_edges = sum(1 for e in bm.edges if not e.is_manifold)
+bm.free()
+print("Non-manifold edges:", open_edges)
+# check: dims_cm == [42.0, 40.0, 85.0]
+# check: open_edges == 0
+# check: scene.unit_settings.length_unit == 'CENTIMETERS'
+```
+</Code>
+
+The chair is made of overlapping boxes. Each box is closed, so the joined mesh has no open edges, which is what "manifold" checks. For a real print, you'd also combine the overlapping boxes into one shell (a Union boolean, or **Mesh > Clean Up** tools in the 3D-Print Toolbox) so the slicer doesn't see faces inside each other.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The reference image disappeared | Reference images only show from the view they were added in, or from the front side | Switch to that view; or set Side: Both |
+| The photo and model don't line up | Perspective in the photo | Photograph from further away with zoom; trust measurements over the photo |
+| Typing a dimension squashes the object strangely | The object was rotated | Apply rotation first (Ctrl+A > Rotation), then set dimensions |
+| Physics objects fall in slow motion | Model is huge (e.g. 100 m tall chair) | Check Dimensions; scale to real size and apply |
+| Exported model is 100× too big or small | Unit Scale isn't 1, or exporter scale | Unit Scale 1; check the exporter's Scale and Apply Unit options (Scene 11) |
+| The printer slicer reports errors | Non-manifold or overlapping shells | 3D-Print Toolbox > Check All, then fix or union |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What does Scene > Units > Length: Centimeters change?', o:['The size of everything','How lengths are displayed','The physics scale','The render size'], a:1, w:'It only changes how numbers are shown; a metre is still a metre.'},
+  {q:'How big is the default cube?', o:['1 m','2 m across','10 cm','1 inch'], a:1, w:'It goes from -1 to 1 on each axis: 2 m.'},
+  {q:'From which view can you see a Reference image added in the front view?', o:['Every view','The front view (it faces that way)','Only the camera','Only Rendered mode'], a:1, w:'Reference images belong to the view they were added in and face that direction.'},
+  {q:'What does manifold mean for 3D printing?', o:['Exactly 1 mm thick','A closed surface where every edge has exactly two faces','Made of quads','Under 10,000 faces'], a:1, w:'Printers need a watertight solid.'},
+  {q:'You type 42cm into Dimensions X. What should you do next?', o:['Nothing','Apply scale with Ctrl+A','Recalculate normals','Add a Bevel'], a:1, w:'Typing dimensions changes the object scale; apply it before bevelling or modifiers.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Model your desk
+
+Measure your desk (top size, height, thickness, leg size) and model it to scale. Check it with the Measure tool and put the chair from this shot next to it. Does the chair fit under?
+
+<details>
+<summary>Show a solution</summary>
+
+Typical desks are 72–76 cm high with a 2–3 cm top. Use the same box method: type Dimensions for the top and legs, place them with exact Z values (top's Z = height − thickness/2). Put the chair in front with its seat edge under the desk's front edge; the chair back (85 cm) is taller than the desk (75 cm), so the chair only fits under up to the seat. Use the Measure tool from the floor to the desk's underside: the gap should be about 70 cm, comfortably above the seat (45 cm) and your knees.
+</details>
+
+### 2. A to-scale 3D print of a phone stand
+
+Design a phone stand that's 8 cm wide and holds a phone at 60°, ready for a printer in millimetres.
+
+<details>
+<summary>Show a solution</summary>
+
+Units: Metric, Length **Millimeters**. Model the side profile in the side view (a base 80 mm deep, a back support at 60° from horizontal, a lip 10 mm high at the front) as a flat shape of vertices, fill it (<kbd>F</kbd>), then extrude it 80 mm sideways (<kbd>E</kbd> <kbd>X</kbd> `80mm`) so it's a closed solid. Keep every wall at least 2–3 mm thick. Run **3D-Print > Check All**, fix anything it finds, and export STL. In the slicer it should read 80 mm wide.
+</details>
+
+### 3. Make every chair in a scene the same size
+
+A scene has twenty chairs downloaded from different places, at random sizes. Make them all 85 cm tall without distorting them, using Python.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+target = 0.85
+for obj in bpy.context.selected_objects:
+    if obj.type != 'MESH':
+        continue
+    factor = target / obj.dimensions.z
+    obj.scale = [s * factor for s in obj.scale]     # uniform: same factor on all three axes
+```
+
+Select the chairs, run it, then apply scale (<kbd>Ctrl</kbd>+<kbd>A</kbd> > Scale). Using one factor for X, Y and Z keeps proportions; setting `dimensions.z` alone would squash them.
+</details>

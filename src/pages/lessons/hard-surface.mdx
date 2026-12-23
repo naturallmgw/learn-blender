@@ -1,0 +1,210 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Hard-surface modelling"
+scene: b
+module: b5
+meta: about 2.5 hours · after shot 2-4 · 5-question quiz · 3 exercises
+lede: "Machines, weapons, gadgets and buildings are hard surfaces: flat panels, crisp but slightly rounded edges, holes and slots cut in. You'll cut shapes with the Boolean modifier using cutter objects kept out of the way, round every edge with the Bevel modifier, fix the shading on big flat faces with the Weighted Normal modifier, use Mirror so you model only half, and build a sci-fi crate and a radio that stay editable to the end."
+video: lxtHuz6luJM
+videoNote: "Josh Gambrell (Blender Bros) shows a boolean workflow from blockout to a finished hard-surface part. This page explains each modifier setting so you can rebuild it."
+next:
+  href: lessons/curves-text/
+  label: "Next: curves, text and paths"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Cut, bevel, shade
+
+<Fig name="b5-hardsurface" wide caption="A base box and a <b>cutter</b> (orange wires). Three modifiers, in order: <b>Boolean</b> subtracts the cutter, <b>Bevel</b> rounds every edge sharper than 30°, <b>Weighted Normal</b> makes big flat faces shade perfectly flat. Move the cutter and everything updates." />
+
+Subdivision modelling (shot 2-4) is great for soft shapes. Hard-surface work is different: lots of flat areas, holes, slots and panel lines, where support loops everywhere would be a nightmare. The modern approach is **non-destructive**: keep simple shapes and let modifiers do the cutting and rounding, so every decision stays changeable until the end.
+
+## <span class="sec-tag">Step 1</span>Boolean cuts
+
+<Steps title="Cut a slot">
+
+1. Add a cube for the base, scale it to a box and **apply scale** (<kbd>Ctrl</kbd>+<kbd>A</kbd> > Scale). Apply scale on every hard-surface part before adding modifiers.
+2. Add a second cube, the **cutter**, and place it where the slot should be, sticking out past the surface.
+3. Select the base, **Properties > Modifiers > Add Modifier > Generate > Boolean**. **Operation: Difference**, **Operand Type: Object**, pick the cutter with the eyedropper.
+4. The cutter still hides the result. Select it, **Object Properties > Viewport Display > Display As: Wire**, and in **Visibility** untick **Renderable** (or the camera icon in the Outliner). Put all cutters in a `Cutters` collection.
+5. Move, rotate or scale the cutter: the slot follows. Duplicate the cutter (<kbd>Shift</kbd>+<kbd>D</kbd>) and add another Boolean for each hole, or use **Operand Type: Collection** to cut with everything in the Cutters collection at once.
+
+</Steps>
+
+| Boolean setting | Meaning |
+|---|---|
+| **Difference** | Subtract the cutter (holes, slots) |
+| **Union** | Add it (bosses, lugs) |
+| **Intersect** | Keep only the overlap |
+| Solver **Exact** | Slower, handles tricky cases and coplanar faces best; the default |
+| Solver **Float** | Faster, older, can fail on touching faces |
+| Solver **Manifold** | Newer and very fast, for closed (manifold) meshes |
+
+<Callout kind="warn" title="Booleans need solid cutters">
+Both meshes should be closed, with normals pointing out (shot 2-3). A cutter that's only a plane, or has flipped normals, gives holes in the wrong places or nothing at all. Avoid faces exactly touching: make the cutter stick out a little past the surface.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>The Bevel modifier
+
+Add **Bevel** *after* the Boolean (order matters: the stack runs top to bottom, and the bevel should round the edges the boolean created).
+
+- **Limit Method: Angle** (default 30°) bevels only edges sharper than the angle, so flat-ish areas stay alone. **Weight** bevels only edges you've given a bevel weight. **Vertex Group** for a hand-picked set.
+- **Amount** (width) around 0.01–0.03 m for props, **Segments** 2–3. One segment gives a chamfer.
+- **Clamp Overlap** on, so bevels never cross.
+- **Shading > Harden Normals** on: the flat faces beside each bevel shade flat instead of curving. (It uses custom normals; recent Blender versions handle that without the old Auto Smooth checkbox.)
+
+## <span class="sec-tag">Step 3</span>Weighted Normal and shading
+
+Large flat faces next to small bevel faces often show dark gradients across them, because smooth shading averages them together. The **Weighted Normal** modifier fixes it by letting big faces win: with **Weighting Mode: Face Area**, each vertex's normal leans toward the largest face around it. Tick **Keep Sharp** so marked sharp edges stay sharp and **Face Influence** if you use face strength. Put it **after** the Bevel, and shade the object smooth (or Shade Auto Smooth).
+
+## <span class="sec-tag">Step 4</span>Mirror and panel lines
+
+- **Mirror** modifier (first in the stack): model the right half only, delete the left; **Clipping** stops vertices crossing the middle; **Bisect** cuts away anything that strays over. Use the base object's origin as the mirror centre, or an Empty as the **Mirror Object**.
+- **Panel lines**: a thin cutter (a long box 5 mm wide) subtracted with Boolean draws a groove. Or in Edit Mode, select the edges of a panel, bevel them with a tiny width and 1 segment, then select the middle faces and <kbd>E</kbd> inward.
+- **Screws and vents**: one cutter with an **Array** modifier (Scene 3) cuts a whole row of holes.
+
+## <span class="sec-tag">Step 5</span>Build it: a sci-fi crate and a radio
+
+<Steps title="Sci-fi crate">
+
+1. Base: cube, scale 1 × 0.7 × 0.6, apply. Add **Mirror** on X and Y.
+2. Cutters: a wide flat box across the front for a recessed band; a small box at each top corner to notch the corners; a cylinder (16 sides) for a round port on the side. All in `Cutters`, displayed as wire, not renderable.
+3. Booleans for each (or one Boolean with the Cutters collection), then **Bevel** (Angle, 0.02, 3 segments, Harden Normals), then **Weighted Normal** (Keep Sharp). Shade Smooth.
+4. Add a handle on each side with a Union boolean: a thin curved box (shot 2-6 shows curves).
+
+</Steps>
+
+<Steps title="Radio">
+
+1. Body: rounded box (cube, Bevel modifier with Limit **None** so every edge is rounded, 6 segments). Speaker: a cylinder cutter with an **Array** of tiny cylinders as a grille, all subtracted.
+2. Dial: a cylinder, Union. Antenna: a thin cylinder, separate object, parented to the body.
+3. Screen: an inset cutter (a thin box) for a recessed window, plus a slightly smaller plane inside for the glass.
+
+</Steps>
+
+The script builds a sci-fi box with a slot, a round port, a row of vents made by one arrayed cutter, the full modifier stack, and compares the cage with the final result:
+
+<Code file="hard_surface_box.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+
+scene = bpy.context.scene
+base = bpy.data.objects["Cube"]
+base.name = "Crate"
+base.scale = (1.0, 0.7, 0.6)
+bpy.context.view_layer.objects.active = base
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)   # always first!
+
+cutters = bpy.data.collections.new("Cutters")
+scene.collection.children.link(cutters)
+
+def cutter(name, prim, loc, scale, **kw):
+    getattr(bpy.ops.mesh, prim)(location=loc, **kw)
+    c = bpy.context.active_object
+    c.name, c.scale = name, scale
+    for col in c.users_collection:
+        col.objects.unlink(c)
+    cutters.objects.link(c)
+    c.display_type = 'WIRE'        # Viewport Display > Display As: Wire
+    c.hide_render = True           # not Renderable
+    return c
+
+slot = cutter("Cut_Slot", "primitive_cube_add", (0, 0, 0.6), (0.6, 1.0, 0.15))
+port = cutter("Cut_Port", "primitive_cylinder_add", (1.0, 0, 0), (0.25, 0.25, 0.3), vertices=24)
+port.rotation_euler.y = 1.5708
+vent = cutter("Cut_Vent", "primitive_cube_add", (-0.6, -0.7, -0.15), (0.03, 0.2, 0.25))
+arr = vent.modifiers.new("Array", 'ARRAY')            # one cutter, a row of eight vents
+arr.count = 8
+arr.relative_offset_displace = (5, 0, 0)
+
+base.select_set(True)
+bpy.context.view_layer.objects.active = base
+for c in (slot, port, vent):                           # one Boolean per cutter, Difference
+    b = base.modifiers.new(f"Bool_{c.name}", 'BOOLEAN')
+    b.operation = 'DIFFERENCE'
+    b.object = c
+    b.solver = 'EXACT'
+
+bev = base.modifiers.new("Bevel", 'BEVEL')             # after the booleans
+bev.limit_method = 'ANGLE'
+bev.width = 0.02
+bev.segments = 3
+bev.use_clamp_overlap = True
+bev.harden_normals = True
+
+wn = base.modifiers.new("WeightedNormal", 'WEIGHTED_NORMAL')
+wn.keep_sharp = True
+bpy.ops.object.shade_smooth()
+
+deps = bpy.context.evaluated_depsgraph_get()
+final = base.evaluated_get(deps).data
+print("Stack:", [m.type for m in base.modifiers])
+print(f"Cage: {len(base.data.polygons)} faces  ->  final: {len(final.polygons)} faces")
+# check: [m.type for m in base.modifiers] == ['BOOLEAN', 'BOOLEAN', 'BOOLEAN', 'BEVEL', 'WEIGHTED_NORMAL']
+# check: len(final.polygons) > 200 and len(base.data.polygons) == 6
+# check: all(c.hide_render for c in cutters.objects)
+```
+</Code>
+
+Notice the last numbers: the object you edit still has 6 faces. Everything else (the slot, the port, eight vents and hundreds of bevel faces) is made by modifiers each time Blender evaluates the object. That's what non-destructive means.
+
+<Callout kind="game" title="For a game engine">
+Engines don't run Blender's modifiers. When the model is final, **apply** the stack (<kbd>Ctrl</kbd>+<kbd>A</kbd> over each modifier, top first, or let the FBX exporter apply them) on a copy, check the triangle count, and keep the editable version in your `.blend`. Add a **Triangulate** modifier with **Keep Normals** at the end so the shading you see is exactly what the engine gets. Scene 11 has the full export checklist.
+</Callout>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The Boolean does nothing | Cutter not closed, normals flipped, or faces exactly coplanar | Make the cutter a closed box sticking out past the surface; <kbd>Shift</kbd>+<kbd>N</kbd> on it |
+| The cutter appears in renders | It's still renderable | Uncheck Renderable / the camera icon |
+| Bevel is huge on some edges, tiny on others | Unapplied scale | Ctrl+A > Scale on the base, then re-tune the width |
+| Bevels overlap and tangle in small holes | Width too big for the gap | Clamp Overlap; smaller width; bevel before tiny booleans |
+| Dark smudges across flat faces | Smooth shading averaging over bevels | Harden Normals in Bevel, plus Weighted Normal after it |
+| The viewport gets slow | Many Exact booleans | Use Manifold solver; turn off the modifier's viewport display while modelling elsewhere |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'In which order should these modifiers sit (top first)?', o:['Bevel, Boolean, Weighted Normal','Boolean, Bevel, Weighted Normal','Weighted Normal, Bevel, Boolean','Order does not matter'], a:1, w:'Cut first, then round the new edges, then fix the shading.'},
+  {q:'What does the Bevel modifier\'s Limit Method: Angle do?', o:['Bevels every edge','Bevels only edges sharper than the angle','Rotates the bevel','Bevels only marked edges'], a:1, w:'Edges between faces meeting at more than the angle get bevelled.'},
+  {q:'Why does a cutter usually stick out past the surface?', o:['It looks better','Exactly touching faces can make booleans fail','The modifier needs a gap','To make it renderable'], a:1, w:'Coplanar faces confuse booleans; overlap a little.'},
+  {q:'What does Weighted Normal with Face Area weighting fix?', o:['Missing faces','Dark gradients on big flat faces next to small bevels','Flipped normals','UV stretching'], a:1, w:'Large faces dominate the vertex normals, so they shade flat.'},
+  {q:'You\'re sending the model to a game engine. What about the modifiers?', o:['Engines run them','Apply them on a copy, or let the exporter apply them','Delete them','Convert them to materials'], a:1, w:'Engines only get the final mesh.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A row of screw holes along a curve
+
+Cut eight evenly spaced holes along the curved edge of a rounded panel with one cutter.
+
+<details>
+<summary>Show a solution</summary>
+
+Make one small cylinder cutter. Give it an **Array** modifier (count 8) followed by a **Curve** modifier that follows a Bezier curve drawn along the panel's edge (shot 2-6 and Scene 3). Use that single cutter in a Boolean on the panel. Moving or bending the curve moves all eight holes. Display the cutter as wire and make it not renderable, as usual.
+</details>
+
+### 2. Why is my boolean slot dark inside?
+
+You cut a slot; its inner walls render with dark smears even with Weighted Normal. What do you check?
+
+<details>
+<summary>Show a solution</summary>
+
+1. Is the **Bevel** modifier after the Boolean, with **Harden Normals** on? Without bevels on the slot edges, the slot walls and the top face are averaged together. 2. Is **Weighted Normal** below the Bevel, with **Keep Sharp** on? 3. Is the object shaded **smooth**? (These modifiers work on smooth shading.) 4. Check the cutter's normals and that the base has applied scale. 5. If the base has very long thin faces, add a loop cut near the slot so the geometry around it isn't stretched.
+</details>
+
+### 3. Change the script
+
+Make the script cut the vents through the *top* instead of the front, and make the port a hexagon.
+
+<details>
+<summary>Show a solution</summary>
+
+Move and turn the vent cutter so it pokes through the top: `location=(-0.6, 0, 0.6)`, `scale=(0.03, 0.4, 0.2)` (thin in X, long in Y, tall enough to pass the top surface), keeping the Array along X. For a hexagonal port, change `vertices=24` to `vertices=6` in the cylinder cutter. Because everything is modifiers, re-running the script or editing the cutters by hand gives the new result straight away.
+</details>

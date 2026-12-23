@@ -1,0 +1,188 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Topology, normals and smooth shading"
+scene: b
+module: b3
+meta: about 1.5 hours · after shot 2-2 · 5-question quiz · 3 exercises
+lede: "Two models can look the same in Solid mode and behave completely differently when you smooth, subdivide, rig or export them. The difference is topology: how the faces are laid out. You'll learn why modellers want quads, what poles and edge flow are, what face normals are and how to fix flipped ones, how smooth shading really works, how Smooth by Angle and sharp edges replace the old Auto Smooth, and how to find and repair duplicate vertices and holes."
+video: YGP1V9Z4Wv0
+videoNote: "CG Cookie explains edge loops and poles, the heart of good topology. This page adds normals, shading and a repair routine for broken meshes."
+more:
+  - HQl9goZRDwk
+next:
+  href: lessons/subdivision-modelling/
+  label: "Next: subdivision surface modelling"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Faces, poles and normals
+
+<Fig name="b3-topology" wide caption="Quads make clean loops; triangles and many-sided <b>n-gons</b> are fine on flat areas but pinch when the surface curves or subdivides. A <b>pole</b> is a vertex with 3 or 5+ edges, where loops stop or turn. Every face has a <b>normal</b>, the direction it faces; a flipped one (red) points inward and shades wrongly." />
+
+**Topology** is the arrangement of vertices, edges and faces, regardless of where they sit. It matters whenever the mesh has to change: when a Subdivision Surface modifier smooths it, when a character's elbow bends, when you select a loop or add one, when a game engine turns everything into triangles.
+
+## <span class="sec-tag">Step 1</span>Quads, triangles and n-gons
+
+| Face | Sides | Use it… | Avoid it… |
+|---|---|---|---|
+| **Quad** | 4 | Almost everywhere: loops pass through, subdivision is smooth, deformation is predictable | Rarely a problem |
+| **Triangle** | 3 | On flat, rigid parts; game meshes become all triangles on export anyway | On curved areas you'll subdivide, and where characters bend |
+| **N-gon** | 5+ | On flat surfaces that won't subdivide or deform (a wall, a screen face) | Anywhere curved, deforming or subdivided: they shade and subdivide unpredictably |
+
+Find them: **Select > Select All by Trait > Faces by Sides**, set Number of Vertices **4** and Type **Not Equal To** to select everything that isn't a quad. The Statistics overlay shows **Tris** too.
+
+To fix: **Face > Tris to Quads** (<kbd>Alt</kbd>+<kbd>J</kbd>) joins pairs of triangles. Cut n-gons into quads with the Knife or **Connect Vertex Path** (<kbd>J</kbd>), which draws an edge between two selected vertices across a face.
+
+## <span class="sec-tag">Step 2</span>Edge flow and poles
+
+**Edge flow** means the loops follow the form: round the eye and mouth on a face, along a muscle, around a bend on a pipe. Loops that follow the shape make it easy to select and edit, and they deform naturally.
+
+A **pole** is a vertex where 3 or 5 (or more) edges meet instead of 4. Poles are unavoidable (a cube's corners are 3-edge poles), but where they go matters: put them on flat areas, not on a highlight or a joint that bends. Loops stop or turn at poles, so they're also how you redirect flow.
+
+## <span class="sec-tag">Step 3</span>Normals
+
+Every face has a **normal**, a direction perpendicular to it pointing "out". Normals decide which side of a face is the front, how light shades it, which way <kbd>E</kbd> extrudes and <kbd>Alt</kbd>+<kbd>S</kbd> (Shrink/Fatten) moves, and what a game engine draws (many engines don't draw the back of a face at all).
+
+<Steps title="See and fix normals">
+
+1. Viewport Overlays > **Face Orientation**: outward faces show **blue**, inward faces **red**. (In Edit Mode, the overlay's **Normals** section can draw them as little lines.)
+2. Fix everything at once: <kbd>Tab</kbd>, <kbd>A</kbd>, **Mesh > Normals > Recalculate Outside** (<kbd>Shift</kbd>+<kbd>N</kbd>). Blender works out which way is outside for each connected part.
+3. Fix one face: select it and **Mesh > Normals > Flip**.
+4. Recalculate needs a closed shape to know what "outside" is. On an open mesh (a single plane, a leaf), check Face Orientation and flip by hand.
+
+</Steps>
+
+## <span class="sec-tag">Step 4</span>How smooth shading works
+
+**Shade Flat** gives each face one normal, so each face is lit evenly and the edges between faces show. **Shade Smooth** gives each **vertex** a normal averaged from the faces around it and blends across the face, so a 16-sided cylinder looks perfectly round. Smooth shading doesn't change the shape, only the lighting; the silhouette is still 16-sided.
+
+The trouble: Shade Smooth also blends across edges that should be sharp, like the rim between a cylinder's side and its flat cap, which then looks smeared. The fix is to keep some edges **sharp**:
+
+- **Shade Auto Smooth** (right-click in Object Mode) adds a **Smooth by Angle** modifier: edges sharper than the angle you set (30° is the usual start) stay crisp, gentler ones are smoothed. Because it's a modifier, you can change the angle later.
+- **Shade Smooth by Angle** (Object > Shade menu) does the same once, by marking sharp edges in the mesh.
+- **Mark Sharp** (Edge menu) by hand on the edges you choose. Smoothing stops at sharp edges.
+- **Custom normals** (the Weighted Normal modifier, shot 2-5) bend the shading further, for hard-surface models.
+
+<Callout kind="core" title="Why Blender changed this">
+Before Blender 4.1, Auto Smooth was a checkbox on every mesh. It's now a modifier (built with Geometry Nodes) so that it works with other modifiers in a predictable order, and so the mesh data itself stays simple. Old files are converted automatically when you open them.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Repairing a broken mesh
+
+| Problem | Find it | Fix it |
+|---|---|---|
+| **Duplicate vertices** (two in one place) | Statistics show more verts than expected; shading seams | Select all, <kbd>M</kbd> > **By Distance** |
+| **Flipped normals** | Face Orientation overlay shows red | <kbd>Shift</kbd>+<kbd>N</kbd> |
+| **Holes and loose edges** | **Select > Select All by Trait > Non Manifold** | **Fill** (<kbd>F</kbd>) or **Grid Fill** for holes; delete loose bits |
+| **Loose vertices and edges** | Select All by Trait > **Loose Geometry** | Delete |
+| **Interior faces** (faces inside the volume) | Select All by Trait > **Interior Faces** | Delete faces |
+| **Zero-area faces** | Mesh > Clean Up > **Degenerate Dissolve** | Run it |
+
+**Non-manifold** means "not a closed, solid surface": an edge used by one face (a hole's border) or by three or more faces (a fin sticking out of a wall). 3D printing and many game features need manifold meshes.
+
+The script below makes a deliberately broken cube (every face separate, so it has 24 vertices instead of 8, and two faces flipped), shows the numbers, and repairs it with the same commands:
+
+<Code file="repair_mesh.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, bmesh
+
+cube = bpy.data.objects["Cube"]
+bpy.context.view_layer.objects.active = cube
+
+# --- break it: split every edge (duplicates every shared vertex) and flip two faces
+bm = bmesh.new()
+bm.from_mesh(cube.data)
+bmesh.ops.split_edges(bm, edges=bm.edges[:])
+for f in bm.faces[:2]:
+    f.normal_flip()
+bm.to_mesh(cube.data)
+bm.free()
+
+def report(label):
+    me = cube.data
+    flipped = sum(1 for p in me.polygons if p.normal.dot(p.center) < 0)   # faces pointing toward the middle
+    print(f"{label}: {len(me.vertices)} verts, {len(me.polygons)} faces, {flipped} flipped")
+    return flipped
+
+report("Broken")
+
+# --- repair it, the same as Tab, A, M > By Distance, Shift+N
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.mesh.remove_doubles(threshold=0.0001)          # Merge By Distance
+bpy.ops.mesh.normals_make_consistent(inside=False)     # Recalculate Outside
+bpy.ops.mesh.select_all(action='DESELECT')
+bpy.ops.mesh.select_non_manifold()                     # Select All by Trait > Non Manifold
+bpy.ops.object.mode_set(mode='OBJECT')
+holes = sum(v.select for v in cube.data.vertices)
+flipped = report("Repaired")
+print("Non-manifold vertices:", holes)
+
+# --- a cylinder shaded properly: smooth sides, sharp rims
+bpy.ops.mesh.primitive_cylinder_add(vertices=16, location=(3, 0, 0))
+bpy.ops.object.shade_auto_smooth(angle=0.5236)          # 30 degrees, as a Smooth by Angle modifier
+cyl = bpy.context.active_object
+print("Cylinder modifiers:", [m.name for m in cyl.modifiers])
+# check: len(cube.data.vertices) == 8 and flipped == 0 and holes == 0
+# check: cyl.modifiers[0].name == 'Smooth by Angle'
+```
+</Code>
+
+`normal.dot(center)` is a neat test for a shape centred on its origin, like this cube: a face whose normal points the same way as the line from the middle to the face is pointing outward.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Dark streaks or blotches across a smooth surface | Flipped normals, or n-gons on a curve | <kbd>Shift</kbd>+<kbd>N</kbd>; cut n-gons into quads |
+| A visible seam where two parts meet | Duplicate vertices along the join | Merge By Distance |
+| Flat caps look smeared and dark | Shade Smooth with no sharp edges | Shade Auto Smooth, or mark the rims sharp |
+| Auto Smooth does nothing | The modifier is below another that changes the shape a lot, or the angle is too high | Move Smooth by Angle to the bottom of the stack; lower the angle |
+| An object is invisible from one side in a game | Its faces are flipped (the engine culls back faces) | Recalculate normals before export |
+| Recalculate Outside makes things worse | The mesh is open, so inside and outside are unclear | Flip faces by hand with Face Orientation on |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Why do modellers prefer quads?', o:['They use less memory','Edge loops pass through them and they subdivide and deform predictably','Game engines need them','They render faster in Cycles'], a:1, w:'Loop tools and subdivision rely on four-sided faces.'},
+  {q:'What does the Face Orientation overlay show in red?', o:['Selected faces','Faces whose normals point inward','N-gons','Sharp edges'], a:1, w:'Blue faces point out, red faces point in.'},
+  {q:'Does Shade Smooth change the shape of the mesh?', o:['Yes, it subdivides it','No, it only changes how light shades it','Yes, it rounds the corners','Only in Cycles'], a:1, w:'It blends vertex normals; the silhouette is unchanged.'},
+  {q:'Since Blender 4.1, Shade Auto Smooth adds…', o:['A checkbox on the mesh','A Smooth by Angle modifier','A Subdivision Surface modifier','A material'], a:1, w:'Auto smooth is now a modifier, so the angle stays editable.'},
+  {q:'What is a non-manifold edge?', o:['An edge with exactly two faces','An edge used by one face, or by three or more','A sharp edge','A seam'], a:1, w:'Closed solid surfaces have exactly two faces on every edge.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Fix a downloaded model
+
+You downloaded a free model. It has dark patches, a seam down the middle and some faces that vanish from certain angles in Material Preview. List the checks in order.
+
+<details>
+<summary>Show a solution</summary>
+
+1. Object Mode: <kbd>Ctrl</kbd>+<kbd>A</kbd> > **All Transforms** if it's scaled or rotated strangely (so operations behave). 2. Edit Mode, select all, **Merge By Distance**: the seam was probably two halves never welded. 3. Turn on **Face Orientation** and press <kbd>Shift</kbd>+<kbd>N</kbd>; faces that vanished were flipped and being hidden by **Backface Culling** (a material or viewport setting). 4. If dark patches remain, the model may carry **custom normals**: **Mesh > Normals > Reset Vectors**, or in Object Data > Geometry Data, **Clear Custom Split Normals Data**. Then **Shade Auto Smooth**. 5. **Select Non Manifold** to find any holes.
+</details>
+
+### 2. Count the poles on a UV Sphere
+
+Add a UV Sphere with the default 32 segments and 16 rings. Without counting by hand, how many poles does it have, and where? Why do modellers often prefer a Quad Sphere or a subdivided cube for a ball?
+
+<details>
+<summary>Show a solution</summary>
+
+Every vertex in the middle bands has 4 edges. The two vertices at the top and bottom each have **32 edges**: two big poles, surrounded by rings of thin triangles. When subdivided or textured, those spots pinch. A subdivided cube (Subdivision Surface on a cube, applied) or Blender 5.3's **Quad Sphere** primitive is all quads with only eight 3-edge poles, spread evenly, so it subdivides and textures more cleanly.
+</details>
+
+### 3. Make one edge sharp on a smooth shape
+
+On a smooth-shaded cylinder with Shade Auto Smooth, the side seam where the cylinder's first and last faces meet should stay smooth, but you want one vertical edge to look like a sharp crease. Do it.
+
+<details>
+<summary>Show a solution</summary>
+
+In Edit Mode, edge select mode, click that vertical edge and choose **Edge > Mark Sharp**. Smooth shading now stops at it, so a hard line appears, while the Smooth by Angle modifier still smooths the rest (its option **Ignore Sharpness** is off by default, which means marked sharp edges are respected). To undo it, **Edge > Clear Sharp**. In Python: `cyl.data.edges[i].use_edge_sharp = True` for the edge's index.
+</details>

@@ -1,0 +1,246 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Loop cuts, bevels, the knife and bridges"
+scene: b
+module: b2
+meta: about 2 hours · after shot 2-1 · 5-question quiz · 3 exercises
+lede: "Real objects need edges in particular places: a ring to bend at, a rounded corner, a cut for a panel line, a tube joining two others. You'll add edge loops and slide them, select loops and rings, round off edges and corners with Bevel, cut anywhere with the Knife, join openings with Bridge Edge Loops, and turn a profile into a round object with Spin, then model a wine glass, a pipe junction and a panelled door."
+video: hMHC1HSCXBw
+videoNote: "A walk through extrude, bevel, inset, loop cut and the knife on simple shapes. This page explains each tool's options and puts them to work on three models."
+next:
+  href: lessons/topology-normals/
+  label: "Next: topology, normals and smooth shading"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Adding edges on purpose
+
+<Fig name="b2-tools" wide caption="<b>Loop cut</b> adds a ring of edges all the way round. <b>Bevel</b> replaces a sharp edge with a rounded strip (more segments, rounder). The <b>Knife</b> cuts new edges wherever you click. <b>Bridge Edge Loops</b> fills the gap between two open rings with a tube." />
+
+A mesh can only bend, round off or change shape where it has edges. A long cylinder with no rings in the middle can't bend in the middle. A cube with sharp 90° edges catches no highlights, which is why real objects (which always have slightly rounded edges) look fake as plain cubes. These four tools put edges where you need them.
+
+## <span class="sec-tag">Step 1</span>Loops and rings
+
+An **edge loop** is a chain of edges that runs across a mesh, each one connected to the next through a four-sided vertex, until it comes back round or hits a border. An **edge ring** is the set of edges that run *across* a loop, like the rungs of a ladder.
+
+| Do this | How |
+|---|---|
+| Select a loop | <kbd>Alt</kbd>+click an edge (with Emulate 3 Button Mouse on: double-click) |
+| Add a loop to the selection | <kbd>Shift</kbd>+<kbd>Alt</kbd>+click |
+| Select a ring | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+click |
+| Add a new loop | <kbd>Ctrl</kbd>+<kbd>R</kbd>, hover where it should go (a yellow preview shows), **scroll** for more cuts, click, then slide and click again (right-click to leave it centred) |
+| Slide an edge along its neighbours | <kbd>G</kbd> <kbd>G</kbd> (edge slide) |
+| Slide a vertex along an edge | <kbd>G</kbd> <kbd>G</kbd> in vertex mode, or <kbd>Shift</kbd>+<kbd>V</kbd> |
+| Select the shortest path between two | <kbd>Ctrl</kbd>+click the second element |
+
+Loops stop at **triangles** and at vertices with other than four edges (poles). That's one reason modellers prefer quads: loop tools only work nicely on them (shot 2-3).
+
+## <span class="sec-tag">Step 2</span>Bevel
+
+<Steps title="Round off edges">
+
+1. Select an edge (or several, or a loop), <kbd>Ctrl</kbd>+<kbd>B</kbd>, move the mouse to set the width, **scroll** for more segments, click.
+2. In the Adjust Last Operation panel: **Width Type** (Offset, Width, Depth, Percent), **Segments**, **Shape** (0.5 is a true circle; higher bulges, lower is concave), **Clamp Overlap** (stops bevels crossing each other) and **Harden Normals** (makes shading look clean on hard-surface models, shot 2-5).
+3. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> (or press <kbd>V</kbd> during a bevel) bevels **vertices** instead: a corner becomes a small face, which is how you round the corners of a flat shape.
+4. A **Bevel modifier** does the same without changing the mesh (Scene 3). Use the tool for a few specific edges; use the modifier for "round every edge a little".
+
+</Steps>
+
+<Callout kind="warn" title="Weird bevel widths?">
+If bevels are wider in one direction than another, the object has unapplied scale. <kbd>Tab</kbd> out, <kbd>Ctrl</kbd>+<kbd>A</kbd> > **Scale**, and bevel again.
+</Callout>
+
+## <span class="sec-tag">Step 3</span>The Knife, Bisect and Subdivide
+
+- **Knife** (<kbd>K</kbd>): click to place points, crossing faces as you like, and press <kbd>Enter</kbd> to cut. Hold <kbd>Ctrl</kbd> to snap to edge midpoints, <kbd>Shift</kbd> to ignore snapping, press <kbd>C</kbd> to constrain to 45° angles and <kbd>Z</kbd> to cut through to the back faces too. Right-click or <kbd>Esc</kbd> cancels.
+- **Knife Project**: from a top view, project the outline of another object (a logo, a curve) onto a surface and cut it in.
+- **Bisect** (Mesh menu): cut along a plane, drawn as a line in the view, with options to delete one side. Great for cutting a model in half for mirroring.
+- **Subdivide** (right-click menu): splits selected edges in half (or more cuts), adding vertices and faces.
+
+## <span class="sec-tag">Step 4</span>Bridge and Spin
+
+**Bridge Edge Loops** (Edge menu) connects two selected open loops with faces. Set **Number of Cuts** for rings along the bridge and **Smoothness** to make the bridge curve instead of running straight. Use it to join an arm to a body, a pipe to a pipe, or to punch a hole straight through a wall: select two faces facing each other and bridge them.
+
+**Spin** turns a profile (a line of vertices) around an axis to make a round object: a glass, a vase, a bottle, a chess pawn. Draw the half-outline in the front view, then in the Toolbar choose the **Spin** tool (or Edge > Spin) and drag the plus-sign handle, or set **Steps** and **Angle** 360° in the panel. Afterwards, **Merge By Distance** welds the seam where the end meets the start.
+
+Blender 5.3 builds in the tools that used to need the LoopTools add-on, such as **Circle**, **Relax** and **Space**, so there's no add-on to enable; press <kbd>F3</kbd> in Edit Mode and type the name to find them. **Circle** turns a jagged selected loop into a perfect circle, handy before bridging.
+
+## <span class="sec-tag">Step 5</span>Build it: glass, pipes and a door
+
+<Steps title="A wine glass with Spin">
+
+1. Front view (Numpad <kbd>1</kbd>). Add a **Plane**, <kbd>Tab</kbd>, select all, <kbd>M</kbd> > **At Center** to get a single vertex, and move it to (0.35, 0, 0): the edge of the base.
+2. <kbd>Ctrl</kbd>+right-click to place more vertices up the outline: base, a thin stem rising up the middle, the bowl curving out and up to the rim. Keep the profile on the right of the Z axis.
+3. Select all, **Spin** tool, Steps **24**, Angle **360°**, axis Z, centred on the 3D cursor at the world origin. Then select all, <kbd>M</kbd> > **By Distance**.
+4. <kbd>Tab</kbd> out, right-click > **Shade Auto Smooth**. Shot 3-1's Solidify modifier gives it glass thickness.
+
+</Steps>
+
+<Steps title="A pipe junction with Bridge">
+
+1. Add a **Cylinder** with 12 vertices and **Cap Fill Type: Nothing** (open ends). Duplicate it and move the copy up, leaving a gap.
+2. Select both, <kbd>Ctrl</kbd>+<kbd>J</kbd>. <kbd>Tab</kbd>, <kbd>Alt</kbd>+click the bottom loop of the top pipe and <kbd>Shift</kbd>+<kbd>Alt</kbd>+click the top loop of the bottom pipe.
+3. **Edge > Bridge Edge Loops**, Number of Cuts **4**. Move the top pipe sideways first and raise **Smoothness** to 1 to get a curved S-bend.
+
+</Steps>
+
+<Steps title="A panelled door with Bevel and Inset">
+
+1. Cube scaled to 0.9 × 0.05 × 2 m and scale applied, sitting on the floor.
+2. Select the front face, <kbd>I</kbd> inset 0.08. <kbd>Ctrl</kbd>+<kbd>R</kbd> across the inner face to split it into upper and lower panels (or use the Knife).
+3. Select both inner panels, <kbd>I</kbd> <kbd>I</kbd> (individual) 0.04 to add a frame round each, then <kbd>E</kbd> `-0.015`.
+4. Select all edges and <kbd>Ctrl</kbd>+<kbd>B</kbd> a small bevel (0.005 m, 2 segments) so every edge catches the light.
+
+</Steps>
+
+The script builds all three, using the same operators the menus call. The glass profile comes from a list of points, the pipes are bridged after selecting their inner rings, and the door's panels are inset, recessed and bevelled:
+
+<Code file="glass_pipes_door.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import tau
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+def edit(obj):
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+
+def obj_mode():
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+def select_only(mesh, verts=None, faces=None):
+    """Select exactly these vertices or faces (in Object Mode). Vertices, edges and faces each keep
+    their own selection flag, so clear all three first, or old selections come back in Edit Mode."""
+    for item in (*mesh.vertices, *mesh.edges, *mesh.polygons):
+        item.select = False
+    for v in mesh.vertices:
+        v.select = bool(verts and verts(v))
+    for p in mesh.polygons:
+        if faces and faces(p):
+            p.select = True
+            for i in p.vertices:
+                mesh.vertices[i].select = True
+
+# ---- wine glass: a half-profile in the XZ plane, spun 360° round Z
+profile = [(0.0, 0, 0), (0.35, 0, 0), (0.33, 0, 0.03), (0.05, 0, 0.06), (0.035, 0, 0.55),
+           (0.12, 0, 0.62), (0.3, 0, 0.8), (0.36, 0, 1.0), (0.34, 0, 1.15)]
+mesh = bpy.data.meshes.new("Glass")
+mesh.from_pydata(profile, [(i, i + 1) for i in range(len(profile) - 1)], [])
+glass = bpy.data.objects.new("Glass", mesh)
+bpy.context.collection.objects.link(glass)
+edit(glass)
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.mesh.spin(steps=24, angle=tau, center=(0, 0, 0), axis=(0, 0, 1))   # the Spin tool, 360°
+bpy.ops.mesh.remove_doubles(threshold=0.0001)                               # Merge By Distance: weld the seam
+obj_mode()
+bpy.ops.object.shade_smooth()
+glass.location.x = -2
+
+# ---- pipes: two open cylinders joined, their facing rings bridged with a smooth bend
+bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.25, depth=1, location=(0, 0, 0.5),
+                                    end_fill_type='NOTHING')
+low = bpy.context.active_object
+bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.25, depth=1, location=(0.8, 0, 2.5),
+                                    end_fill_type='NOTHING')
+high = bpy.context.active_object
+bpy.ops.object.select_all(action='DESELECT')           # join only these two!
+high.select_set(True)
+low.select_set(True)
+bpy.context.view_layer.objects.active = low
+bpy.ops.object.join()                                  # Ctrl+J: high joins low
+pipe = bpy.context.active_object
+pipe.name = "Pipe"
+def facing_rings(v):                                   # the two rings that face each other:
+    z = (pipe.matrix_world @ v.co).z                   # world height (v.co is relative to the origin)
+    return abs(z - 1.0) < 1e-4 or abs(z - 2.0) < 1e-4
+select_only(pipe.data, verts=facing_rings)
+edit(pipe)
+bpy.ops.mesh.bridge_edge_loops(number_cuts=6, smoothness=1.0)   # Edge > Bridge Edge Loops
+obj_mode()
+bpy.ops.object.shade_smooth()
+
+# ---- door: inset, split, inset again, recess, bevel
+bpy.ops.mesh.primitive_cube_add(size=1, location=(2.5, 0, 1))
+door = bpy.context.active_object
+door.name = "Door"
+door.scale = (0.9, 0.05, 2)
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+select_only(door.data, faces=lambda p: p.normal.y < -0.9)   # the front face points toward -Y
+edit(door)
+bpy.ops.mesh.inset(thickness=0.08)                     # I: the door frame
+bpy.ops.mesh.subdivide(number_cuts=1)                  # split the inner face into panels
+bpy.ops.mesh.inset(thickness=0.04, use_individual=True)        # I I
+bpy.ops.mesh.inset(thickness=0, depth=-0.015, use_individual=True)   # recess the panels
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.mesh.bevel(offset=0.005, segments=2, affect='EDGES', clamp_overlap=True)   # Ctrl+B
+obj_mode()
+
+print("Glass faces:", len(glass.data.polygons), "| Pipe faces:", len(pipe.data.polygons),
+      "| Door faces:", len(door.data.polygons))
+# check: len(glass.data.polygons) == 24 * (len(profile) - 1)
+# check: len(pipe.data.polygons) == 12 + 12 + 12 * 7
+# check: len(door.data.polygons) > 100
+```
+</Code>
+
+The glass check is worth a look: a profile of 9 points has 8 segments, and spinning it with 24 steps makes 24 × 8 = 192 faces. Merge By Distance removed the doubled seam vertices but no faces.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| <kbd>Ctrl</kbd>+<kbd>R</kbd> shows no yellow preview, or stops partway | The loop hits a triangle or n-gon | Clean up topology (shot 2-3), or use the Knife |
+| <kbd>Alt</kbd>+click selects a strange path | Clicked near the wrong edge; or a pole | Click closer to the middle of an edge that runs the way you want |
+| Bevel corners overlap and tangle | Width too large | Turn on **Clamp Overlap**, or use a smaller width |
+| The spun object has a visible seam | Start and end vertices not welded | Select all, Merge By Distance |
+| The spun object looks inside out | Profile drawn on the other side of the axis | Mesh > Normals > Recalculate Outside |
+| Bridge Edge Loops fails | The loops have different vertex counts or aren't both selected | Match vertex counts; select exactly two open loops |
+| The Knife cut only the front | Cut-through off | Press <kbd>Z</kbd> during the cut |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'How do you add three evenly spaced loops around a cylinder at once?', o:['Ctrl+R and scroll to 3 cuts','K three times','Ctrl+B with 3 segments','Alt+click three times'], a:0, w:'Scrolling during Ctrl+R sets the number of cuts.'},
+  {q:'Which selects an edge ring rather than a loop?', o:['Alt+click','Ctrl+Alt+click','Shift+click','L'], a:1, w:'Ctrl+Alt+click selects the ring of edges running across a loop.'},
+  {q:'You want the corner of a flat square to be rounded. Which tool?', o:['Edge bevel (Ctrl+B)','Vertex bevel (Ctrl+Shift+B)','Loop cut','Spin'], a:1, w:'Beveling the corner vertex rounds it in the plane of the face.'},
+  {q:'You spun a profile 360° and see a hard line where it closes. What fixes it?', o:['Shade Flat','Merge By Distance','Recalculate normals','Add a loop cut'], a:1, w:'Spin leaves the last ring on top of the first; merging welds them.'},
+  {q:'Why do sharp 90° edges look fake in renders?', o:['They use more memory','Real objects have slightly rounded edges that catch highlights','Cycles cannot render them','They break UVs'], a:1, w:'A small bevel gives a highlight along each edge, which reads as real.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A chess pawn
+
+Model a pawn with Spin, then make its top a perfect sphere.
+
+<details>
+<summary>Show a solution</summary>
+
+In the front view, place vertices for the half-profile of the base, the narrowing body and the collar, stopping where the head begins. Spin 360° with 32 steps, Merge By Distance. For the head, add a **UV Sphere** with 32 segments, sized and placed on the collar, and either keep it as a separate object (simplest) or join it with <kbd>Ctrl</kbd>+<kbd>J</kbd>. To weld it, delete the sphere's bottom vertices below the collar, then select the sphere's lowest loop and the collar's top loop and **Bridge Edge Loops**: both have 32 vertices, so they line up.
+</details>
+
+### 2. A hole through a wall
+
+Make a round hole straight through a thick wall (a scaled cube) without using any modifiers.
+
+<details>
+<summary>Show a solution</summary>
+
+Add a loop cut or two so each side of the wall has a face where the hole goes. Select the front face and **Inset** it a little, then on the inset face use the **Circle** tool (<kbd>F3</kbd> > circle; or bevel its four corner vertices with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>, several segments, to round it). Do the same on the opposite face so both have matching round faces. Select the two round faces and **Bridge Edge Loops**: Blender removes the faces and joins them with a tube, so there's a hole straight through.
+</details>
+
+### 3. Bevel only the outside edges
+
+A crate from shot 2-1 has outside edges and inset panel edges. Bevel only the twelve outside edges, wider than the panel edges.
+
+<details>
+<summary>Show a solution</summary>
+
+In edge mode, select one outside edge, then **Select Similar** (<kbd>Shift</kbd>+<kbd>G</kbd>) > **Length**: the twelve outside edges share a length the panel edges don't. (Select Sharp Edges can't tell them apart, because every edge on a crate is sharp.) Bevel those with a larger width and 3 segments. Then select the panel edges (<kbd>Shift</kbd>+<kbd>G</kbd> > Length from one panel edge) and give them a smaller bevel. Or, non-destructively: mark the outside edges with a **Bevel Weight** (Edge menu) and use a Bevel modifier with **Limit Method: Weight** (Scene 3).
+</details>

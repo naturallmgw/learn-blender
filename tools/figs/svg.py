@@ -125,3 +125,50 @@ class Fig:
         OUT.mkdir(parents=True, exist_ok=True)
         (OUT / f'{name}.svg').write_text(svg)
         print('wrote', name)
+
+def catmull_clark(V, F):
+    """One Catmull-Clark subdivision step on a closed quad mesh (what the Subdivision Surface modifier does)."""
+    avg = lambda pts: tuple(sum(p[k] for p in pts) / len(pts) for k in range(3))
+    fp = [avg([V[i] for i in f]) for f in F]
+    edges, vf, ve = {}, [[] for _ in V], [[] for _ in V]
+    key = lambda a, b: (min(a, b), max(a, b))
+    for fi, f in enumerate(F):
+        for k, a in enumerate(f):
+            b = f[(k + 1) % len(f)]
+            edges.setdefault(key(a, b), []).append(fi)
+            vf[a].append(fp[fi])
+    nv, ep = [], {}
+    for (a, b), fs in edges.items():
+        ep[(a, b)] = len(nv)
+        nv.append(avg([V[a], V[b]] + [fp[i] for i in fs]))
+        mid = avg([V[a], V[b]]); ve[a].append(mid); ve[b].append(mid)
+    base = len(nv)
+    for i, p in enumerate(V):
+        n = len(vf[i]); Fa, Ra = avg(vf[i]), avg(ve[i])
+        nv.append(tuple((Fa[k] + 2 * Ra[k] + (n - 3) * p[k]) / n for k in range(3)))
+    fbase = len(nv); nv += fp
+    nf = []
+    for fi, f in enumerate(F):
+        n = len(f)
+        for k, a in enumerate(f):
+            b, z = f[(k + 1) % n], f[(k - 1) % n]
+            nf.append([base + a, ep[key(a, b)], fbase + fi, ep[key(z, a)]])
+    return nv, nf
+
+def box_grid(cs):
+    """A closed box whose every face is a grid cut at the coordinates cs (e.g. [-1, -0.8, 0.8, 1])."""
+    V, F, idx = [], [], {}
+    def vid(p):
+        if p not in idx: idx[p] = len(V); V.append(p)
+        return idx[p]
+    n = len(cs)
+    for axis in range(3):
+        for side in (cs[0], cs[-1]):
+            for i in range(n - 1):
+                for j in range(n - 1):
+                    def pt(u, v):
+                        p = [0, 0, 0]; p[axis] = side; p[(axis + 1) % 3] = cs[u]; p[(axis + 2) % 3] = cs[v]
+                        return vid(tuple(p))
+                    q = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)]
+                    F.append(q if side > 0 else q[::-1])
+    return V, F

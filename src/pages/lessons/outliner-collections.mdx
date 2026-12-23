@@ -108,7 +108,7 @@ def box(name, size, loc):
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
     obj = bpy.context.active_object
     obj.scale = size
-    bpy.ops.object.transform_apply(scale=True)     # Ctrl+A > Scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)     # Ctrl+A > Scale
     obj.name = name
     for c in obj.users_collection:                 # M: move it out of the default collection...
         c.objects.unlink(obj)

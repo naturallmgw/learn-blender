@@ -1,0 +1,221 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Curves, text and paths"
+scene: b
+module: b6
+meta: about 2 hours · after shot 2-2 · 5-question quiz · 3 exercises
+lede: "Not everything should be built from vertices. Curves are smooth lines defined by a few points and handles; give them depth and they become cables, ropes, pipes and neon tubes, and they're the paths other objects follow. Text objects stay editable words with real fonts. You'll draw and shape Bezier curves, set bevel depth and profiles, write 3D text, import an SVG logo, convert to mesh when you need to, and build a neon sign, a hanging rope and a 3D logo."
+video: f53GvpTIO2w
+videoNote: "Christopher 3D's beginner-friendly tour of Bezier curves: points, handles and depth. This page adds text, SVG import and the three builds."
+next:
+  href: lessons/references-scale/
+  label: "Next: modelling to scale from references"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Points, handles, depth
+
+<Fig name="b6-curves" wide caption="A Bezier curve is a few <b>control points</b>, each with two <b>handles</b> that set the direction and pull of the curve through it. Under <b>Object Data > Geometry > Bevel</b>, a <b>Depth</b> turns the line into a round tube; Blender builds the mesh for you every time you move a point." />
+
+Curves are a different kind of object from meshes. You edit a handful of points, and Blender generates a smooth surface at whatever **Resolution** you ask for. That makes them perfect for anything long and smooth: cables, hoses, rope, wire, rails, neon, handrails, and the paths that cameras and objects follow in animation.
+
+## <span class="sec-tag">Step 1</span>Drawing and editing curves
+
+<Steps title="Shape a Bezier">
+
+1. <kbd>Shift</kbd>+<kbd>A</kbd> > **Curve** > **Bezier**. <kbd>Tab</kbd> into Edit Mode: two control points with handles.
+2. Click a control point and <kbd>G</kbd> to move it; click a handle end to aim the curve. <kbd>S</kbd> on a point scales its handles (longer = the curve runs straighter through it).
+3. Select an end point and press <kbd>E</kbd> (or <kbd>Ctrl</kbd>+right-click) to extend the curve with a new point.
+4. Select two points and **Segments > Subdivide** to add points between them. <kbd>X</kbd> deletes points.
+5. <kbd>V</kbd> sets the **handle type**: **Automatic** (smooth, Blender aims it), **Vector** (points straight at the neighbour: corners), **Aligned** (both sides stay in a line, but you set them) and **Free** (each side independent: a sharp kink).
+6. <kbd>Alt</kbd>+<kbd>C</kbd> toggles **Cyclic**: the curve closes into a loop. <kbd>Ctrl</kbd>+<kbd>T</kbd> tilts the curve at a point (it twists the tube's profile).
+7. The **Draw** tool in the Toolbar lets you sketch a curve freehand, even straight onto a surface (**Depth: Surface** in its options).
+
+</Steps>
+
+**NURBS** curves (Shift+A > Curve > Nurbs Curve) have points that pull the curve without the curve passing through them. They're smoother but less precise to place; most game and prop work uses Bezier.
+
+## <span class="sec-tag">Step 2</span>Giving curves thickness
+
+In **Properties > Object Data** (the green curve tab) for a curve:
+
+| Setting | Effect |
+|---|---|
+| **Geometry > Extrude** | Pushes a flat ribbon up and down from the curve |
+| **Geometry > Bevel > Depth** | Makes a round tube of that radius |
+| **Bevel > Resolution** | How many segments round the tube (0 = a square-ish 4 sides) |
+| **Bevel > Object** | Uses another curve's shape as the cross-section: a star, a rectangle, a rope profile |
+| **Bevel > Fill Caps** | Closes the open ends |
+| **Shape > Resolution Preview U** | Segments along the curve between points |
+| **Taper Object** | Another curve controls thickness along the length (thick to thin) |
+| **Shape > Fill Mode** | For flat closed curves: Both, Front, Back (filled faces) |
+
+## <span class="sec-tag">Step 3</span>Text
+
+<Steps title="3D words">
+
+1. <kbd>Shift</kbd>+<kbd>A</kbd> > **Text**. <kbd>Tab</kbd> to edit: backspace the word, type yours, <kbd>Tab</kbd> back.
+2. Object Data > **Font**: load any `.ttf` or `.otf` file (click the folder icon). Fonts with outlines that cross themselves can give odd fills; most work fine.
+3. **Geometry > Extrude** for thickness, **Bevel Depth** and **Resolution** to round the edges.
+4. **Paragraph**: alignment, spacing. **Shape > Text on Curve**: pick a curve and the words follow it.
+5. Text stays editable. When you need to model on it (or a game engine needs it), **Object > Convert > Mesh**. Do a Save Incremental first: you can't turn it back into text.
+
+</Steps>
+
+<Callout kind="tip" title="Logos from SVG">
+**File > Import > Scalable Vector Graphics (.svg)** brings in a vector logo as curves, one object per shape, usually tiny (SVG units are pixels at a scale where 1 px is very small). Select them all, join (<kbd>Ctrl</kbd>+<kbd>J</kbd>), set the origin to geometry, scale up, then give them **Extrude** and **Bevel** like text. Draw logos only from your own artwork or ones you're allowed to use.
+</Callout>
+
+## <span class="sec-tag">Step 4</span>Curves as paths and deformers
+
+Curves also steer other things (Scene 3 and Scene 8 go further):
+
+- A **Curve modifier** on a mesh bends it along a curve: a long cylinder becomes a hose that follows your Bezier.
+- **Array + Curve** modifiers together repeat a piece along a path: chain links, fence posts, a train track.
+- A **Follow Path** constraint moves an object along a curve over time: a camera fly-through or a car on a road.
+
+## <span class="sec-tag">Step 5</span>Build it: a neon sign, a rope and a 3D logo
+
+<Steps title="Neon sign">
+
+1. A dark backboard: a cube, flat, with a near-black material.
+2. Draw the neon shape with a Bezier (or use text in a script font and set **Bevel Depth** 0.01 with **Extrude** 0 so it becomes a tube along the letter outlines).
+3. Tube: Bevel Depth 0.012, Resolution 4, Fill Caps on.
+4. Material: Principled BSDF with **Emission Color** pink and **Emission Strength** 15. In EEVEE, add **Bloom** through the Compositor's **Glare** node (shot 6-6) for the glow; in Cycles the emission lights the backboard on its own.
+
+</Steps>
+
+<Steps title="Hanging rope">
+
+1. Two posts. A Bezier between their tops, the middle point dropped down so it sags.
+2. Bevel Depth 0.03, Resolution 3.
+3. For a twisted look, make a small closed curve shaped like three circles (or a circle) as the **Bevel Object**, and twist it by tilting the end points (<kbd>Ctrl</kbd>+<kbd>T</kbd>, e.g. 2000°).
+
+</Steps>
+
+The script makes the neon word, a sagging rope between two posts and an extruded logo from text converted to mesh:
+
+<Code file="neon_rope_logo.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+def emission(name, rgb, strength):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    p = m.node_tree.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = (0, 0, 0, 1)
+    p.inputs["Emission Color"].default_value = (*rgb, 1)
+    p.inputs["Emission Strength"].default_value = strength
+    return m
+
+# ---- neon word: a text object whose outline is turned into a thin tube
+neon_curve = bpy.data.curves.new("NeonText", type='FONT')
+neon_curve.body = "OPEN"
+neon_curve.extrude = 0            # no flat walls...
+neon_curve.bevel_depth = 0.012    # ...just a round tube along every outline
+neon_curve.bevel_resolution = 4
+neon_curve.align_x = 'CENTER'
+neon = bpy.data.objects.new("Neon", neon_curve)
+neon.rotation_euler.x = 1.5708    # stand it up, facing -Y (the front view)
+neon.location = (0, 0, 1)
+neon.data.materials.append(emission("Neon_Pink", (1.0, 0.1, 0.5), 15))
+scene.collection.objects.link(neon)
+
+# ---- rope: a 3-point Bezier between two post tops, sagging in the middle
+for x in (-3, 3):
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.08, depth=2, location=(x, -2, 1))
+rope_curve = bpy.data.curves.new("Rope", type='CURVE')
+rope_curve.dimensions = '3D'
+rope_curve.bevel_depth = 0.03
+rope_curve.bevel_resolution = 3
+rope_curve.use_fill_caps = True
+spline = rope_curve.splines.new('BEZIER')
+spline.bezier_points.add(2)                       # one exists already: 3 in total
+for bp, co in zip(spline.bezier_points, [(-3, -2, 2), (0, -2, 1.2), (3, -2, 2)]):
+    bp.co = co
+    bp.handle_left_type = bp.handle_right_type = 'AUTO'   # V > Automatic
+rope = bpy.data.objects.new("Rope", rope_curve)
+scene.collection.objects.link(rope)
+
+# ---- 3D logo: extruded, bevelled text, converted to a mesh
+logo_curve = bpy.data.curves.new("LogoText", type='FONT')
+logo_curve.body = "NLM"
+logo_curve.extrude = 0.08
+logo_curve.bevel_depth = 0.01
+logo_curve.bevel_resolution = 2
+logo_curve.align_x = 'CENTER'
+logo = bpy.data.objects.new("Logo", logo_curve)
+logo.location = (0, 2, 0)
+scene.collection.objects.link(logo)
+bpy.ops.object.select_all(action='DESELECT')
+logo.select_set(True)
+bpy.context.view_layer.objects.active = logo
+bpy.ops.object.convert(target='MESH')             # Object > Convert > Mesh
+logo = bpy.context.active_object
+
+print("Neon type:", neon.type, "| Rope points:", len(spline.bezier_points),
+      "| Logo:", logo.type, len(logo.data.polygons), "faces")
+# check: neon.type == 'FONT' and logo.type == 'MESH' and len(logo.data.polygons) > 50
+# check: min(p.co.z for p in spline.bezier_points) < 1.5
+```
+</Code>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The tube is flat, like a ribbon | The curve is set to 2D, or only Extrude is set | Shape > **3D**; use Bevel Depth |
+| A closed curve fills in as a solid plate | 2D curves fill when closed | Fill Mode: None (or make it 3D) |
+| The tube twists or flips suddenly | Tilt, or Twist Method | Shape > Twist Method: **Minimum**; reset tilt with Alt+T |
+| The tube looks jagged | Low resolution | Resolution Preview U higher; Bevel Resolution 3–6 |
+| Text letters fill strangely | Font outlines overlap | Try another font, or convert to mesh and clean up |
+| An imported SVG is invisible | It's tiny | Select all, frame with Numpad <kbd>.</kbd>, scale it up 100× or more |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which handle type makes a sharp corner that points straight at the next point?', o:['Automatic','Vector','Aligned','Free'], a:1, w:'Vector handles aim at their neighbours, making straight segments meet in corners.'},
+  {q:'Which setting turns a curve into a round tube?', o:['Extrude','Bevel Depth','Offset','Resolution'], a:1, w:'Bevel Depth gives the curve a round cross-section of that radius.'},
+  {q:'How do you make a tube thinner at one end?', o:['Scale the end point','Taper Object (or scale the point\'s radius with Alt+S)','Lower the resolution','Extrude it'], a:1, w:'A taper curve, or each point\'s radius (Alt+S in Edit Mode), changes thickness along the length.'},
+  {q:'What can\'t you do after Object > Convert > Mesh on a text object?', o:['Move it','Edit its letters as text','Add modifiers','Render it'], a:1, w:'It\'s now a mesh; the text and font settings are gone.'},
+  {q:'Which key closes a curve into a loop?', o:['F','Alt+C','Ctrl+T','E'], a:1, w:'Alt+C toggles Cyclic.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A garden hose
+
+Model a garden hose lying on the ground in loose loops, thicker at the tap end, with a nozzle at the other end.
+
+<details>
+<summary>Show a solution</summary>
+
+Draw a Bezier from the top view with the **Draw** tool or by extending points (<kbd>E</kbd>) in loose loops. **Bevel Depth** 0.012, Resolution 4. For the thicker end, select that point and <kbd>Alt</kbd>+<kbd>S</kbd> (point radius) to 1.5. Nozzle: a short cylinder with a narrower tip, placed at the other end; parent it to the hose or snap it with the 3D cursor (<kbd>Shift</kbd>+<kbd>S</kbd> > Cursor to Selected on the end point, then add the nozzle there). Give the hose a green rubbery material (roughness 0.5).
+</details>
+
+### 2. Text on a curved sign
+
+Make the words "TAVERN" run along an arch over a doorway.
+
+<details>
+<summary>Show a solution</summary>
+
+Add a Bezier curve and shape it into an arch (Shift+A > Curve > Circle, delete the bottom half of the points, or bend a Bezier). Add a text object, type TAVERN, set Paragraph alignment to **Center**, then in **Shape > Text on Curve** choose the arch curve. Move the text's origin onto the curve if letters float above it. Extrude and bevel the text, and position the curve and text together over the doorway (parent the text to the curve to move them as one).
+</details>
+
+### 3. Rope from three strands
+
+The script's rope is a smooth tube. Make it look like twisted rope.
+
+<details>
+<summary>Show a solution</summary>
+
+Make a small profile curve of three circles touching in a triangle (Shift+A > Curve > Circle three times, radius 0.01, placed around the centre, then join them with Ctrl+J). Set the rope's **Bevel > Mode: Object** and pick that profile. Then twist it: in Edit Mode select the rope's points and use **Tilt** (<kbd>Ctrl</kbd>+<kbd>T</kbd>) with large values that increase along the rope, e.g. 0°, 1800°, 3600°, so the strands spiral. In Python: `bp.tilt = i * 31.4` (radians) for each point.
+</details>

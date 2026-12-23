@@ -4,6 +4,15 @@
 // the videos are extra viewing by other teachers, credited to their channels.
 // id: { title, channel, handle, length (as YouTube showed it, or ''), checked }
 export const VIDEOS = {
+  'Te-ezm6mIFY': { title: 'Model Stylized Game Assets Step-By-Step (Barrel, Crate, Bottles & Cart) - Blender Beginner Tutorial', channel: 'BlenderTutsWithRob', handle: '@BlenderTutsWithRob', length: '', checked: '2026-12-23' },
+  'N_-u6Hk78EA': { title: 'Importing Reference Images TO SCALE in Blender', channel: 'The CG Essentials', handle: '@TheCGEssentials', length: '', checked: '2026-12-23' },
+  f53GvpTIO2w: { title: 'The BEST bezier curve tutorial for new Blender users.', channel: 'Christopher 3D', handle: '@christopher3d475', length: '', checked: '2026-12-23' },
+  lxtHuz6luJM: { title: 'BOOLEAN workflow - Blender Hard Surface Modeling Tutorial', channel: 'Josh - Blender Bros', handle: '@JoshGambrell', length: '', checked: '2026-12-23' },
+  'WPn-vH3l694': { title: 'Blender Secrets - 5 Methods for adding Edge Loops (Boundary Protection for Sub D modeling)', channel: 'Blender Secrets', handle: '@BlenderSecrets', length: '', checked: '2026-12-23' },
+  YGP1V9Z4Wv0: { title: 'The Importance of Loops & Poles in Blender | Subdivision Topology Fundamentals', channel: 'CG Cookie – Learn Blender', handle: '@cg_cookie', length: '', checked: '2026-12-23' },
+  HQl9goZRDwk: { title: 'Blender - Fix Normals and Smooth Shading', channel: 'Amory Wong', handle: '@amorykcwong', length: '', checked: '2026-12-23' },
+  hMHC1HSCXBw: { title: 'How to use Extrude Bevel Insert Loop cut Knife tools in blender, Blender Beginner tutorial, Part 6', channel: 'BUILDON IDEAS Online', handle: '@BUILDONIDEASonline', length: '', checked: '2026-12-23' },
+  zbgTuda06Mg: { title: 'How to Model in Blender: 5 Objects from a Single Cube (Edit Mode)', channel: 'Tech Deep Dive', handle: '@TheTechDeepDive', length: '', checked: '2026-12-23' },
   upbLsVptfSE: { title: 'Create a Cozy Low Poly Camping Scene in Blender', channel: 'Ryan King Art', handle: '@RyanKingArt', length: '', checked: '2026-12-23' },
   vnXoAfhgu6U: { title: 'Low Poly Campfire Scene In 25 Minutes! (Blender 2.92)', channel: 'Benix', handle: '@Dragon3D', length: '', checked: '2026-12-23' },
   'rp6-4o44fOY': { title: '#4: Intro to Lighting! : Blender 5 From the Ground Up', channel: 'BornCG', handle: '@BornCG', length: '', checked: '2026-12-23' },

@@ -1,0 +1,254 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Project: a stylised tavern prop set"
+scene: b
+module: b8
+meta: about 4 hours · after shots 2-1 to 2-7 · 5-question quiz · 3 exercises
+lede: "A prop set is several objects that must look like they belong together. You'll plan a tavern set with real sizes, pick one style and stick to it, model a barrel, a table, a stool, a lantern and a mug with the tools from this scene, reuse parts instead of remaking them, check the set as silhouettes, and name and organise everything so it's ready for texturing in Scene 4 and a game engine in Scene 11."
+video: Te-ezm6mIFY
+videoNote: "BlenderTutsWithRob models a stylised barrel, crate, bottles and cart step by step: the same kind of set as this project, with a slightly different list."
+next:
+  href: lessons/modifier-stack/
+  label: "Next: Scene 3, the modifier stack"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>A set that belongs together
+
+<Fig name="b8-propset" wide caption="The tavern set as black silhouettes on one ground line, at real sizes. Each prop is recognisable from its outline alone, the sizes agree (the mug is tiny next to the table, the stool is lower than the table), and the shapes share one style: chunky, slightly exaggerated, with the same rounded edges." />
+
+**Stylised** means you choose how to exaggerate reality, then do it the same way everywhere: thicker planks, bigger metal bands, wobbly not-quite-straight lines, larger bevels. The most common mistake in a prop set is mixed style: one realistic barrel next to a cartoon stool. Write your rules down before you start.
+
+## <span class="sec-tag">Step 1</span>Plan the set
+
+| Prop | Real size | Key shapes | Built with |
+|---|---|---|---|
+| **Barrel** | 90 cm tall, 60 cm wide | Bulging staves, two metal bands, lid | Cylinder, loop cuts, scale, extrude along normals |
+| **Table** | 120 × 70 cm, 76 cm high | Thick planks, chunky legs | Cubes, loop cuts, extrude (shot 2-1) |
+| **Stool** | 36 cm across, 48 cm high | Round seat, three splayed legs | Cylinder, Spin or Array (shot 3-1) |
+| **Lantern** | 40 cm tall | Metal frame, glass panels, handle | Cube frame with inset, curve handle (shot 2-6) |
+| **Mug** | 12 cm tall | Tankard with handle | Shot 2-4's subdivision mug, chunkier |
+
+Style rules for this set: **12-sided** round parts (no more), **bevel width 1 cm** on everything, everything slightly **tapered** or **bulging**, no perfectly straight long edges.
+
+## <span class="sec-tag">Step 2</span>The barrel
+
+<Steps title="Barrel">
+
+1. Cylinder: 12 vertices, radius 0.28 m, depth 0.9 m, location Z 0.45. <kbd>Tab</kbd>.
+2. <kbd>Ctrl</kbd>+<kbd>R</kbd> on a vertical edge, **4 cuts**, click, right-click.
+3. Select the two middle loops (<kbd>Alt</kbd>+click, <kbd>Shift</kbd>+<kbd>Alt</kbd>+click) and <kbd>S</kbd> `1.12`: the bulge. Select the top and bottom rim loops and <kbd>S</kbd> `0.95`.
+4. **Bands**: face mode, select the ring of faces just below the top (<kbd>Alt</kbd>+click a horizontal edge in face mode selects a face loop) and the ring just above the bottom. <kbd>Alt</kbd>+<kbd>E</kbd> > **Extrude Faces Along Normals** `0.015`. Give them a separate material (Material tab: add a second slot, **Assign** with the faces selected).
+5. **Lid**: select the top face, <kbd>I</kbd> `0.03`, <kbd>E</kbd> `-0.02`.
+6. Add a **Bevel** modifier (1 cm, 2 segments, Angle limit) and Shade Auto Smooth.
+
+</Steps>
+
+## <span class="sec-tag">Step 3</span>Table, stool, lantern, mug
+
+<Steps title="The rest of the set">
+
+1. **Table**: the one-cube method from shot 2-1 (top, then corner faces extruded into legs), at 1.2 × 0.7 m with a 5 cm thick top. Stylise it: select the top's outer edges and nudge a few vertices up or down by a centimetre so the planks look hand-made; scale the bottom of each leg a little smaller (tapered legs).
+2. **Stool**: a 12-sided cylinder seat, 4 cm thick. One leg (a 4 × 4 cm box), tilted 8° outward, placed under the seat's edge. Put the 3D cursor at the seat's centre and make two copies rotated 120° around it (shot 1-3's pivot trick) for three splayed legs.
+3. **Lantern**: a cube 18 × 18 × 26 cm. **Inset** each side face individually (<kbd>I</kbd> <kbd>I</kbd>) and **delete** the inner faces: a frame with openings. Duplicate the inner faces before deleting them, separate them (<kbd>P</kbd>) and use them as a glass object. A cone on top for the roof, and a Bezier curve with Bevel Depth for the handle.
+4. **Mug**: reuse shot 2-4's mug: **File > Append** it from that file (shot 1-5), scale it to 12 cm and make it a little chunkier.
+
+</Steps>
+
+## <span class="sec-tag">Step 4</span>Reuse, check, organise
+
+- **Reuse**: the barrel's metal band material, the stool's leg, the table's bevel settings. Linked duplicates (<kbd>Alt</kbd>+<kbd>D</kbd>) for anything repeated, like stool legs or a second barrel.
+- **Silhouette check**: Viewport Shading > Lighting **Flat**, Color **Single** black, background white (or a black **Holdout**-style material). If a prop isn't recognisable as a black shape, exaggerate its outline.
+- **Size check**: put them all side by side on the ground with the 1.75 m figure from shot 2-7.
+- **Names**: games and teams expect a prefix: `SM_` for static meshes (`SM_Barrel`, `SM_Table`), materials `M_Wood`, `M_Metal`. Mesh data named the same as the object (double-click the mesh name in Object Data).
+- **Origins**: at the bottom centre of each prop, so it sits on the floor when placed at Z = 0.
+- **Collection**: everything in `Tavern_Props`, and mark each as an **asset** (shot 1-5) so you can drag them into later scenes.
+
+The script builds a simplified version of the whole set to the planned sizes and rules (12-sided round parts, 1 cm bevels, origins at the bottom, `SM_` names, one collection, shared materials) and checks that it kept to them:
+
+<Code file="tavern_props.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, bmesh
+from math import radians, tau, cos, sin
+from mathutils import Matrix
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+props = bpy.data.collections.new("Tavern_Props")
+scene.collection.children.link(props)
+
+def mat(name, rgb):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.diffuse_color = (*rgb, 1)
+    return m
+WOOD, METAL = mat("M_Wood", (0.45, 0.26, 0.12)), mat("M_Metal", (0.3, 0.3, 0.32))
+
+def finish(obj, name, materials):
+    """The set's rules: SM_ name, mesh named the same, origin at bottom centre, 1 cm bevel, one collection."""
+    obj.name = obj.data.name = name
+    for m in materials:
+        obj.data.materials.append(m)
+    bottom = min((obj.matrix_world @ v.co).z for v in obj.data.vertices)
+    scene.cursor.location = (obj.location.x, obj.location.y, bottom)
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+    bev = obj.modifiers.new("Bevel", 'BEVEL')
+    bev.width, bev.segments, bev.use_clamp_overlap = 0.01, 2, True
+    bpy.ops.object.shade_auto_smooth()
+    for c in obj.users_collection:
+        c.objects.unlink(obj)
+    props.objects.link(obj)
+    return obj
+
+# ---- barrel: bulging cylinder with two metal bands
+bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.28, depth=0.9, location=(0, 0, 0.45))
+barrel = bpy.context.active_object
+bm = bmesh.new(); bm.from_mesh(barrel.data)
+for z in (-0.33, -0.15, 0.15, 0.33):                     # four loop cuts
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1))
+for v in bm.verts:                                       # bulge: scale each ring by its height
+    k = {0.45: 0.95, 0.33: 1.0, 0.15: 1.1, -0.15: 1.1, -0.33: 1.0, -0.45: 0.95}[round(abs(v.co.z), 2) * (1 if v.co.z >= 0 else -1)]
+    v.co.x *= k; v.co.y *= k
+bm.faces.ensure_lookup_table()
+bands = [f for f in bm.faces if abs(abs(f.calc_center_median().z) - 0.39) < 0.02 and abs(f.normal.z) < 0.5]
+ext = bmesh.ops.extrude_discrete_faces(bm, faces=bands)  # Alt+E > along normals, one face at a time
+for f in ext["faces"]:
+    n = f.normal.copy()
+    for v in f.verts:
+        v.co += n * 0.015
+    f.material_index = 1                                 # the metal slot
+bm.to_mesh(barrel.data); bm.free()
+finish(barrel, "SM_Barrel", [WOOD, METAL])
+
+# ---- table: one box, corner faces extruded into legs (shot 2-1's method)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(1.4, 0, 0.735))
+table = bpy.context.active_object
+table.dimensions = (1.2, 0.7, 0.05)
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bm = bmesh.new(); bm.from_mesh(table.data)
+for co, no in (((0.52, 0, 0), (1, 0, 0)), ((-0.52, 0, 0), (1, 0, 0)), ((0, 0.27, 0), (0, 1, 0)), ((0, -0.27, 0), (0, 1, 0))):
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
+corners = [f for f in bm.faces if f.normal.z < -0.9 and abs(f.calc_center_median().x) > 0.52 and abs(f.calc_center_median().y) > 0.27]
+for f in corners:
+    nf = bmesh.ops.extrude_discrete_faces(bm, faces=[f])["faces"][0]
+    for v in nf.verts:
+        v.co.z -= 0.71
+        v.co.x *= 0.98; v.co.y *= 0.97                    # slightly tapered legs
+bm.to_mesh(table.data); bm.free()
+finish(table, "SM_Table", [WOOD])
+
+# ---- stool: a 12-sided seat and three splayed legs, joined
+bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.18, depth=0.04, location=(3, 0, 0.46))
+seat = bpy.context.active_object
+legs = []
+for i in range(3):
+    a = i * tau / 3
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(3 + 0.12 * cos(a), 0.12 * sin(a), 0.22))
+    leg = bpy.context.active_object
+    leg.scale = (0.04, 0.04, 0.46)
+    leg.rotation_euler = (0, radians(8), a)              # tilted outward
+    legs.append(leg)
+bpy.ops.object.select_all(action='DESELECT')
+for o in legs + [seat]:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = seat
+bpy.ops.object.join()
+finish(bpy.context.active_object, "SM_Stool", [WOOD])
+
+# ---- lantern: an open frame (inset each side, delete the middles) and a roof
+bpy.ops.mesh.primitive_cube_add(size=1, location=(4, 0, 0.13))
+lantern = bpy.context.active_object
+lantern.dimensions = (0.18, 0.18, 0.26)
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bm = bmesh.new(); bm.from_mesh(lantern.data)
+sides = [f for f in bm.faces if abs(f.normal.z) < 0.5]
+inner = bmesh.ops.inset_individual(bm, faces=sides, thickness=0.02)   # I I
+bmesh.ops.delete(bm, geom=sides, context='FACES_ONLY')                  # open windows (glass goes here)
+bmesh.ops.create_cone(bm, segments=4, radius1=0.13, radius2=0, depth=0.12,
+                      matrix=Matrix.Translation((0, 0, 0.19)) @ Matrix.Rotation(radians(45), 4, 'Z'))
+bm.to_mesh(lantern.data); bm.free()
+finish(lantern, "SM_Lantern", [METAL])
+
+# ---- mug: a 12-sided chunky tankard (shot 2-4 has the subdivided version)
+bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.05, depth=0.12, location=(4.6, 0, 0.06))
+finish(bpy.context.active_object, "SM_Mug", [WOOD])
+
+heights = {o.name: round(o.dimensions.z, 2) for o in props.objects}
+print("Heights (m):", heights)
+# check: sorted(o.name for o in props.objects) == ['SM_Barrel', 'SM_Lantern', 'SM_Mug', 'SM_Stool', 'SM_Table']
+# check: all(o.data.name == o.name for o in props.objects)
+# check: all(abs(min((o.matrix_world @ v.co).z for v in o.data.vertices) - o.location.z) < 1e-4 for o in props.objects)
+# check: abs(heights['SM_Barrel'] - 0.9) < 0.02 and abs(heights['SM_Table'] - 0.76) < 0.02
+# check: heights['SM_Stool'] < heights['SM_Table'] and heights['SM_Mug'] < 0.15
+# check: {m.name for o in props.objects for m in o.data.materials} == {'M_Wood', 'M_Metal'}
+```
+</Code>
+
+The checks are the set's rules written as code: the right five names, mesh data named like its object, every origin at the bottom, the planned heights, and only two materials shared by the whole set. If you later change a prop by hand, re-running checks like these is a quick way to catch a slip.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| One prop looks out of place | Different detail level or bevel size | Match segment counts and bevel width to the rest |
+| Props float or sink when placed at Z = 0 | Origin isn't at the bottom | Set the origin to the bottom centre |
+| Bands look painted on rather than raised | Extruded with a plain E (one direction) | Alt+E > Extrude Faces Along Normals |
+| The barrel's bulge is lumpy | Uneven loop spacing or scaling | Space loops evenly; scale symmetric pairs by the same amount |
+| Material changes affect the wrong prop | Duplicated materials (`M_Wood.001`) | Pick the original from the browse list; File > Clean Up > Purge |
+| The stool legs don't meet the seat | Tilted around the wrong pivot | Tilt each leg around its top: set the origin there first |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What is the most common problem in a prop set?', o:['Too few props','Mixed styles and detail levels','Too many materials','Wrong file name'], a:1, w:'Props must share one style to look like a set.'},
+  {q:'Why do a silhouette check?', o:['To render faster','To make sure each prop is recognisable from its outline alone','To find flipped normals','To check UVs'], a:1, w:'Good props read clearly even as a black shape.'},
+  {q:'Where should a floor prop\'s origin be?', o:['At its centre','At the bottom centre','At the world origin','Anywhere'], a:1, w:'Then placing it at Z = 0 sets it on the floor.'},
+  {q:'What does the SM_ prefix usually mean?', o:['Smooth Mesh','Static Mesh','Small Model','Shared Material'], a:1, w:'A common game-art convention for static (non-animated) meshes.'},
+  {q:'How do you raise a ring of faces outward for a metal band on a curved barrel?', o:['E','Alt+E > Extrude Faces Along Normals','I','S'], a:1, w:'Each face moves out along its own normal, following the curve.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Add a crate and a bench
+
+Add a crate and a long bench to the set, following the same style rules, and run the same checks on them.
+
+<details>
+<summary>Show a solution</summary>
+
+**Crate**: the panelled crate from shot 2-1 at 50 cm, with the 1 cm bevel and a slight random nudge of a few vertices for a hand-made look; name it `SM_Crate`, origin at the bottom. **Bench**: the table method with a 150 × 30 cm top at 45 cm high and chunky tapered legs; `SM_Bench`. Use `M_Wood` and `M_Metal` only. Add them to `Tavern_Props` and extend the name check list. The height check should read 0.5 and 0.45.
+</details>
+
+### 2. Exaggerate for style
+
+Your barrel looks too realistic next to the chunky stool. List three changes that make it more stylised without changing its size.
+
+<details>
+<summary>Show a solution</summary>
+
+1. **Bigger bulge**: scale the middle rings to 1.18 instead of 1.1. 2. **Thicker bands**: extrude the band faces further (3 cm) and make them wider (select two face loops each). 3. **Wobble**: select random vertices (**Select > Select Random**, 10%) and move them a centimetre or two with proportional editing, so staves look uneven. Optionally tilt the lid a few degrees. Keep the 12-sided cross-section.
+</details>
+
+### 3. Turn the set into assets
+
+Make every prop in `Tavern_Props` an asset with a description and the tag `tavern`, from Python.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+for obj in bpy.data.collections["Tavern_Props"].objects:
+    obj.asset_mark()
+    obj.asset_data.description = f"Stylised tavern prop: {obj.name[3:].lower()}"
+    obj.asset_data.tags.new("tavern")
+```
+
+Save the file inside your asset library folder (shot 1-5), and the five props appear in the Asset Browser, ready to drag into any scene. Previews generate automatically; use **Generate Preview** for nicer ones.
+</details>

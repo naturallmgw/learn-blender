@@ -1,0 +1,210 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Edit Mode: vertices, edges and faces"
+scene: b
+module: b1
+meta: about 2 hours · after Scene 1 · 5-question quiz · 3 exercises
+lede: "Object Mode moves whole objects; Edit Mode changes their shape. A mesh is made of vertices (points), edges (lines between them) and faces (the filled areas between edges). You'll select each kind, extrude new geometry out of old, inset faces, merge and fill, learn when to delete and when to dissolve, bend surfaces softly with proportional editing, and model a table and a panelled crate from single cubes."
+video: zbgTuda06Mg
+videoNote: "Five different objects from one cube, all in Edit Mode: a good way to see how far extrude, inset and loop cuts can take you. Then follow the steps here."
+next:
+  href: lessons/loops-bevels-knife/
+  label: "Next: loop cuts, bevels, the knife and bridges"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Points, lines and faces
+
+<Fig name="b1-editmode" wide caption="The same cube in the three select modes: four <b>vertices</b>, one <b>edge</b>, one <b>face</b>. On the right, the top face was <b>inset</b> (I) to make a smaller face inside it, then <b>extruded</b> (E) upward: new geometry grows out of the old." />
+
+Press <kbd>Tab</kbd> with a mesh selected to enter **Edit Mode** (or <kbd>Ctrl</kbd>+<kbd>Tab</kbd> for the mode pie). The header now shows three small icons for the select modes; the keys <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> along the top of the keyboard switch between them. <kbd>Shift</kbd>+click a second mode icon to use two at once.
+
+Everything from Object Mode still works on the selection: <kbd>G</kbd>, <kbd>R</kbd>, <kbd>S</kbd>, axis locks and typed numbers. Selecting works the same too (click, <kbd>Shift</kbd>+click, <kbd>B</kbd>, <kbd>C</kbd>, <kbd>A</kbd>, <kbd>Alt</kbd>+<kbd>A</kbd>), plus <kbd>L</kbd> to select everything **linked** to the part under the mouse, and <kbd>Ctrl</kbd>+<kbd>L</kbd> to grow that from the selection.
+
+<Callout kind="tip" title="Turn on the statistics">
+Viewport Overlays > **Statistics** shows, in Edit Mode, how many vertices, edges and faces exist and how many are selected (like `Verts 4/8`). It's the quickest way to notice you've extruded something twice by accident.
+</Callout>
+
+## <span class="sec-tag">Step 1</span>Extrude
+
+**Extrude** (<kbd>E</kbd>) copies the selection, connects the copy to the original with new faces, and starts moving it. It's the most-used modelling tool.
+
+<Steps title="Extrude a chimney">
+
+1. Add a cube, <kbd>Tab</kbd>, press <kbd>3</kbd> for face mode, click the top face.
+2. <kbd>E</kbd> then move the mouse: the face rises along its **normal** (the direction it faces) and new side walls appear. Type `1` and <kbd>Enter</kbd> for exactly 1 m.
+3. Cancel trap: if you press <kbd>E</kbd> and then right-click, the move is cancelled but the **extruded copy stays**, sitting exactly on top of the original. That's invisible doubled geometry. Undo with <kbd>Ctrl</kbd>+<kbd>Z</kbd> instead of right-clicking.
+4. Extrude an **edge** (mode 2) to grow a flat strip; extrude a **vertex** (mode 1) to grow a single edge, which is how you draw outlines point by point. <kbd>Ctrl</kbd>+right-click in vertex mode extrudes a vertex straight to the mouse.
+5. <kbd>Alt</kbd>+<kbd>E</kbd> opens extrude options: **Extrude Faces Along Normals** (each face pushed out along its own direction, like inflating) and **Extrude Individual Faces** (each face becomes its own block).
+
+</Steps>
+
+## <span class="sec-tag">Step 2</span>Inset
+
+**Inset** (<kbd>I</kbd>) makes a smaller copy of a face inside it, connected by a ring of new faces. Move the mouse toward the face's middle to set the thickness, then click.
+
+- Inset then extrude **down** (<kbd>E</kbd>, move or type `-0.1`) to make a recess: a window, a panel, a screen.
+- Inset then extrude **up** for a raised panel or a button.
+- Press <kbd>I</kbd> **twice** for **individual** inset: with several faces selected, each one gets its own inset instead of one around the whole group.
+- During the inset, <kbd>Ctrl</kbd> adds depth (it raises or lowers the inner face at the same time) and <kbd>B</kbd> toggles **Boundary**.
+
+## <span class="sec-tag">Step 3</span>Merge, fill, delete and dissolve
+
+| Tool | Key | What it does |
+|---|---|---|
+| **Merge** | <kbd>M</kbd> | Joins selected vertices into one: **At Center**, **At Cursor**, **Collapse**, **At First/Last**, or **By Distance** (removes doubles) |
+| **Fill** | <kbd>F</kbd> | Two vertices: an edge between them. Three or more vertices or a closed edge loop: a face |
+| **Grid Fill** | (Face menu) | Fills a hole with a neat grid of quads instead of one big face |
+| **Delete** | <kbd>X</kbd> | Removes the selected vertices, edges or faces **and leaves a hole** |
+| **Dissolve** | <kbd>X</kbd> > Dissolve, or <kbd>Ctrl</kbd>+<kbd>X</kbd> | Removes them **and closes the gap**, merging the faces around |
+| **Separate** | <kbd>P</kbd> | Moves the selection into a new object |
+| **Duplicate** | <kbd>Shift</kbd>+<kbd>D</kbd> | Copies the selected part inside the same object |
+
+The difference between delete and dissolve matters. Selecting an edge loop around a cylinder and **deleting** it cuts the cylinder in two with holes. **Dissolving** the same loop removes it cleanly and the faces above and below join up.
+
+## <span class="sec-tag">Step 4</span>Proportional editing
+
+Press <kbd>O</kbd> (or the target icon in the header) and transforms affect nearby unselected vertices too, fading with distance, like pulling clay. While moving, **scroll the wheel** to change the radius of influence, shown as a circle. The falloff menu beside the icon changes the shape (Smooth, Sphere, Sharp, Random…). **Connected Only** (in that menu) limits it to vertices joined to the selection, so pulling an ear doesn't drag the cheek of a separate object part. Turn it off when you're done, or the next move will surprise you.
+
+## <span class="sec-tag">Step 5</span>Build it: a table and a crate
+
+<Steps title="A table from one cube">
+
+1. Add a cube. In Object Mode, <kbd>S</kbd> <kbd>Z</kbd> `0.05`, <kbd>S</kbd> <kbd>X</kbd> `0.9`, <kbd>S</kbd> <kbd>Y</kbd> `0.5`, then <kbd>Ctrl</kbd>+<kbd>A</kbd> > Scale. A thin, flat slab 1.8 × 1 m.
+2. <kbd>Tab</kbd>. We need small square faces at the four corners of the underside. Press <kbd>Ctrl</kbd>+<kbd>R</kbd> over a long side edge and scroll to **2 cuts**, click, right-click (to leave them centred). Press <kbd>S</kbd> <kbd>X</kbd> `1.85`: the two new loops spread out near the ends. Do the same across the short side (<kbd>S</kbd> <kbd>Y</kbd> `1.75`).
+3. Orbit underneath (<kbd>Ctrl</kbd>+Numpad <kbd>7</kbd>), face mode, <kbd>Shift</kbd>+click the four small corner faces.
+4. <kbd>E</kbd> then type `0.7` and <kbd>Enter</kbd>: four legs grow downward along the faces' normals. Done: a table from one cube, with no joins.
+
+</Steps>
+
+<Steps title="A panelled crate">
+
+1. New cube. <kbd>Tab</kbd>, face mode, <kbd>A</kbd> to select all six faces.
+2. <kbd>I</kbd> <kbd>I</kbd> (individual), thickness about **0.15**, click. Every face now has a border frame and an inner panel, and the inner panels are still selected.
+3. <kbd>Alt</kbd>+<kbd>E</kbd> > **Extrude Faces Along Normals** and type `-0.05`: each panel sinks into its own side. (A plain <kbd>E</kbd> would move all six panels the same way, which is what you don't want here.)
+4. <kbd>Tab</kbd> out, right-click > **Shade Flat**. A crate. Shot 2-2 adds bevels to soften the edges.
+
+</Steps>
+
+The script makes both. For the table it cuts the slab with **Bisect** (Mesh > Bisect, which cuts along a plane at an exact position; a loop cut you then slide does the same by hand) and extrudes the corner faces; for the crate it uses individual inset with a negative depth, which is inset and sink in one step:
+
+<Code file="table_and_crate.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, bmesh
+
+# ---- the table: one cube, flattened, cut near its edges, corner faces extruded down
+table = bpy.data.objects["Cube"]
+table.name = "Table"
+table.scale = (0.9, 0.5, 0.05)
+table.location = (0, 0, 0.75)
+bpy.context.view_layer.objects.active = table
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)          # Ctrl+A > Scale
+
+bm = bmesh.new()
+bm.from_mesh(table.data)
+for co, normal in (((0.75, 0, 0), (1, 0, 0)), ((-0.75, 0, 0), (1, 0, 0)),
+                   ((0, 0.38, 0), (0, 1, 0)), ((0, -0.38, 0), (0, 1, 0))):
+    geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=normal)   # Mesh > Bisect
+corner_faces = [f for f in bm.faces
+                if f.normal.z < -0.9                                     # on the underside...
+                and abs(f.calc_center_median().x) > 0.75 and abs(f.calc_center_median().y) > 0.38]  # ...at a corner
+for f in corner_faces:                                                    # E 0.7, one leg at a time
+    ext = bmesh.ops.extrude_discrete_faces(bm, faces=[f])
+    new_face = ext["faces"][0]
+    bmesh.ops.translate(bm, vec=(0, 0, -0.7), verts=new_face.verts)
+bm.to_mesh(table.data)
+bm.free()
+print("Table legs:", len(corner_faces), "faces:", len(table.data.polygons))
+
+# ---- the crate: inset every face on its own and sink the panels
+bpy.ops.mesh.primitive_cube_add(size=1, location=(2, 0, 0.5))
+crate = bpy.context.active_object
+crate.name = "Crate"
+bpy.ops.object.mode_set(mode='EDIT')                 # Tab
+bpy.ops.mesh.select_mode(type='FACE')                # 3
+bpy.ops.mesh.select_all(action='SELECT')             # A
+bpy.ops.mesh.inset(thickness=0.08, depth=-0.03, use_individual=True)   # I I, with Ctrl for depth
+bpy.ops.object.mode_set(mode='OBJECT')
+print("Crate faces:", len(crate.data.polygons))       # 6 panels + 6 x 4 frame faces = 30
+# check: len(corner_faces) == 4
+# check: min(v.co.z for v in table.data.vertices) < -0.6
+# check: len(crate.data.polygons) == 30
+```
+</Code>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Faces flicker or look striped | Doubled geometry from a cancelled extrude | Select all, <kbd>M</kbd> > **By Distance** |
+| The extrude went sideways | Several faces extruded together move as one | Alt+E > Extrude Faces Along Normals |
+| Deleting left a hole | Delete removes faces | Undo, use Dissolve instead (Ctrl+X) |
+| Moving a vertex drags half the model | Proportional editing is on | Press <kbd>O</kbd> |
+| Can't select the vertices at the back | X-ray off in Solid mode | <kbd>Alt</kbd>+<kbd>Z</kbd> |
+| Edits change other objects too | The mesh is shared by linked duplicates | Make single user (shot 1-4) |
+| Edit Mode changes look wrong after Object Mode scaling | Unapplied scale | Ctrl+A > Scale before modelling |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which key extrudes the selection?', o:['I','E','F','M'], a:1, w:'E extrudes. I insets, F fills and M merges.'},
+  {q:'You pressed E and then right-clicked. What happened?', o:['Nothing','The extrude was cancelled and no geometry was added','The new geometry was made but left exactly on top of the old','The face was deleted'], a:2, w:'Right-click cancels only the move. The extruded copy remains, doubled on the original. Use Ctrl+Z or Merge By Distance.'},
+  {q:'What is the difference between Delete and Dissolve on an edge loop?', o:['None','Delete leaves a hole; Dissolve removes the loop and joins the faces around it','Dissolve leaves a hole','Delete only works on vertices'], a:1, w:'Dissolve keeps the surface closed.'},
+  {q:'How do you inset five selected faces so each gets its own border?', o:['I once','I twice (individual)','E twice','Alt+E'], a:1, w:'Pressing I again during the inset toggles Individual.'},
+  {q:'What does scrolling the wheel during a move with proportional editing do?', o:['Zooms','Changes the radius of influence','Changes the falloff type','Cancels the move'], a:1, w:'The circle shows the radius; scroll to grow or shrink it.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A simple house
+
+From one cube, model a house with a pitched roof and a recessed door, using only the tools on this page.
+
+<details>
+<summary>Show a solution</summary>
+
+Scale the cube to the house's size and apply scale (<kbd>Ctrl</kbd>+<kbd>A</kbd>). **Roof**: select the top face and <kbd>E</kbd> up about 0.8 m. In vertex mode, select the **four vertices** at the very top, press <kbd>S</kbd> <kbd>Y</kbd> `0` to squeeze them onto the middle line (front to back), then <kbd>M</kbd> > **By Distance** to merge the overlapping pairs. The top is now a ridge and the roof slopes both ways. **Door**: select the front wall face, <kbd>I</kbd> to inset it, then select only the inner face's bottom edge and move it down to the ground (<kbd>G</kbd> <kbd>Z</kbd>), select the inner face again, <kbd>S</kbd> <kbd>X</kbd> to make it door-width, and <kbd>E</kbd> `-0.1` to recess it. A little ledge of wall stays under the door; drag it level with the floor or leave it as a step.
+</details>
+
+### 2. Clean up a messy mesh
+
+Someone extruded and cancelled several times. The model looks fine but has twice the vertices it should, and shading flickers. Fix it.
+
+<details>
+<summary>Show a solution</summary>
+
+<kbd>Tab</kbd>, <kbd>A</kbd> to select everything, <kbd>M</kbd> > **By Distance**. Blender reports how many vertices were removed (bottom of the screen). If the merge distance (in the Adjust Last Operation panel) is too small to catch them, raise it a little, e.g. 0.001 m. Then **Mesh > Normals > Recalculate Outside** (<kbd>Shift</kbd>+<kbd>N</kbd>) because doubled faces often leave normals confused. Shot 2-3 covers normals.
+</details>
+
+### 3. A step pyramid
+
+Make a five-step pyramid from one cube with only extrude and scale, then make the script version.
+
+<details>
+<summary>Show a solution</summary>
+
+By hand: select the top face, then repeat five times: <kbd>I</kbd> (a small inset, e.g. 0.15), <kbd>E</kbd> `0.3`. In Python, with the inset and extrude operators on the selected top face:
+
+```python
+import bpy
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_mode(type='FACE')
+bpy.ops.mesh.select_all(action='DESELECT')
+bpy.ops.object.mode_set(mode='OBJECT')
+cube = bpy.context.active_object
+top = max(cube.data.polygons, key=lambda p: p.center.z)
+top.select = True
+bpy.ops.object.mode_set(mode='EDIT')
+for step in range(5):
+    bpy.ops.mesh.inset(thickness=0.15)
+    bpy.ops.mesh.extrude_region_move(TRANSFORM_OT_translate={"value": (0, 0, 0.3)})
+bpy.ops.object.mode_set(mode='OBJECT')
+```
+
+Selection is stored on the mesh, so the script switches to Object Mode to set `select` on the top face, then back to Edit Mode for the tools.
+</details>
