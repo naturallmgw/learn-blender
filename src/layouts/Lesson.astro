@@ -1,0 +1,61 @@
+---
+// Layout for every lesson ("shot"). Each lesson is an .mdx file in src/pages/lessons/ whose frontmatter sets:
+//   title, scene (a to l), module, meta, lede, video (id in src/data/videos.js), videoNote, more (list of extra video ids), next {href, label}
+import Base from './Base.astro';
+import Video from '../components/Video.astro';
+import { T, LEVELS } from '../data/curriculum.js';
+const { frontmatter: f } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const scene = T.find((t) => t.id === f.scene);
+const mod = scene.mods.find((m) => m[0] === f.module);
+const [diff] = LEVELS[mod[2]];
+const rel = mod[6] || [];
+---
+<Base title={`${f.title} · Turntable`} description={f.lede}>
+  <article class={`lesson w-${f.scene}`}>
+    <div class="lhead"><div class="wrap">
+      <a class="back" href={`${base}#scene-${f.scene}`}>← Back to the scene index</a>
+      <div class="lh">
+        <div>
+          <p class="meta"><span class="wcn">Scene {scene.num} · {scene.name}</span><span>{diff}</span>{f.meta.split(' · ').map((m) => <span>{m}</span>)}</p>
+          <h1>{f.title}</h1>
+          <p class="lede">{f.lede}</p>
+        </div>
+        <div class="tblock" aria-hidden="true">
+          <div class="full"><span><small>Production</small><b>Turntable</b></span></div>
+          <div><span class="big"><small>Scene</small><b>{scene.num}</b></span><span class="big"><small>Shot</small><b>{f.module.slice(1)}</b></span></div>
+          <div><span><small>Level</small>{diff}</span><span><small>Blender</small>5.3</span></div>
+          <div class="full"><span><small>Title</small>{scene.name}</span></div>
+        </div>
+      </div>
+    </div></div>
+    <div class="wrap brief">
+      <div class="brief-v">
+        <p class="kicker">Watch alongside</p>
+        <Video id={f.video} note={f.videoNote} />
+      </div>
+      <div class="brief-r">
+        <div class="panel build"><p class="kicker">You'll make</p><p>{mod[4]}</p></div>
+        {rel.length > 0 && (
+          <div class="panel csb"><p class="kicker">Goes with</p>
+            <ul>{rel.map(([label, url]) => <li><a href={url}>{label}</a></li>)}</ul>
+            <p class="small">Lessons on the other NLM Learn courses that pick up where this one ends.</p>
+          </div>
+        )}
+      </div>
+    </div>
+    <div class="wrap lbody">
+      <slot />
+      {f.more && f.more.length > 0 && (
+        <section class="more">
+          <h2><span class="sec-tag">More to watch</span>Other good videos on this</h2>
+          <div class="more-g">{f.more.map((id) => <Video id={id} small />)}</div>
+        </section>
+      )}
+      <div class="lfoot">
+        <button class="done" type="button" data-m={f.module} aria-pressed="false">Mark shot complete</button>
+        {f.next && <a class="btn pri" href={`${base}${f.next.href}`}>{f.next.label} <span aria-hidden="true">→</span></a>}
+      </div>
+    </div>
+  </article>
+</Base>

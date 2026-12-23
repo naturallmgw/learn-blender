@@ -1,0 +1,7 @@
+---
+// <Callout kind="note|tip|warn|core|game|unity|unreal" title="optional">...</Callout>
+const { kind = 'note', title } = Astro.props;
+const names = { note: 'Note', tip: 'Tip', warn: 'Watch out', core: 'Under the hood', game: 'For game assets', unity: 'In Unity', unreal: 'In Unreal Engine' };
+const css = { game: 'unreal', unity: 'unity', unreal: 'unreal' };
+---
+<aside class={`callout ${css[kind] ?? kind}`}><p class="ct">{title ?? names[kind]}</p><slot /></aside>

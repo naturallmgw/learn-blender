@@ -1,0 +1,167 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Moving around the 3D viewport"
+scene: a
+module: a2
+meta: about 1 hour · after shot 1-1 · 5-question quiz · 3 exercises
+lede: "You'll spend most of your Blender life looking at things from the right angle. Learn to orbit, pan and zoom with the mouse, snap to exact front, side and top views with the numpad, frame what you're working on, hide everything else with Local View, set Blender up for a laptop, walk through a scene like a game, and switch between wireframe, solid, material and rendered shading."
+video: JB0N7n0bj-0
+videoNote: "A short, clear run through orbit, pan and zoom. Then this page adds the numpad views, framing and laptop settings."
+more:
+  - UKWqr1lOny4
+next:
+  href: lessons/transforms/
+  label: "Next: objects, transforms and the 3D cursor"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Two ways to look
+
+<Fig name="a2-navigation" wide caption="The middle mouse button moves you freely: drag to orbit, add <b>Shift</b> to pan, scroll or add <b>Ctrl</b> to zoom. The numpad jumps to exact views: <b>7</b> top, <b>1</b> front, <b>3</b> right, <b>5</b> toggles perspective and orthographic, <b>0</b> looks through the camera and <b>.</b> frames the selection." />
+
+Moving the view never moves your objects. The view is your eye; the scene stays put. That matters because a lot of beginners think they've broken a model when they've only lost the view. Press <kbd>Home</kbd> (mouse over the viewport) to frame everything and you're back.
+
+## <span class="sec-tag">Step 1</span>Orbit, pan and zoom
+
+<Steps title="With a three-button mouse">
+
+1. **Orbit**: hold the **middle mouse button** (press the scroll wheel down) and drag. The view turns around a point in front of you.
+2. **Pan**: hold <kbd>Shift</kbd> and middle-drag. The view slides sideways and up and down.
+3. **Zoom**: roll the wheel, or hold <kbd>Ctrl</kbd> and middle-drag for smooth zooming.
+4. **Snap while orbiting**: hold <kbd>Alt</kbd> while you middle-drag and the view clicks to the nearest straight-on view.
+5. The **navigation gizmo** at the top right of the viewport does the same with the left button: drag the coloured ball to orbit, click an axis circle (**X** red, **Y** green, **Z** blue) to look down it, and drag the hand or magnifier icons to pan or zoom.
+
+</Steps>
+
+<Callout kind="tip" title="Orbit around what you're looking at">
+By default Blender orbits around a point in the middle of the view, which can feel like the model swings away. In **Preferences > Navigation**, turn on **Orbit Around Selection** (orbit around the selected object) and **Zoom to Mouse Position** (zoom toward the pointer). Many artists turn on both on day one.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>Exact views with the numpad
+
+| Key | View | With <kbd>Ctrl</kbd> |
+|---|---|---|
+| Numpad <kbd>1</kbd> | Front (looking along +Y) | Back |
+| Numpad <kbd>3</kbd> | Right | Left |
+| Numpad <kbd>7</kbd> | Top | Bottom |
+| Numpad <kbd>5</kbd> | Toggle perspective and orthographic | |
+| Numpad <kbd>0</kbd> | Through the active camera | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+Numpad <kbd>0</kbd> moves the camera to match your view |
+| Numpad <kbd>.</kbd> | Frame the selected object | |
+| Numpad <kbd>2</kbd> <kbd>4</kbd> <kbd>6</kbd> <kbd>8</kbd> | Orbit in 15° steps | <kbd>Ctrl</kbd> pans instead |
+| Numpad <kbd>9</kbd> | The opposite side of the current view | |
+| Numpad <kbd>/</kbd> | **Local View**: only the selection, everything else hidden | Press again to leave |
+
+**Orthographic** views have no perspective, so parallel lines stay parallel and sizes can be compared. Pressing 1, 3 or 7 switches to orthographic automatically (Blender calls this **Auto Perspective**) and orbiting away switches back.
+
+No numpad? Press the backtick key <kbd>`</kbd> (left of <kbd>1</kbd>) for the **View pie menu**: move the mouse toward Front, Right, Top, Camera and so on, and click.
+
+## <span class="sec-tag">Step 3</span>Laptop and trackpad setup
+
+<Steps title="Preferences > Input">
+
+1. **Emulate 3 Button Mouse**: <kbd>Alt</kbd> + left-drag orbits, <kbd>Shift</kbd>+<kbd>Alt</kbd> + left-drag pans, <kbd>Ctrl</kbd>+<kbd>Alt</kbd> + left-drag zooms. (Alt + left click is normally loop select in Edit Mode; with this setting on, loop select becomes double-click-and-drag, so only turn it on if you have no middle button.)
+2. **Emulate Numpad**: the number keys along the top of the keyboard become the numpad keys (1 front, 3 right, 7 top, 0 camera). You lose them for switching collections, which few people miss.
+3. Trackpads: in **Preferences > Navigation**, Blender reads two-finger scrolling as orbit and pinch as zoom on macOS and on many Windows trackpads. If it feels wrong, the gizmo buttons always work.
+
+</Steps>
+
+## <span class="sec-tag">Step 4</span>Framing, Local View and Walk
+
+- **Frame selected**: Numpad <kbd>.</kbd> (or **View > Frame Selected**). Use it constantly: select the thing, frame it, then orbit.
+- **Frame all**: <kbd>Home</kbd>.
+- **Local View**: Numpad <kbd>/</kbd> hides everything except the selection and frames it. Great for working on one part of a busy scene. Press again to return exactly as you were.
+- **Walk and Fly**: <kbd>Shift</kbd>+<kbd>`</kbd> starts **Walk** navigation: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, the mouse looks around, <kbd>Q</kbd>/<kbd>E</kbd> go down and up, the wheel changes speed, <kbd>Tab</kbd> toggles gravity, left-click confirms and right-click cancels. It's the easiest way to explore a large environment, and with the camera view active it moves the camera.
+- **Clipping**: if objects disappear as you zoom in, you've hit the view's near clip distance. It's in the Sidebar (<kbd>N</kbd>) > **View** > **Clip Start**. Small scenes like 0.01 m; huge landscapes need a large **Clip End**.
+
+## <span class="sec-tag">Step 5</span>Shading modes
+
+Press <kbd>Z</kbd> for the shading pie, or use the four spheres at the right of the viewport header.
+
+| Mode | Looks like | Use it for |
+|---|---|---|
+| **Wireframe** | Edges only; you can see and select through everything | Checking structure; picking hidden parts |
+| **Solid** | Grey clay, lit by a studio light | Modelling: fast, clear shapes |
+| **Material Preview** | Your materials, lit by a built-in HDRI, using EEVEE | Checking materials and textures |
+| **Rendered** | The real render engine with your scene's lights | Lighting and final checks |
+
+<kbd>Alt</kbd>+<kbd>Z</kbd> toggles **X-ray** in Solid mode: surfaces become see-through so box selection catches things behind them. The **Viewport Overlays** menu (the two overlapping circles in the header) turns on **Statistics**, which shows vertex, face and object counts at the top left. Turn it on now; the modelling scenes refer to it all the time.
+
+You can set these from Python too. This script sets every 3D Viewport in the file to Solid with the statistics overlay and cavity shading (a darkening of crevices that makes shapes easier to read):
+
+<Code file="viewport_setup.py" on="Text Editor > Run Script">
+```python
+import bpy
+
+changed = 0
+for screen in bpy.data.screens:          # one screen per workspace
+    for area in screen.areas:
+        if area.type != 'VIEW_3D':
+            continue
+        view = area.spaces.active
+        view.shading.type = 'SOLID'
+        view.shading.show_cavity = True          # darken crevices
+        view.overlay.show_stats = True           # vertex and face counts
+        view.clip_start = 0.01                   # metres: zoom close without clipping
+        changed += 1
+print("Updated", changed, "3D Viewports")
+# check: changed >= 5
+# check: all(a.spaces.active.overlay.show_stats for s in bpy.data.screens for a in s.areas if a.type == 'VIEW_3D')
+```
+</Code>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The model "vanished" | You orbited or panned far away | <kbd>Home</kbd> frames everything; Numpad <kbd>.</kbd> frames the selection |
+| Only one object is visible and others are gone | You're in Local View | Numpad <kbd>/</kbd> again (the header says "User Perspective (Local)") |
+| Zooming stops: you can't get closer | The view's orbit point is far behind the object | Select the object and press Numpad <kbd>.</kbd>; or turn on Zoom to Mouse Position |
+| Parts of the model cut away as you zoom in | Near clipping | Sidebar > View > Clip Start smaller (0.01 m) |
+| The number keys switch collections instead of views | No numpad, emulation off | Preferences > Input > Emulate Numpad |
+| Alt-click selects loops on a laptop instead of orbiting | Emulate 3 Button Mouse is off | Turn it on, or orbit with the gizmo |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'You want to look straight down on your scene with no perspective. Which key?', o:['Numpad 1','Numpad 7','Numpad 0','Numpad 5'], a:1, w:'Numpad 7 is the top view, and Auto Perspective makes it orthographic.'},
+  {q:'What does Numpad . (period) do?', o:['Deletes the object','Frames the selected object','Toggles perspective','Opens the view pie'], a:1, w:'It zooms and centres the view on the selection, and makes it the point you orbit around.'},
+  {q:'Which shading mode lets you see the materials lit by a built-in HDRI without setting up lights?', o:['Solid','Wireframe','Material Preview','Rendered'], a:2, w:'Material Preview uses EEVEE and a studio HDRI so you can judge materials anywhere.'},
+  {q:'You have no middle mouse button. Which setting lets you orbit with Alt and the left button?', o:['Emulate Numpad','Emulate 3 Button Mouse','Auto Perspective','Orbit Around Selection'], a:1, w:'Emulate 3 Button Mouse maps Alt + left drag to orbit.'},
+  {q:'Everything except one object disappeared and the header says (Local). What happened?', o:['The others were deleted','You entered Local View with Numpad /','Their collection was excluded','X-ray is on'], a:1, w:'Local View shows only the selection. Press Numpad / again to leave it.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Six views of the default cube
+
+Without using the gizmo, look at the default cube from the front, back, right, left, top and bottom, then go back to a perspective view.
+
+<details>
+<summary>Show a solution</summary>
+
+Numpad <kbd>1</kbd> (front), <kbd>Ctrl</kbd>+Numpad <kbd>1</kbd> (back), Numpad <kbd>3</kbd> (right), <kbd>Ctrl</kbd>+Numpad <kbd>3</kbd> (left), Numpad <kbd>7</kbd> (top), <kbd>Ctrl</kbd>+Numpad <kbd>7</kbd> (bottom). Middle-drag to orbit away and Blender returns to perspective; or press Numpad <kbd>5</kbd>. On a laptop, use the backtick pie <kbd>`</kbd> or turn on Emulate Numpad and use the top-row keys.
+</details>
+
+### 2. Frame, isolate and return
+
+Add a **Monkey** (<kbd>Shift</kbd>+<kbd>A</kbd> > Mesh > Monkey), move it away from the cube with the move arrows (or <kbd>G</kbd> then <kbd>X</kbd>, type `5`, <kbd>Enter</kbd>). Look at only the monkey, close up, then come back to the full scene as it was.
+
+<details>
+<summary>Show a solution</summary>
+
+With the monkey selected, press Numpad <kbd>/</kbd>: Local View hides the cube, camera and light and frames the monkey. Orbit and zoom as you like. Press Numpad <kbd>/</kbd> again: the other objects return and the view goes back to where it was before. Without Local View, Numpad <kbd>.</kbd> frames the monkey but leaves everything else visible.
+</details>
+
+### 3. Line the camera up with your view
+
+Orbit to a nice angle on the cube, make the camera look from exactly there, then check through the camera.
+
+<details>
+<summary>Show a solution</summary>
+
+Orbit and zoom until the cube looks good, then press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+Numpad <kbd>0</kbd> (**View > Align View > Align Active Camera to View**). The camera jumps to your viewpoint and you're now looking through it (Numpad <kbd>0</kbd> does that any time). To fine-tune while looking through the camera, open the Sidebar's **View** tab and tick **Lock Camera to View**: orbiting now moves the camera. Untick it when you're done, or you'll move the camera by accident.
+</details>

@@ -1,0 +1,19 @@
+---
+// A Python script to run in Blender (Scripting workspace > Text Editor > Run Script), or another file.
+// Put one fenced block inside (```python for scripts).
+//   <Code file="make_fence.py" on="Text Editor">
+//   ```python
+//   ...
+//   ```
+//   </Code>
+// tools/check.py runs every .py Code block of a lesson in real Blender 5.3 (the bpy module), each in a
+// fresh factory-default scene. check="skip" leaves a block out (fragments, deliberately broken examples).
+// check="chain" runs a block in the same Blender session as the block before it.
+const { file, on } = Astro.props;
+const ext = (file.split('.').pop() || '').toLowerCase();
+const tag = ext === 'py' ? 'PY' : ext === 'toml' ? 'TOML' : ext === 'cs' ? 'C#' : ext === 'osl' ? 'OSL' : ext.length <= 4 ? ext.toUpperCase() : 'FILE';
+---
+<div class="script">
+  <div class="script-h"><span class="sf"><span class="cs-ico" aria-hidden="true">{tag}</span>{file}</span>{on && <span class="son" set:html={on} />}</div>
+  <slot />
+</div>

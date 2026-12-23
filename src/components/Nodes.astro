@@ -1,0 +1,44 @@
+---
+// A node graph (Shader Editor, Geometry Nodes or Compositor) drawn as chains of nodes, read left to right.
+//   <Nodes name="M_Wood" graph="Shader Editor" rows={[
+//     ['in:Texture Coordinate|vec:Object', 'tex:Noise Texture|flt:Scale 4|col:Color', 'sh:Principled BSDF|col:Base Color', 'out:Material Output'],
+//   ]} note="Optional words under the graph." />
+// Each node is 'kind:Title|socket|socket...'. kind: in (input), sh (shader), tex (texture), col (colour),
+// vec (vector), conv (converter / maths), out (output), geo (geometry), grp (group), util (utility), zone.
+// A socket may start with its type so it gets the right coloured dot:
+// geo: sh: col: flt: vec: int: bool: str: obj:
+// A row may start with '#label' to hand-letter a label in front of it.
+// '~' on its own starts a node that is not wired to the one before it.
+const { name, graph = 'Shader Editor', rows = [], note } = Astro.props;
+const KINDS = ['in', 'sh', 'tex', 'col', 'vec', 'conv', 'out', 'geo', 'grp', 'util', 'zone'];
+const parse = (s) => {
+  const m = s.match(/^(\w+):/);
+  const kind = m && KINDS.includes(m[1]) ? m[1] : 'conv';
+  const [title, ...pins] = (m && KINDS.includes(m[1]) ? s.slice(m[0].length) : s).split('|');
+  return { kind, title, pins: pins.map((p) => { const t = p.match(/^(geo|sh|col|flt|vec|int|bool|str|obj):/); return t ? { t: t[1], s: p.slice(t[0].length) } : { t: '', s: p }; }) };
+};
+---
+<div class="bpg">
+  <div class="bpg-h"><span><span class="bpi" aria-hidden="true">◇</span>{name}</span><span class="bpw">{graph}</span></div>
+  <div class="bpg-b">
+    {rows.map((row) => {
+      const label = row[0] && row[0].startsWith('#') ? row[0].slice(1) : null;
+      const items = label ? row.slice(1) : row;
+      return (
+        <div class="bpr">
+          {label && <span class="rl">{label}</span>}
+          {items.map((s, i) => {
+            if (s === '~') return null;
+            const n = parse(s);
+            const wired = i > 0 && items[i - 1] !== '~';
+            return (<>
+              {wired && <span class="bw" aria-hidden="true"></span>}
+              <div class={`bn ${n.kind}`}><div class="bh">{n.title}</div>{n.pins.length > 0 && <ul>{n.pins.map((p) => <li class={p.t ? `s-${p.t}` : undefined}>{p.s}</li>)}</ul>}</div>
+            </>);
+          })}
+        </div>
+      );
+    })}
+  </div>
+  {note && <p class="bpg-n" set:html={note} />}
+</div>

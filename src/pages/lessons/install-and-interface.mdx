@@ -1,0 +1,195 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Install Blender and learn the interface"
+scene: a
+module: a1
+meta: about 1 hour · no experience needed · 5-question quiz · 3 exercises
+lede: "Blender is free, runs on Windows, macOS and Linux, and does modelling, sculpting, texturing, animation, simulation, rendering and video editing in one program. You'll install it, pick sensible first settings, learn how its one big window is cut into areas that each hold an editor, and save a setup of your own so every new file starts the way you like."
+video: kVcY7K-JA1Y
+videoNote: "Grant Abbitt's tour of the Blender 5 interface. Watch it first, then use this page to set up your own copy step by step."
+more:
+  - As9BqdAu6VE
+next:
+  href: lessons/viewport-navigation/
+  label: "Next: moving around the 3D viewport"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>One window, many editors
+
+<Fig name="a1-screen" wide caption="The default <b>Layout</b> workspace. The window is split into <b>areas</b>; each area shows one <b>editor</b>: the 3D Viewport, the Outliner, the Properties editor and the Timeline. The workspace tabs along the top swap the whole arrangement for a different job." />
+
+Most programs have fixed panels. Blender has **areas**, and you choose what each one shows. The menu at the far left of every area's header is the **Editor Type** menu: click it and the same area can become a Shader Editor, an Image Editor, a Python console or anything else. Nothing about your scene changes when you do this; you only change your window onto it.
+
+| Editor | What it's for | Where it is by default |
+|---|---|---|
+| **3D Viewport** | Seeing and editing your scene in 3D | The big area in the middle |
+| **Outliner** | A list of everything in the scene, in collections | Top right |
+| **Properties** | Settings for the render, the scene, the selected object and its data, in tabs down its left edge | Bottom right |
+| **Timeline** | Frames, playback and keyframes | Along the bottom |
+| **Status bar** | What each mouse button does at this moment, plus scene statistics if you turn them on | The very bottom strip |
+
+## <span class="sec-tag">Step 1</span>Download and install
+
+<Steps title="Get Blender">
+
+1. Go to **blender.org/download**. The site offers the latest release for your system (this course is written for **Blender 5.3**). Download the installer for Windows, the `.dmg` for macOS (choose **Apple Silicon** or **Intel** to match your Mac), or the `.tar.xz` for Linux.
+2. Run the installer. On Windows you can instead take the **Portable (.zip)** version and unzip it anywhere, which is handy on a school computer where you can't install programs. Blender is also on **Steam** and the **Microsoft Store**; those copies update themselves.
+3. Start Blender. On the very first launch you see the **Quick Setup** screen.
+
+</Steps>
+
+<Callout kind="note" title="Latest or LTS?">
+Blender has a new release every few months. Some releases are marked **LTS** (Long-Term Support) on the download page and get bug fixes for two years, which studios like because nothing moves under them mid-project. For learning, use the **latest** release: tutorials and this course match it, and new features arrive there first. You can keep several versions installed side by side; each has its own settings folder.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>Quick Setup
+
+<Steps title="The first-launch choices">
+
+1. **Language**: English matches most tutorials, including this course. You can change it later in Preferences > Interface > Translation.
+2. **Keymap**: keep **Blender**. *Industry Compatible* makes keys work more like Maya, but nearly every Blender tutorial uses the Blender keymap.
+3. **Mouse Select**: **Left** (the default since Blender 2.8). Right-click opens context menus.
+4. **Spacebar Action**: **Play** starts and stops animation playback, which the animation scenes of this course assume. (**Search** and **Tools** are the other options; search is on <kbd>F3</kbd> whatever you pick.)
+5. **Theme**: pick what you like. If you had an older Blender installed, a button offers to **load its settings**; that's safe to use.
+6. Click anywhere outside the splash screen to close it. You see the default scene: a **Cube**, a **Camera** and a **Light**.
+
+</Steps>
+
+## <span class="sec-tag">Step 3</span>Preferences worth changing on day one
+
+Open **Edit > Preferences**. Changes save themselves (the burger menu at the bottom left has **Auto-Save Preferences** on by default).
+
+<Steps title="Five settings">
+
+1. **Interface > Resolution Scale**: on a high-resolution laptop screen where text looks tiny, try 1.1 to 1.25. On a big monitor, 1.0 is fine.
+2. **Interface > Display > Python Tooltips**: turn it on. Hovering over any button then also shows the Python command behind it, which you'll use in Scene 11 to script Blender.
+3. **Save & Load > Auto Save**: make sure **Auto Save** is ticked, with a **Timer** of 2 minutes. If Blender crashes, **File > Recover > Auto Save** brings back your work.
+4. **System > Memory & Limits > Undo Steps**: the default is 32. Raising it to 64 or 100 costs some memory but lets you go further back with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
+5. **System > Cycles Render Devices**: if you have a graphics card, choose its tab (**OptiX** for NVIDIA RTX cards, **CUDA** for older NVIDIA cards, **HIP** for AMD, **oneAPI** for Intel Arc, **Metal** on a Mac) and tick your card. Cycles will then be able to render on the GPU, which is usually many times faster than the CPU (Scene 6).
+
+</Steps>
+
+You can make the same changes from Python. This is a first taste of scripting: open the **Scripting** workspace tab, click **New** in the Text Editor, paste the script and press **Run Script** (or <kbd>Alt</kbd>+<kbd>P</kbd> with the mouse over the text).
+
+<Code file="my_preferences.py" on="Scripting workspace > Text Editor > Run Script">
+```python
+import bpy
+
+prefs = bpy.context.preferences
+prefs.edit.undo_steps = 64                       # System > Memory & Limits > Undo Steps
+prefs.filepaths.use_auto_save_temporary_files = True   # Save & Load > Auto Save
+prefs.filepaths.auto_save_time = 2               # minutes between auto-saves
+prefs.view.show_tooltips_python = True           # Interface > Display > Python Tooltips
+
+print("Blender", bpy.app.version_string)
+print("Undo steps:", prefs.edit.undo_steps)
+print("Workspaces:", ", ".join(sorted(w.name for w in bpy.data.workspaces)))
+# check: bpy.context.preferences.edit.undo_steps == 64
+# check: 'Shading' in [w.name for w in bpy.data.workspaces]
+```
+</Code>
+
+The `print` lines appear in the **system console**, not inside Blender's window. On Windows, open it with **Window > Toggle System Console**; on macOS and Linux, start Blender from a terminal to see it. The Python Console editor (also in the Scripting workspace) shows results right away if you type a line there instead.
+
+## <span class="sec-tag">Step 4</span>Areas, headers, toolbars and sidebars
+
+<Steps title="Shape the window">
+
+1. **Resize** an area by dragging the border between two areas.
+2. **Split** an area: right-click a border and choose **Vertical Split** or **Horizontal Split**, then move the mouse and click. **Join** two areas: right-click their shared border > **Join Areas**, then click the area that should take over the other. (You can also drag from an area's corner: drag inward to split, drag outward over a neighbour to join.)
+3. **Change an editor**: click the **Editor Type** icon at the top left of any area. Try turning the Timeline into a **Shader Editor**, then back.
+4. **Maximise** the area under the mouse with <kbd>Ctrl</kbd>+<kbd>Space</kbd>; press it again to return. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> goes full screen with no headers.
+5. In the 3D Viewport, <kbd>T</kbd> shows or hides the **Toolbar** on the left and <kbd>N</kbd> the **Sidebar** on the right. The sidebar's **Item** tab shows the exact location, rotation, scale and dimensions of the selected object.
+6. Can't find a command? Press <kbd>F3</kbd> and type part of its name. The search finds every menu item, with its shortcut beside it.
+
+</Steps>
+
+<Callout kind="tip" title="The mouse decides where a key goes">
+Blender sends a key press to the area **under the mouse pointer**, not the one you last clicked. Pressing <kbd>N</kbd> with the mouse over the Outliner does nothing useful; over the 3D Viewport it opens the Sidebar. When a shortcut seems broken, check where the mouse is.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Workspaces
+
+The tabs at the top (**Layout**, **Modeling**, **Sculpting**, **UV Editing**, **Texture Paint**, **Shading**, **Animation**, **Rendering**, **Compositing**, **Geometry Nodes**, **Scripting**) are **workspaces**: ready-made arrangements of areas for one job, often with a matching mode. Switching from Layout to Shading does not change your scene, only the editors you look at it through. <kbd>Ctrl</kbd>+<kbd>Page Up</kbd> and <kbd>Ctrl</kbd>+<kbd>Page Down</kbd> step through them.
+
+You can add your own with the **+** after the last tab, rename one by double-clicking it, and delete ones you never use (right-click the tab > **Delete**). Workspaces are saved inside each `.blend` file.
+
+## <span class="sec-tag">Step 6</span>Your own startup file
+
+Every **File > New > General** file starts from the **startup file**. Once your areas, workspaces and preferences are arranged the way you like, save that as the start for every future file.
+
+<Steps title="Save the startup file">
+
+1. Arrange things: for example, delete the default cube and light if you always start fresh, set **Units** in **Properties > Scene**, and leave the workspaces you use.
+2. **File > Defaults > Save Startup File** and confirm.
+3. Made a mess? **File > Defaults > Load Factory Settings** puts everything back as shipped (then save the startup file again if you want the factory one to stick).
+
+</Steps>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Blender won't start or shows a grey window | Old graphics driver | Update the driver from NVIDIA, AMD or Intel. On Windows, try `blender_debug_gpu.cmd` in the Blender folder to see the error |
+| Text is tiny | High-DPI screen | Preferences > Interface > Resolution Scale |
+| No GPU listed under Cycles Render Devices | Driver too old, or an unsupported card | Update the driver; very old cards only render on the CPU |
+| A panel disappeared | <kbd>T</kbd> or <kbd>N</kbd> pressed by accident | Press it again with the mouse over that editor |
+| An area is tiny or gone | A border was dragged too far | Drag the border back, or switch workspace and back; **File > New** gives a fresh layout |
+| My `print` shows nothing | Output goes to the system console | Window > Toggle System Console (Windows), or run Blender from a terminal |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'You want to see the Shader Editor where the Timeline is. What do you do?', o:['Open Preferences','Change that area\'s Editor Type','Add a new workspace first','Switch to Edit Mode'], a:1, w:'Any area can show any editor: use the Editor Type menu at the top left of the area.'},
+  {q:'You press N and nothing seems to happen. What is the most likely reason?', o:['The keymap is broken','The mouse is over a different area','N only works in Edit Mode','You need to save first'], a:1, w:'Keys go to the area under the mouse pointer.'},
+  {q:'What does switching from the Layout tab to the Shading tab change?', o:['The objects in the scene','The render engine','Which editors are shown and how they are arranged','The file on disk'], a:2, w:'Workspaces are layouts of editors; the scene stays the same.'},
+  {q:'Where do you look after Blender crashes?', o:['Edit > Undo History','File > Recover > Auto Save','The Outliner','Window > New Window'], a:1, w:'With Auto Save on, Blender writes a copy every few minutes that File > Recover can open.'},
+  {q:'Which key opens a search for any command?', o:['F3','F12','Tab','Ctrl+Space'], a:0, w:'F3 searches menus and shows each command\'s shortcut. F12 renders, Tab toggles Edit Mode and Ctrl+Space maximises an area.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A two-viewport layout
+
+Make a layout with two 3D Viewports side by side, a large one on the left and a narrow one on the right, with the Outliner still visible. Then save it so that every new file starts with it.
+
+<details>
+<summary>Show a solution</summary>
+
+In the **Layout** workspace, right-click the border between the 3D Viewport and the Outliner and choose **Vertical Split**; move the line to about two thirds across the viewport and click. Both halves are 3D Viewports already. Drag borders to taste. (If the new area isn't a 3D Viewport, set its Editor Type.) Then **File > Defaults > Save Startup File**. Open **File > New > General** to see that new files start with it. Later you'll often set the narrow one to the camera view (Numpad <kbd>0</kbd>) while you work in the big one.
+</details>
+
+### 2. Find three commands without menus
+
+Without opening any menu, find and run: adding a **Monkey**, **Shade Smooth** on it, and **Toggle System Console** (Windows) or the **Python Console** editor.
+
+<details>
+<summary>Show a solution</summary>
+
+Mouse over the 3D Viewport, press <kbd>F3</kbd>, type `monkey` and pick **Add > Mesh > Monkey** (the search shows the menu path). With the monkey selected, <kbd>F3</kbd> > `shade smooth` > **Shade Smooth**. For the console, <kbd>F3</kbd> > `console` > **Toggle System Console**; on macOS or Linux, change any area's Editor Type to **Python Console** instead. Note the shortcuts F3 shows beside commands: next time you won't need the search.
+</details>
+
+### 3. Read the preferences from Python
+
+Change the script above so it prints the resolution scale, whether Auto Save is on, and which compute device type Cycles is set to use.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+prefs = bpy.context.preferences
+print("Resolution scale:", prefs.view.ui_scale)
+print("Auto Save:", prefs.filepaths.use_auto_save_temporary_files,
+      "every", prefs.filepaths.auto_save_time, "minutes")
+cycles = prefs.addons["cycles"].preferences
+print("Cycles device type:", cycles.compute_device_type)   # NONE, CUDA, OPTIX, HIP, ONEAPI or METAL
+```
+
+Cycles is an add-on that ships with Blender, so its settings live under `prefs.addons["cycles"].preferences`. With Python Tooltips on, hovering any setting in Preferences shows its Python path, which is how you find names like these.
+</details>
