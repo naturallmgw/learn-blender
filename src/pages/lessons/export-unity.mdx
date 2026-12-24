@@ -55,7 +55,7 @@ FBX carries material names and slots, not node trees. In Unity:
 
 ## <span class="sec-tag">Step 4</span>Rigs and animation
 
-- Export the armature and the meshes it deforms together. For a Rigify rig, turn on **Only Deform Bones** so only the `DEF-` bones go (the control bones are for animators).
+- Export the armature and the meshes it deforms together. Turn on **Only Deform Bones** so control bones stay behind (they're for animators). With Rigify, the DEF bones hang from helper bones that would come along too, so export a **game rig** instead: a clean copy of the DEF bones with the animation baked onto it (capstone 2 builds one).
 - In Unity, select the model, **Rig** tab: **Animation Type: Humanoid**, then **Configure** to check that every bone mapped (hips, spine, legs, arms, head). Humanoid lets you share animations between different characters and use Unity's retargeting.
 - **Animation** tab: each action is a clip (named `Armature|Action`). Tick **Loop Time** on loops (idle, walk, run). Check the start and end frames.
 - Generic (not Humanoid) is fine for non-human rigs: a robot arm, a door, an animal.
@@ -69,7 +69,7 @@ Drop the model into the scene and check: Transform shows scale (1, 1, 1) and rot
 <Steps title="Prop and character to Unity">
 
 1. Crate: `SM_Crate`, 1 m, origin at its base, transforms applied, material `M_Wood`.
-2. Character: a rig with a skinned mesh and an action. For Rigify, Only Deform Bones.
+2. Character: a rig with a skinned mesh and an action. Only Deform Bones on; for Rigify, export a game rig (shot 12-2).
 3. Export the crate alone, then the character alone, with the settings above. Save the preset.
 4. Copy the FBX files into Unity's Assets folder. Check Transforms, Extract Materials, set the Rig to Humanoid (for humans) or Generic, set Loop Time on loops.
 5. Optional: export the crate as `.glb` too and compare with glTFast.
@@ -170,9 +170,9 @@ Re-importing into Blender is a quick check you can run without leaving Blender: 
 | Rotation shows −90 on X | Apply Transform off | Turn it on, or fix in Unity with an empty parent |
 | Every bone chain has an extra `_end` bone | Add Leaf Bones on | Turn it off |
 | Clips missing or one long clip | NLA Strips on, or actions without fake users | All Actions on; fake users (shot 8-4) |
-| Humanoid avatar invalid | Control bones exported, or a bone missing | Only Deform Bones; check the mapping |
+| Humanoid avatar invalid | Control or helper bones exported, or a bone missing | Only Deform Bones, or a Rigify game rig; check the mapping |
 | Textures pink or missing | Materials not extracted, or wrong render pipeline shader | Extract Materials; use URP or HDRP Lit |
-| Faces look inside out | Flipped normals | Recalculate normals in Blender (shot 2-6) |
+| Faces look inside out | Flipped normals | Recalculate normals in Blender (shot 2-3) |
 
 ## <span class="sec-tag">Check yourself</span>Quiz
 
@@ -181,7 +181,7 @@ Re-importing into Blender is a quick check you can run without leaving Blender: 
   {q:'Which setting removes the −90° X rotation?', o:['Apply Transform','Bake Animation','Selected Objects','Path Mode'], a:0, w:'It bakes the axis change into the data.'},
   {q:'What does Add Leaf Bones do?', o:['Adds hair','Adds an extra bone at the end of every chain','Adds collision','Adds LODs'], a:1, w:'Turn it off for game engines.'},
   {q:'Which Unity rig type lets clips be shared between human characters?', o:['Generic','Legacy','Humanoid','None'], a:2, w:'Humanoid maps bones to a standard avatar.'},
-  {q:'Why export a Rigify rig with Only Deform Bones?', o:['Smaller textures','The engine gets just the skinning bones, not the controls','It\'s required for glTF','To add leaf bones'], a:1, w:'Controls are for animating in Blender.'}
+  {q:'Why turn on Only Deform Bones for a character?', o:['Smaller textures','The engine gets the skinning bones, not the animation controls','It\'s required for glTF','To add leaf bones'], a:1, w:'Controls are for animating in Blender.'}
 ]} />
 
 ## <span class="sec-tag">Practise</span>Exercises
@@ -203,7 +203,7 @@ Bring the walk cycle from shot 8-3 into Unity and play it on a Unity character.
 <details>
 <summary>Show a solution</summary>
 
-Rig with Rigify (shot 7-4), animate the walk, export the rig with Only Deform Bones and All Actions. In Unity, Rig: Humanoid, Configure, fix any unmapped bones. Animation tab: the Walk clip, Loop Time and **Loop Pose** on, Root Transform settings to "Bake Into Pose" for in-place walks. Assign the clip to a different Humanoid character's Animator: Unity retargets it.
+Rig with Rigify (shot 7-4), animate the walk, bake the walk onto a game rig of DEF bones (shot 12-2) and export that with All Actions. In Unity, Rig: Humanoid, Configure, fix any unmapped bones. Animation tab: the Walk clip, Loop Time and **Loop Pose** on, Root Transform settings to "Bake Into Pose" for in-place walks. Assign the clip to a different Humanoid character's Animator: Unity retargets it.
 </details>
 
 ### 3. Export every SM_ object

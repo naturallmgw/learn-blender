@@ -1,0 +1,257 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Capstone 1: a game-ready prop"
+scene: l
+module: l1
+meta: about 10 to 15 hours, over several sessions · after Scenes 2, 4, 5 and 11 · 5-question quiz · 3 stretch goals
+lede: "Your first capstone takes one prop all the way from reference to a working asset in a game engine: plan it, model a high and a low poly, unwrap, bake, texture with PBR maps, add LODs and collision, export, and check it in Unity or Unreal. The project is a treasure chest whose lid opens on its hinge. Each milestone points back to the shot that taught it, and a script builds a reference version you can compare against."
+video: Ko7s81OSeWE
+videoNote: "Part 1 of a series making a game-ready treasure chest. Follow it alongside the milestones here, which add the engine checks at the end."
+next:
+  href: lessons/capstone-character/
+  label: "Next: capstone 2, an animated game character"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The brief</span>What you're making
+
+A **treasure chest** for a fantasy game: wooden body, metal bands and corners, a curved lid that opens on its hinge, a lock plate on the front. Sized 80 × 50 cm, 40 cm to the lid. It must look good from a player's view about 2 m away and cost little to draw.
+
+**Done means**: it imports into Unity or Unreal at the right size, stands on the floor, the lid rotates open around its hinge, collision stops the player, it uses one texture set at 1024 or 2048 px, and LOD1 swaps in without a visible pop.
+
+<Fig name="l1-pipeline" wide caption="The seven stages, with the shots that teach each. Work through them in order; each produces something you can check before moving on." />
+
+## <span class="sec-tag">Milestone 1</span>Plan (shot 2-7)
+
+- Collect 6 to 10 reference images: real chests, game chests in the style you want. Note shapes, wear, how bands wrap.
+- Decide the style (stylised or realistic) and write two or three rules, as in shot 2-8.
+- Set a budget: about 1,500 triangles for LOD0, about 600 for LOD1. One material with two looks (wood, metal) on one texture set.
+- Block it out with cubes at the real size next to a 1.75 m reference figure.
+
+## <span class="sec-tag">Milestone 2</span>Model (Scenes 2 and 3)
+
+- **Low poly**: body, lid (half cylinder), bands, corner plates, lock. Bevels on edges that catch light. Keep the silhouette strong.
+- **Hinge pivot**: the lid's origin on the hinge line at the back top edge, so rotating X opens it (shot 11-1).
+- **High poly**: a copy with Subdivision, and sculpted detail if you like: wood grain, dents, rivets (shots 3-3, 2-4). It only exists to bake from.
+- Delete hidden faces (the bottom, inside the lid if it never opens far).
+
+## <span class="sec-tag">Milestone 3</span>UVs (shots 4-1, 4-2)
+
+- Mark seams along the back and under the bands; unwrap; check with a checker texture that squares are even.
+- Pack with a 2 to 4 px margin at your texture size. Overlap identical pieces (the two side bands) to save space, but not for parts that will differ when baked.
+
+## <span class="sec-tag">Milestone 4</span>Bake (shot 4-4)
+
+- Normal map from the high poly to the low poly, with a cage or extrusion.
+- Ambient occlusion. Check for black blotches (rays hitting the wrong part) and fix with extrusion or an exploded bake.
+
+## <span class="sec-tag">Milestone 5</span>Texture (shots 4-3, 4-5, 5-1)
+
+- Base colour, roughness, metallic (bands and plates metal, wood not), with the baked normal and AO.
+- Wear: lighter, smoother edges on the metal; darker grime in corners (use the AO as a mask).
+- Pack roughness, metallic and AO into channels for the engine (ORM, shot 4-5), and name textures `T_Chest_BaseColor`, `T_Chest_Normal`, `T_Chest_ORM`.
+
+## <span class="sec-tag">Milestone 6</span>Game-ready (shot 11-1)
+
+Apply transforms, origin of the body at its base centre, at the world origin. Names `SM_Chest` and `SM_Chest_Lid` (lid parented to the body), `SM_Chest_LOD1`, `UCX_SM_Chest_00`. Run the checker script from shot 11-1.
+
+## <span class="sec-tag">Milestone 7</span>Export and check (shots 11-2, 11-3)
+
+Export with your engine's settings. In the engine: scale 1, rotation 0, standing at Y or Z = 0; textures assigned; rotate the lid in the editor to check the hinge; walk into it with a character to check collision; move the camera away to see LOD1 take over.
+
+<Callout kind="game" title="Make it interactive">
+In Unity, put a script on the chest that rotates the lid's Transform from 0 to −100° on X when the player presses a key nearby. In Unreal, a Blueprint with a Timeline driving the lid's relative rotation does the same. The hinge pivot you set in Blender is what makes this one line of logic instead of a fight.
+</Callout>
+
+## <span class="sec-tag">Reference build</span>A scripted version to compare with
+
+This script builds a simple version of the chest (low poly only, no textures painted), with every game-ready step: real size, hinge pivot, bevels, smoothing, Smart UV Project, an ambient occlusion bake, an LOD, collision and export for both engines. It checks the size, triangle budget, hinge, the lid opening, the bake and the files. Use it to compare your own chest's numbers, not as the finished art:
+
+<Code file="treasure_chest_reference.py" on="Text Editor > Run Script, in a new General file (it clears the scene)">
+```python
+import bpy, bmesh, math, os, tempfile
+from mathutils import Matrix
+
+out = tempfile.mkdtemp()
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+W, D, H = 0.8, 0.5, 0.4                                   # chest body: 80 x 50 x 40 cm
+
+def finish(obj, bevel=0.01):
+    """Bevel the edges a little (catches light in-game), apply it, mark sharp edges, smooth by angle."""
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    m = obj.modifiers.new("Bevel", 'BEVEL'); m.width, m.segments = bevel, 2
+    bpy.ops.object.modifier_apply(modifier="Bevel")
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40))
+    obj.select_set(False)
+
+# ---- 1. blockout and low poly: body, lid (origin on the hinge), two metal bands
+bpy.ops.mesh.primitive_cube_add(size=1)
+body = bpy.context.active_object
+body.name = body.data.name = "SM_Chest"
+body.data.transform(Matrix.Diagonal((W, D, H, 1)) @ Matrix.Translation((0, 0, 0.5)))   # 1 m cube -> W x D x H, base on z = 0
+finish(body)
+
+bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=D / 2, depth=W, rotation=(0, math.pi / 2, 0))
+lid = bpy.context.active_object
+lid.name = lid.data.name = "SM_Chest_Lid"
+bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+bm = bmesh.new(); bm.from_mesh(lid.data)
+bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True)
+bmesh.ops.holes_fill(bm, edges=bm.edges[:], sides=0)      # close the flat underside
+bm.to_mesh(lid.data); bm.free()
+lid.data.transform(Matrix.Translation((0, -D / 2, 0)))    # origin on the hinge line, lid reaching forward (-Y)
+lid.location = (0, D / 2, H)                               # the hinge sits on the back top edge of the body
+finish(lid)
+
+bands = []
+for x in (-0.25, 0.25):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, H / 2))
+    band = bpy.context.active_object
+    band.name = band.data.name = f"SM_Chest_Band{len(bands)}"
+    band.scale = (0.06, D + 0.02, H + 0.01)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bands.append(band)
+# join the bands into the body: one mesh, one draw call, two materials
+wood, metal = bpy.data.materials.new("M_ChestWood"), bpy.data.materials.new("M_ChestMetal")
+body.data.materials.append(wood); body.data.materials.append(metal)
+lid.data.materials.append(wood)
+for b in bands:
+    b.data.materials.append(metal)
+bpy.ops.object.select_all(action='DESELECT')
+for o in bands + [body]:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = body
+bpy.ops.object.join()
+lid.parent = body                                         # the lid opens by rotating around its X axis
+
+# ---- 2. UVs: Smart UV Project (shot 4-1), then a quick AO bake (shot 4-4)
+for obj in (body, lid):
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    obj.select_set(False)
+scene.render.engine = 'CYCLES'
+scene.cycles.device, scene.cycles.samples = 'CPU', 16
+ao = bpy.data.images.new("T_Chest_AO", 256, 256)
+ao.pixels = [1.0, 0.0, 1.0, 1.0] * (256 * 256)              # magenta: anything still magenta was not baked
+for mat in (wood, metal):
+    node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    node.image = ao
+    mat.node_tree.nodes.active = node                     # bake writes into the active image node
+bpy.context.view_layer.objects.active = body
+body.select_set(True)
+bpy.ops.object.bake(type='AO', margin=4, use_clear=False)   # keep the magenta, so unused space shows
+px = list(ao.pixels)
+baked = [px[i] for i in range(0, len(px), 4) if abs(px[i] - px[i + 1]) < 0.01]   # grey pixels: AO was written there
+ao_range = (round(min(baked), 2), round(max(baked), 2))
+coverage = len(baked) / (len(px) // 4)
+print(f"AO bake: {coverage:.0%} of the image used, darkest {ao_range[0]}, brightest {ao_range[1]}")
+
+# ---- 3. LOD, collision, export for both engines
+lod1 = body.copy(); lod1.data = body.data.copy()
+lod1.name = lod1.data.name = "SM_Chest_LOD1"
+scene.collection.objects.link(lod1)
+dec = lod1.modifiers.new("Decimate", 'DECIMATE'); dec.ratio = 0.4
+bpy.context.view_layer.objects.active = lod1
+bpy.ops.object.modifier_apply(modifier="Decimate")
+bpy.ops.mesh.primitive_cube_add(size=1)
+ucx = bpy.context.active_object
+ucx.name = ucx.data.name = "UCX_SM_Chest_00"
+ucx.data.transform(Matrix.Translation((0, 0, (H + D / 2) / 2)) @ Matrix.Diagonal((W + 0.02, D + 0.04, H + D / 2, 1)))
+ucx.display_type = 'WIRE'
+
+def tris(o): return sum(len(p.vertices) - 2 for p in o.data.polygons)
+def export(name, objs, **kw):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs: o.select_set(True)
+    bpy.ops.export_scene.fbx(filepath=os.path.join(out, name), use_selection=True, object_types={'MESH', 'EMPTY'},
+                             mesh_smooth_type='FACE', use_mesh_modifiers=True, apply_unit_scale=True, **kw)
+export("SM_Chest_Unity.fbx", [body, lid], apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y', bake_space_transform=True)
+export("SM_Chest_Unreal.fbx", [body, lid, ucx], apply_scale_options='FBX_SCALE_NONE')
+
+chest_tris, lod_tris = tris(body) + tris(lid), tris(lod1)
+hinge = tuple(round(c, 3) for c in lid.matrix_world.translation)
+size = tuple(round(d, 2) for d in body.dimensions)
+print(f"Chest: {chest_tris} triangles (LOD1 body {lod_tris}), body {size} m, lid hinge at {hinge}")
+print("Files:", sorted(os.listdir(out)))
+
+# open the lid 100 degrees around its hinge: the front edge must rise, the hinge must not move
+bpy.context.view_layer.update()
+front_before = (lid.matrix_world @ min((v.co for v in lid.data.vertices), key=lambda c: c.y)).z
+lid.rotation_euler.x = math.radians(-100)
+bpy.context.view_layer.update()
+front_after = max((lid.matrix_world @ v.co).z for v in lid.data.vertices)
+print(f"Lid open: highest point {front_after:.2f} m (closed: front edge at {front_before:.2f} m)")
+
+# check: size == (0.8, 0.52, 0.41) and chest_tris < 1500 and lod_tris < tris(body) * 0.5
+# check: hinge == (0.0, 0.25, 0.4) and front_after > 0.8
+# check: ao_range[0] < 0.5 and ao_range[1] > 0.8 and coverage > 0.3
+# check: sorted(os.listdir(out)) == ["SM_Chest_Unity.fbx", "SM_Chest_Unreal.fbx"]
+```
+</Code>
+
+The baked AO is black where the bands sink into the body: those hidden faces are wasting texture space, which is exactly what Milestone 2's "delete hidden faces" prevents. Magenta marks unused pixels; about 9% here.
+
+## <span class="sec-tag">Review</span>Before you call it done
+
+| Check | Look for |
+|---|---|
+| Silhouette | Reads as a chest from 10 m as a black shape |
+| Budget | LOD0 and LOD1 triangles within your plan |
+| Texel density | Wood grain the same size on body and lid |
+| Normal map | No seams or inside-out bumps in the engine (flip green for Unreal) |
+| Materials | Metal reads as metal: high metallic, darker base colour, varied roughness |
+| Pivot | Body stands on the floor; lid opens on its hinge |
+| Collision | Simple, slightly larger than the body, no gaps the player can catch on |
+| Names | Every object, mesh, material and texture follows your convention |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Why is the lid\'s origin on the hinge?', o:['It renders faster','So rotating it in the engine opens it naturally','Engines need it at the centre','For LODs'], a:1, w:'The origin is the rotation pivot.'},
+  {q:'What is the high poly for?', o:['Shipping in the game','Baking detail into the low poly\'s normal map','Collision','LOD0'], a:1, w:'Only the low poly goes into the game.'},
+  {q:'Why delete faces hidden inside other parts?', o:['They\'re invisible but cost triangles and texture space','Engines reject them','For animation','They break UVs always'], a:0, w:'They waste budget and bake black.'},
+  {q:'What does an ORM texture pack?', o:['Three colour maps','Occlusion, roughness and metallic in R, G and B','Normals','Emission'], a:1, w:'One texture, three grey maps.'},
+  {q:'How do you check the LOD in the engine?', o:['Read the file size','Move the camera away and watch it swap without a pop','Count materials','Export twice'], a:1, w:'The swap should be invisible at its distance.'}
+]} />
+
+## <span class="sec-tag">Stretch goals</span>Go further
+
+### 1. A treasure pile
+
+Fill the chest with gold coins using Geometry Nodes scattering (shot 10-3) and a rigid body drop (shot 9-1) for a natural pile, then bake it into a single mesh for the engine.
+
+<details>
+<summary>Show a way</summary>
+
+Model one low-poly coin (a 12-sided cylinder). Scatter 200 instances in a box above the open chest, realise them, separate into objects and give each a rigid body with Convex Hull; the chest body is passive with Mesh collision. Run 80 frames, apply the visual transforms, join the coins, decimate to fit a budget, and bake their AO into the chest's texture set if you like.
+</details>
+
+### 2. Opening animation
+
+Animate the lid opening with anticipation and a bounce (shot 8-2) and export it as a clip.
+
+<details>
+<summary>Show a way</summary>
+
+Key the lid's X rotation: 0 at frame 1, a small −3° shiver at 6 (anticipation, unlocking), −110° at 14 (overshoot), −95° at 20 and −100° at 24 (settle). Put it in an action called "Open" with a fake user. For an engine, make the lid a bone of a tiny armature (one bone at the hinge) so it exports as a skeletal mesh animation, or keep it as an object animation for Unity's Animation component.
+</details>
+
+### 3. Variants
+
+Make a common, a rare and a legendary version from the same mesh.
+
+<details>
+<summary>Show a way</summary>
+
+Same mesh and UVs; three material variants. Common: worn wood, iron bands. Rare: polished wood, silver (lower roughness, bluish base colour). Legendary: dark wood, gold bands and an emissive rune strip (shot 5-5) on the lid. In the engine, these are three materials on one mesh: no new geometry, no new memory for the mesh.
+</details>

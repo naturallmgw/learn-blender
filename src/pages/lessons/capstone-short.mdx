@@ -1,0 +1,221 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Capstone 3: a short animated film"
+scene: l
+module: l3
+meta: about 30 to 40 hours, over several weeks · after the whole course · 5-question quiz · 3 stretch goals
+lede: "The last capstone is a 15-second animated short, made the way studios make films: a story and storyboard, an animatic for timing, layout with cameras, animation, lighting and effects, rendering, compositing, and the edit in the Video Sequencer. The example is HOP, a ball that hops across a table into a cup, in three shots. A script sets up the whole structure, renders a preview frame of every shot, and assembles the edit with a title card."
+video: 76YrIDOzqeQ
+videoNote: "A practical tutorial on storyboarding and making an animatic inside Blender, the first two stages of this capstone."
+next:
+  href: ""
+  label: "Back to the course map"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The brief</span>What you're making
+
+A **15-second** short with a beginning, a middle and an end, told in **3 to 5 shots**, no dialogue, rendered at 1920 × 1080, 24 fps, with music or sound effects. Simple characters (a ball, a lamp, a robot) let the time go into acting, camera and light.
+
+**Done means**: an MP4 that a friend watches without explanation and understands what happened and how the character felt.
+
+<Fig name="l3-short" wide caption="Top: one Layout scene with the whole action, and markers that switch the active camera for each shot. Middle: the Edit scene's Video Sequencer cuts the three shots together after a one-second title, each strip seeing the layout through its own camera. Bottom: the stages, each producing something you can watch." />
+
+## <span class="sec-tag">Stage 1</span>Story and storyboard
+
+- One sentence: who wants what, what gets in the way, how it ends. *A ball wants to get into the cup; it's too far; it builds up courage and leaps.*
+- Draw 6 to 12 thumbnail panels: one per important moment, with the camera's framing. Grease Pencil (shot 8-6) works, or paper.
+- Give each panel a duration. Fifteen seconds is short: three shots of about 3, 6 and 6 seconds.
+
+## <span class="sec-tag">Stage 2</span>Animatic
+
+Put the panels in the Video Sequencer at their durations with temporary sound. Watch it twenty times. Cut what drags; add a beat where something's unclear. **Timing problems are cheap to fix here and expensive later.**
+
+## <span class="sec-tag">Stage 3</span>Layout
+
+- One **Layout** scene holding the set, the characters in rough poses, and one camera per shot (shot 6-2: focal length and composition).
+- **Markers** at each shot's first frame, with **Bind Camera to Markers** (<kbd>Ctrl</kbd>+<kbd>B</kbd> in the timeline): the active camera switches as you play.
+- Name cameras by shot (`CAM_Wide`, `CAM_Follow`), and keep the 180° rule: don't cross the line between characters between cuts.
+
+## <span class="sec-tag">Stage 4</span>Animation
+
+Block with Constant keys (shot 8-3's pose-to-pose), check against the animatic, then spline (Bezier), polish in the Graph Editor (shot 8-2): arcs, easing, anticipation, overlap. Only animate what each camera sees.
+
+## <span class="sec-tag">Stage 5</span>Lighting, materials and effects
+
+A lighting setup per shot if needed (shot 6-1): key, fill and rim; a mood that matches the story beat. Effects where they help: a splash in the cup (shot 9-4), dust on landing (shot 9-3).
+
+## <span class="sec-tag">Stage 6</span>Render
+
+- EEVEE for speed, Cycles for quality (shots 6-3, 6-4). Test-render a few frames per shot first.
+- **Render to an image sequence** (PNG or OpenEXR, shot 6-5), never straight to a video file: if a render crashes at frame 200, you keep 1 to 199.
+- Render each shot's frame range only. With the edit cutting shots by camera, render through each camera for its range.
+
+## <span class="sec-tag">Stage 7</span>Composite and edit
+
+- Compositor (shot 6-6): colour grading, glare, vignette, maybe the same grade for all shots so they match.
+- **Video Sequencer**: in an Edit scene, add the image sequences (or **Scene strips** for previews), a title card (Color and Text strips), music and sound effects (Sound strips), fades with **Fade In and Out** or cross-dissolves.
+- Output: FFmpeg video, container **MPEG-4**, codec **H.264**, quality Medium to High; audio AAC.
+
+<Callout kind="tip" title="Scope is the whole game">
+Most first shorts don't finish because they're too long. Fifteen seconds of good animation beats two minutes of unfinished ideas. Finish a version at every stage, then improve: an animatic you can watch, then a blocked version, then a polished one.
+</Callout>
+
+## <span class="sec-tag">Reference build</span>HOP, scripted
+
+The script builds the set and the hop animation, three cameras bound to markers, renders a tiny Cycles preview of each shot and checks that the red hero is in frame, then creates the Edit scene with a title card and three scene strips trimmed to their shots, and sets H.264 output. It checks the camera switches, the hero in each preview, the cut points and the output settings:
+
+<Code file="hop_short.py" on="Text Editor > Run Script, in a new General file (it clears the scene)">
+```python
+import bpy, math, os, tempfile
+
+out = tempfile.mkdtemp()
+bpy.ops.wm.read_factory_settings(use_empty=True)
+layout = bpy.context.scene
+layout.name = "Layout"
+layout.render.fps = 24
+layout.frame_start, layout.frame_end = 1, 360          # 15 seconds
+
+# ---- the set and the actor: a ball that hops across a table to a cup (the story in three shots)
+bpy.ops.mesh.primitive_plane_add(size=12)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.4)); table = bpy.context.active_object
+table.scale = (3, 1.2, 0.4)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.25, depth=0.5, location=(2.2, 0, 1.05)); cup = bpy.context.active_object
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.15, location=(-2.4, 0, 0.95)); ball = bpy.context.active_object
+ball.name = "Hero"
+red = bpy.data.materials.new("Red"); red.diffuse_color = (0.9, 0.1, 0.05, 1)
+red.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.9, 0.1, 0.05, 1)
+ball.data.materials.append(red)
+for frame, x, z in ((1, -2.4, 0.95), (60, -2.4, 0.95), (72, -1.6, 1.6), (84, -0.8, 0.95), (96, 0.0, 1.6),
+                    (108, 0.8, 0.95), (200, 0.8, 0.95), (230, 1.5, 2.2), (260, 2.2, 1.45), (360, 2.2, 1.45)):
+    ball.location = (x, 0, z)
+    ball.keyframe_insert("location", frame=frame)       # waits, hops twice, pauses, leaps into the cup
+
+bpy.ops.object.light_add(type='SUN', rotation=(math.radians(50), 0, math.radians(30)))
+bpy.context.active_object.data.energy = 3
+layout.world = bpy.data.worlds.new("Sky"); layout.world.color = (0.3, 0.35, 0.45)
+
+# ---- three cameras, switched by timeline markers (Marker > Bind Camera to Markers, Ctrl+B)
+def camera(name, loc, target):
+    data = bpy.data.cameras.new(name)
+    cam = bpy.data.objects.new(name, data)
+    layout.collection.objects.link(cam)
+    cam.location = loc
+    aim = cam.constraints.new('TRACK_TO'); aim.target = target
+    return cam
+wide = camera("CAM_Wide", (0, -9, 3.5), table)
+follow = camera("CAM_Follow", (-1, -3.5, 1.6), ball)
+close = camera("CAM_CupClose", (3.2, -1.6, 1.6), cup)
+shots = [("Wide", 1, wide), ("Follow", 61, follow), ("Close", 201, close)]
+for name, frame, cam in shots:
+    m = layout.timeline_markers.new(name, frame=frame)
+    m.camera = cam
+active = {}
+for f in (30, 90, 300):
+    layout.frame_set(f)
+    active[f] = layout.camera.name
+print("Camera at frames 30, 90, 300:", active)
+
+# ---- check each shot frames the hero: render a tiny preview frame per shot in Cycles
+layout.render.engine = 'CYCLES'
+layout.cycles.device, layout.cycles.samples = 'CPU', 4
+layout.render.resolution_x, layout.render.resolution_y, layout.render.resolution_percentage = 192, 108, 100
+reds = {}
+for (name, frame, cam), look in zip(shots, (30, 90, 300)):      # one moment inside each shot
+    layout.frame_set(look)
+    layout.render.filepath = os.path.join(out, f"preview_{name}.png")
+    bpy.ops.render.render(write_still=True)
+    img = bpy.data.images.load(layout.render.filepath)
+    px = img.pixels[:]
+    reds[name] = sum(1 for i in range(0, len(px), 4) if px[i] > 0.3 and px[i] > 2 * px[i + 1] and px[i] > 2 * px[i + 2])
+print("Red hero pixels in each preview:", reds)
+
+# ---- the edit: a separate scene whose Video Sequencer cuts the shots together, with a title card
+edit = bpy.data.scenes.new("Edit")
+edit.render.fps = 24
+edit.frame_start, edit.frame_end = 1, 384               # 1 s title + 15 s film
+seq = edit.sequence_editor_create()
+title = seq.strips.new_effect("Title", 'COLOR', channel=1, frame_start=1, length=24)
+title.color = (0.05, 0.05, 0.08)
+text = seq.strips.new_effect("TitleText", 'TEXT', channel=2, frame_start=1, length=24)
+text.text, text.font_size = "HOP", 120
+for i, (name, frame, cam) in enumerate(shots):
+    end = shots[i + 1][1] - 1 if i + 1 < len(shots) else layout.frame_end
+    strip = seq.strips.new_scene(name, layout, channel=1 + i % 2, frame_start=25)   # layout frame 1 lands on edit frame 25
+    strip.scene_camera = cam                             # each strip shows the layout through its own camera
+    strip.frame_final_start = 24 + frame                 # trim both ends to this shot's frames
+    strip.frame_final_end = 25 + end
+# seq.strips.new_sound("Music", "//music.wav", channel=4, frame_start=1) would add a soundtrack
+edit.render.image_settings.media_type = 'VIDEO'
+edit.render.ffmpeg.format, edit.render.ffmpeg.codec = 'MPEG4', 'H264'
+edit.render.filepath = os.path.join(out, "hop_")
+edit.render.resolution_x, edit.render.resolution_y = 1920, 1080
+cuts = [(s.name, s.frame_final_start, s.frame_final_end) for s in sorted(seq.strips, key=lambda s: (s.frame_final_start, s.channel)) if s.type == 'SCENE']
+print("Edit:", cuts, "| runs to frame", max(e for _, _, e in cuts) - 1)
+
+# check: active == {30: "CAM_Wide", 90: "CAM_Follow", 300: "CAM_CupClose"}
+# check: all(n > 3 for n in reds.values())
+# check: cuts == [("Wide", 25, 85), ("Follow", 85, 225), ("Close", 225, 385)]
+# check: edit.render.ffmpeg.codec == 'H264' and edit.frame_end == 384
+```
+</Code>
+
+To make the actual film, switch to the Edit scene and press **Render > Render Animation**: the sequencer renders each scene strip through its camera. For the final quality, raise the layout's samples and resolution, and render each shot as an image sequence first.
+
+## <span class="sec-tag">Review</span>Before you call it done
+
+| Check | Look for |
+|---|---|
+| Story | Someone who didn't make it can tell you what happened and how the character felt |
+| Timing | No shot drags; the key moment has room to land |
+| Cameras | Clear framing, no jumps across the 180° line, cuts on action |
+| Animation | Arcs, weight, anticipation, settle; no popping keys |
+| Light | Each shot readable; mood matches the beat; shots match after grading |
+| Sound | Music level steady; effects on the right frames |
+| Output | 1920 × 1080, 24 fps, H.264, plays on a phone |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Why make an animatic before animating?', o:['It renders faster','To find timing problems while they\'re cheap to fix','Engines need it','To bake lighting'], a:1, w:'Timing fixes are cheap in the animatic and expensive after animation.'},
+  {q:'How do several cameras switch in one scene?', o:['Several scenes only','Markers bound to cameras','The compositor','Keyframing the camera\'s name'], a:1, w:'Bind Camera to Markers switches the active camera at each marker.'},
+  {q:'Why render to an image sequence first?', o:['Smaller files','A crash only loses the frame being rendered, and frames can be re-rendered individually','Better colour','It\'s required for EEVEE'], a:1, w:'Encode the video afterwards in the Sequencer.'},
+  {q:'Which strip type shows a scene through a chosen camera in the Sequencer?', o:['Image','Scene','Color','Text'], a:1, w:'Scene strips render a scene, optionally through a specific camera.'},
+  {q:'What is the 180° rule?', o:['Rotate cameras 180°','Keep cameras on one side of the line between characters across cuts','Render at 180 fps','Use 180 mm lenses'], a:1, w:'Crossing the line flips screen direction and confuses viewers.'}
+]} />
+
+## <span class="sec-tag">Stretch goals</span>Go further
+
+### 1. Sound design
+
+Add music and sound effects synced to the hops.
+
+<details>
+<summary>Show a way</summary>
+
+Find free sounds (freesound.org; check each one's licence). In the Edit scene, Add > Sound for each hop's thud on the frame the ball lands (frames 84 and 108 of the layout, plus 24 for the title: 108 and 132), a whoosh for the leap, and a plop into the cup. Music on its own channel, its volume lowered under the effects. Set the timeline's Playback > **Sync** to **Sync to Audio** so picture and sound stay together while you play.
+</details>
+
+### 2. A character with a face
+
+Replace the ball with a character from capstone 2 and act the same story.
+
+<details>
+<summary>Show a way</summary>
+
+Link the character (File > Link, its collection) so the rig stays in its own file; make a library override to animate it. Same three cameras and timing. Acting: a look at the cup, a glance down at the gap, a determined squint (shape keys), the leap. Facial poses read better with a closer camera, so consider a fourth shot.
+</details>
+
+### 3. Render on another computer
+
+Render the final frames from the command line, without opening Blender's interface.
+
+<details>
+<summary>Show a way</summary>
+
+Save the file with relative paths and packed textures (File > External Data > Pack Resources). Then: `blender -b hop.blend -S Layout -a` renders the Layout scene's frame range with its output settings (`-S` picks the scene, `-a` renders the animation). Use `-s 61 -e 200 -a` for one shot's range. Run several machines on different ranges and collect the frames.
+</details>

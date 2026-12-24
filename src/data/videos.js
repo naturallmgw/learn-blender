@@ -69,4 +69,7 @@ export const VIDEOS = {
   dSziSB9LDig: { title: 'How to Export Skeletal Mesh+Animations from Blender to Unreal Engine 5', channel: 'YR3D', handle: '@yr3ds', length: '', checked: '2026-12-24' },
   cyt0O7saU4Q: { title: 'Blender Python Tutorial : An Introduction to Scripting [how to learn python for beginners]', channel: 'Darkfall', handle: '@DarkfallBlender', length: '', checked: '2026-12-24' },
   dm5T5aOIO8Y: { title: 'Blender Tutorial: How to Make Your First Custom Addon in Blender', channel: 'Olav3D Tutorials', handle: '@Olav3D', length: '', checked: '2026-12-24' },
+  Ko7s81OSeWE: { title: 'How I Create Game ready Treasure Chest - Part 01', channel: '3D Blending Hub', handle: '@3DBlendingHub', length: '', checked: '2026-12-24' },
+  '27woi8FsgAU': { title: 'Blender to Unreal & unity - Exporting rigged character - Extensive guide', channel: 'Pierrick Picaut', handle: '@PierrickPicaut_P2DESIGN', length: '', checked: '2026-12-24' },
+  '76YrIDOzqeQ': { title: 'Storyboarding and animatics  in Blender tutorial', channel: 'Maltese_Studios', handle: '@MalteseStudios', length: '', checked: '2026-12-24' },
 };

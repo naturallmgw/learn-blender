@@ -50,7 +50,7 @@ The sidebar (<kbd>N</kbd>) gets an **Item > Rig Main Properties** and **Rig Laye
 Select the character mesh, then the generated `rig`, <kbd>Ctrl</kbd>+<kbd>P</kbd> > **With Automatic Weights**. Only bones with Deform on take part, and in a Rigify rig those are exactly the **DEF-** bones, so the mesh gets one vertex group per DEF bone. Then pose the controls and fix weights as in shot 7-2.
 
 <Callout kind="game" title="What a game engine needs">
-A game needs only the **DEF** bones, in a clean parent hierarchy, with one root. The FBX exporter's **Only Deform Bones** option exports just those, and Unity's Humanoid avatar and Unreal's retargeting can map them, with a little manual mapping because of Rigify's names and extra twist bones. Bake the animation onto the DEF bones when exporting (Scene 11). Many studios generate a separate, simplified "game rig" for export; free add-ons do this for Rigify.
+A game needs only the **DEF** bones, in a clean parent hierarchy, with one root. Rigify's DEF bones don't form that hierarchy on their own: they hang from ORG and MCH helper bones, so the FBX exporter's **Only Deform Bones** option still brings about 20 helpers along with the 35 DEF bones of the Basic Human. The clean answer is a separate **game rig**: a copy of just the DEF bones, chained to each other under a root, following the control rig while you bake the animation onto it. Capstone 2 (shot 12-2) builds one with a script; free add-ons do the same for Rigify. Unity's Humanoid avatar and Unreal's retargeting can then map the bones, with a little manual mapping because of Rigify's names and extra twist bones.
 </Callout>
 
 ## <span class="sec-tag">Step 5</span>Build it
@@ -142,7 +142,7 @@ The IK/FK switch is a custom property on each limb's `_parent` control (`upper_a
 | The rig is tiny or huge compared to the mesh | Meta-rig scale not applied | Apply scale on the meta-rig, then generate |
 | Mesh doesn't follow some controls | Mesh bound to the meta-rig, not `rig` | Re-parent the mesh to the generated rig |
 | Automatic weights fail | Mesh problems: overlaps, loose parts, bad normals | Merge by Distance, recalculate normals; separate parts like eyes |
-| Too many bones in the game engine | Exported controls, MCH and ORG bones | Export Only Deform Bones |
+| Too many bones in the game engine | Exported controls, MCH and ORG bones | Export a game rig of DEF bones only (shot 12-2) |
 
 ## <span class="sec-tag">Check yourself</span>Quiz
 
@@ -191,5 +191,5 @@ kinds = Counter(b.name.split("-")[0] if "-" in b.name else "control" for b in ri
 print(dict(kinds))
 ```
 
-Rigify names its internal bones with prefixes (`DEF-`, `ORG-`, `MCH-`); controls have plain names. The DEF count is roughly what a game engine will see after an Only Deform Bones export.
+Rigify names its internal bones with prefixes (`DEF-`, `ORG-`, `MCH-`); controls have plain names. The DEF count is what a game engine should see; an Only Deform Bones export of the Rigify rig itself also includes the helper bones the DEF bones hang from, which is why capstone 2 exports a separate game rig.
 </details>

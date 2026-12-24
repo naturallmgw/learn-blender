@@ -1,0 +1,297 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Capstone 2: an animated game character"
+scene: l
+module: l2
+meta: about 20 to 30 hours, over several sessions · after Scenes 2 to 8 and 11 · 5-question quiz · 3 stretch goals
+lede: "The second capstone makes a character that walks and jumps in your game engine. You'll design it, model a game-friendly body, unwrap and texture it, rig it with Rigify, animate idle, walk, run and jump, then build the piece most tutorials skip: a clean game rig of deform bones only, with every clip baked onto it, exported and checked. A script runs the whole rig-to-engine pipeline on a blocky stand-in so you can see each step work."
+video: 27woi8FsgAU
+videoNote: "Pierrick Picaut's extensive guide to getting a rigged character from Blender into Unreal and Unity. It goes deeper on the engine side than this page."
+next:
+  href: lessons/capstone-short/
+  label: "Next: capstone 3, a short animated film"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The brief</span>What you're making
+
+A **stylised character** for a third-person game: about 1.8 m, chunky proportions, readable from behind the camera. It needs **idle**, **walk**, **run** and **jump** clips and must work with your engine's character controller.
+
+**Done means**: imports at the right size, standing at the origin facing forward; one skeletal mesh with a clean skeleton (a root and deform bones only); four named clips that loop where they should; a Humanoid avatar in Unity, or a Skeleton that retargets in Unreal; and the character walks around a test level driven by input.
+
+<Fig name="l2-gamerig" wide caption="Rigify's control rig is for animating: 222 bones of controls and helpers. The game rig is a clean chain of the 35 deform bones under one root. It follows the control rig, the motion is baked onto it as plain keys, and only it goes into the FBX." />
+
+## <span class="sec-tag">Milestone 1</span>Design (shot 2-7)
+
+Front and side sketches or references in the same pose: **A-pose** (arms down at about 45°) deforms the shoulders better than a T-pose. Decide the budget: about 8,000 to 15,000 triangles for a main character on desktop, one or two texture sets.
+
+## <span class="sec-tag">Milestone 2</span>Model (shots 2-3, 2-4, 3-4, 3-5)
+
+- Model with clean quads and **edge loops where it bends**: three loops at elbows and knees, loops around shoulders and hips. Joints need geometry to bend nicely.
+- Sculpt a high-res version if you want baked detail, then retopologise (shot 3-5).
+- Mirror the left side (Mirror modifier) until the end; apply it before rigging.
+
+## <span class="sec-tag">Milestone 3</span>UVs and texture (Scene 4, shot 5-1)
+
+Seams hidden under arms, down the sides and the back of the head; the face gets more texture space. Bake, then paint or build PBR maps. Keep it stylised: strong base colours, gentle roughness variation.
+
+## <span class="sec-tag">Milestone 4</span>Rig (shots 7-1, 7-2, 7-4)
+
+- Add Rigify's **Human (Meta-Rig)**, fit every bone to the body (Edit Mode on the metarig, X-Axis Mirror on), **Generate Rig**.
+- Parent the mesh to the generated rig **With Automatic Weights**. Test extreme poses; fix weights at shoulders, hips and the neck.
+
+## <span class="sec-tag">Milestone 5</span>Animate (Scene 8)
+
+- **Idle**: 60 frames, breathing, a slight weight shift. Loop.
+- **Walk**: the four poses (shot 8-3), 24 to 30 frames. Loop. In place.
+- **Run**: shorter cycle, flight phase, more lean. Loop.
+- **Jump**: anticipation, take-off, air, landing, recovery (shot 8-2). One-shot. Or split into Jump Start, Fall and Land clips, which games usually want.
+- One action each with a fake user and its frame range (shot 8-4).
+
+## <span class="sec-tag">Milestone 6</span>The game rig
+
+Rigify's deform bones (`DEF-`) aren't parented to each other; they hang from `ORG-` and `MCH-` helpers. Export the Rigify rig with Only Deform Bones and those helpers come along: about 20 extra bones for the Basic Human, with odd names and the wrong hierarchy for retargeting. So:
+
+1. Make a new armature named `Armature` with a `root` bone at the origin, and a copy of each `DEF-` bone at the same place and roll.
+2. Parent each copy to the nearest `DEF-` ancestor in the control rig (or `root`).
+3. Give each game-rig bone a **Copy Transforms** constraint to the control rig's bone of the same name.
+4. For each clip: play it on the control rig, and **Bake Action** (Pose > Animation > Bake Action, Visual Keying on) onto the game rig.
+5. Remove the constraints; point the mesh's Armature modifier at the game rig; name the baked clips Idle, Walk, Run, Jump.
+
+The mesh's vertex groups are named after `DEF-` bones, so it deforms with the game rig unchanged.
+
+## <span class="sec-tag">Milestone 7</span>Export and check (shots 11-2, 11-3)
+
+Export the game rig and the mesh: Add Leaf Bones off, Bake Animation with All Actions, your engine's axis and scale settings. In Unity: Rig > Humanoid, Configure, fix mapping; Loop Time on loops; an Animator Controller with a Blend Tree from Idle to Walk to Run by speed. In Unreal: a new Skeleton; IK Retargeter if you want the mannequin's animations; an Animation Blueprint with a Blend Space by speed and a Jump state.
+
+<Callout kind="game" title="Root motion or in place">
+For a beginner controller, keep clips in place and let the engine move the character (match the walk speed, shot 8-3). If you want root motion, animate the `root` bone moving forward in the walk and run (on the control rig's root control) and turn on root motion in the engine; the game rig's `root` bone carries it.
+</Callout>
+
+## <span class="sec-tag">Reference build</span>The pipeline, scripted
+
+The script runs Milestones 4 to 7 on a blocky stand-in body (a box along each deform bone): it generates the Rigify rig, skins the body, keys Idle, Walk and Jump on the controls, builds the game rig, bakes the three clips onto it, removes the constraints, exports, and re-imports the FBX. It checks the skin follows the jump, the game rig on its own reproduces it, the FBX has exactly the root plus the 35 deform bones, and the three clips arrive with their lengths and still lift the head when played:
+
+<Code file="game_character_pipeline.py" on="Text Editor > Run Script, in a new General file (it clears the scene)">
+```python
+import bpy, bmesh, addon_utils, os, tempfile
+from mathutils import Vector
+
+out = tempfile.mkdtemp()
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.render.fps = 30
+addon_utils.enable("rigify", default_set=True)
+
+# ---- 1. a rig first: Rigify's Basic Human metarig, generated into a full rig (shot 7-4)
+bpy.ops.object.armature_basic_human_metarig_add()
+metarig = bpy.context.active_object
+bpy.ops.pose.rigify_generate()
+rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE' and o != metarig)
+rig.name = "RIG-Hero"                                   # the control rig: for animating in Blender
+metarig.hide_set(True)
+deform = [b for b in rig.data.bones if b.use_deform]
+
+# ---- 2. a blocky stylised body built along the deform bones: one box per bone, one mesh
+bm = bmesh.new()
+for b in deform:
+    head, tail = rig.matrix_world @ b.head_local, rig.matrix_world @ b.tail_local
+    length = (tail - head).length
+    thick = 0.16 if b.name.startswith(("DEF-spine", "DEF-pelvis")) else 0.07
+    if "hand" in b.name or "f_" in b.name or "thumb" in b.name or "palm" in b.name:
+        thick = 0.03
+    geom = bmesh.ops.create_cube(bm, size=1.0)["verts"]
+    bmesh.ops.scale(bm, vec=(thick, thick, length), verts=geom)
+    bmesh.ops.translate(bm, vec=(0, 0, length / 2), verts=geom)
+    rot = (tail - head).to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    bmesh.ops.transform(bm, matrix=rot, verts=geom)
+    bmesh.ops.translate(bm, vec=head, verts=geom)
+mesh = bpy.data.meshes.new("SK_Hero")
+bm.to_mesh(mesh); bm.free()
+body = bpy.data.objects.new("SK_Hero", mesh)
+scene.collection.objects.link(body)
+body.data.materials.append(bpy.data.materials.new("M_Hero"))
+
+# ---- 3. skin it: automatic weights to the deform bones (shot 7-2)
+bpy.ops.object.select_all(action='DESELECT')
+body.select_set(True); rig.select_set(True)
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+weighted = len([g for g in body.vertex_groups if g.name.startswith("DEF-")])
+
+# ---- 4. three clips on the rig's controls (shots 8-1 to 8-4)
+pb = rig.pose.bones
+def clip(name, length, keys, loop=True):
+    act = bpy.data.actions.new(name)
+    act.use_fake_user, act.use_frame_range, act.frame_range = True, True, (1, length)
+    rig.animation_data_create(); rig.animation_data.action = act
+    for frame, poses in keys.items():
+        for bone, loc in poses.items():
+            pb[bone].location = loc
+            pb[bone].keyframe_insert("location", frame=frame)
+    return act
+rest = {"torso": (0, 0, 0), "foot_ik.L": (0, 0, 0), "foot_ik.R": (0, 0, 0)}
+idle = clip("Idle", 61, {1: rest, 31: {**rest, "torso": (0, 0, -0.02)}, 61: rest})
+walk = clip("Walk", 25, {1: {"torso": (0, 0, -0.03), "foot_ik.L": (0, -0.3, 0), "foot_ik.R": (0, 0.3, 0)},
+                         7: {"torso": (0, 0, 0.0), "foot_ik.L": (0, 0, 0), "foot_ik.R": (0, 0, 0.12)},
+                         13: {"torso": (0, 0, -0.03), "foot_ik.L": (0, 0.3, 0), "foot_ik.R": (0, -0.3, 0)},
+                         19: {"torso": (0, 0, 0.0), "foot_ik.L": (0, 0, 0.12), "foot_ik.R": (0, 0, 0)},
+                         25: {"torso": (0, 0, -0.03), "foot_ik.L": (0, -0.3, 0), "foot_ik.R": (0, 0.3, 0)}})
+jump = clip("Jump", 31, {1: rest, 6: {**rest, "torso": (0, 0, -0.25)},                               # anticipation
+                         14: {"torso": (0, 0, 0.6), "foot_ik.L": (0, 0, 0.6), "foot_ik.R": (0, 0, 0.6)},
+                         24: {**rest, "torso": (0, 0, -0.15)}, 31: rest}, loop=False)
+
+# does the body really follow? move to the jump's top and compare a vertex height
+rig.animation_data.action = jump
+scene.frame_set(1)
+z_rest = max((body.matrix_world @ v.co).z for v in body.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices)
+scene.frame_set(14)
+z_jump = max((body.matrix_world @ v.co).z for v in body.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices)
+print(f"Rig: {len(rig.data.bones)} bones, {len(deform)} deform; body weighted to {weighted} of them")
+print(f"Top of the head: {z_rest:.2f} m standing, {z_jump:.2f} m at the top of the jump")
+
+# ---- 5. a GAME RIG: Rigify's DEF bones hang under ORG and MCH helper bones, so even "Only Deform Bones"
+#         would export those helpers too. Copy just the DEF bones into a clean armature, chained to each other.
+def deform_parent(bone):
+    p = bone.parent
+    while p and not p.use_deform:
+        p = p.parent
+    return p
+game = bpy.data.objects.new("Armature", bpy.data.armatures.new("GameRig"))   # "Armature": no extra root in Unreal
+scene.collection.objects.link(game)
+bpy.context.view_layer.objects.active = game
+bpy.ops.object.mode_set(mode='EDIT')
+root = game.data.edit_bones.new("root"); root.head, root.tail = (0, 0, 0), (0, 0.2, 0)
+for b in deform:
+    eb = game.data.edit_bones.new(b.name)
+    eb.head, eb.tail = b.head_local, b.tail_local
+    eb.roll = 0.0
+    eb.matrix = b.matrix_local                    # same position and roll as the control rig's bone
+for b in deform:
+    p = deform_parent(b)
+    game.data.edit_bones[b.name].parent = game.data.edit_bones[p.name] if p else root
+bpy.ops.object.mode_set(mode='POSE')
+for pbone in game.pose.bones:
+    if pbone.name in rig.pose.bones:
+        c = pbone.constraints.new('COPY_TRANSFORMS')  # follow the control rig exactly
+        c.target, c.subtarget = rig, pbone.name
+bpy.ops.object.mode_set(mode='OBJECT')
+body.modifiers["Armature"].object = game          # the mesh now deforms with the game rig (same bone names)
+
+# bake each clip from the control rig onto the game rig, as plain keys on the DEF bones
+game_clips = []
+for act in (idle, walk, jump):
+    rig.animation_data.action = act
+    bpy.context.view_layer.objects.active = game
+    game.select_set(True)
+    bpy.ops.object.mode_set(mode='POSE')
+    bpy.ops.pose.select_all(action='SELECT')
+    start, end = (int(f) for f in act.frame_range)
+    bpy.ops.nla.bake(frame_start=start, frame_end=end, only_selected=True, visual_keying=True,
+                     clear_constraints=False, use_current_action=False, bake_types={'POSE'})
+    baked = game.animation_data.action
+    baked.name, baked.use_fake_user = "Game-" + act.name, True
+    baked.use_frame_range, baked.frame_range = True, act.frame_range
+    game_clips.append(baked)
+    bpy.ops.object.mode_set(mode='OBJECT')
+for act in (idle, walk, jump):
+    act.use_fake_user = False                      # keep only the game rig's clips for export...
+for pbone in game.pose.bones:                      # the keys now hold the motion: drop the link to the control rig
+    for c in list(pbone.constraints):
+        pbone.constraints.remove(c)
+names = [act.name for act in (idle, walk, jump)]
+for act in (idle, walk, jump):
+    bpy.data.actions.remove(act)                   # ...in this export file (your working file keeps them)
+for act, name in zip(game_clips, names):
+    act.name = name                                # the engine sees Idle, Walk, Jump
+game.animation_data.action = game_clips[2]         # the game rig alone, playing the baked jump
+scene.frame_set(14)
+z_game = max((body.matrix_world @ v.co).z for v in body.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices)
+print(f"Game rig, baked jump at frame 14: top of the head at {z_game:.2f} m")
+game.animation_data.action = None
+
+# ---- 6. export for the engine: game rig + mesh, every action a clip (shots 11-2, 11-3)
+bpy.ops.object.select_all(action='DESELECT')
+game.select_set(True); body.select_set(True)
+path = os.path.join(out, "SK_Hero.fbx")
+bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'ARMATURE', 'MESH'},
+                         add_leaf_bones=False, bake_anim=True,
+                         bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False, mesh_smooth_type='FACE',
+                         apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y', bake_space_transform=True)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.fbx(filepath=path)
+imported = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+fbx_bones = len(imported.data.bones)
+fbx_clips = sorted((a.name.split("|")[-1], int(a.frame_range[1] - a.frame_range[0]) + 1) for a in bpy.data.actions)
+imported.animation_data.action = next(a for a in bpy.data.actions if a.name.endswith("Jump"))
+hero = next(o for o in bpy.data.objects if o.type == 'MESH')
+def head_top(frame):
+    bpy.context.scene.frame_set(frame)
+    return max((hero.matrix_world @ v.co).z for v in hero.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices)
+fbx_rise = head_top(14) - head_top(1)
+print(f"In the FBX: {fbx_bones} bones and clips {fbx_clips}; the jump lifts the head {fbx_rise:.2f} m")
+
+# check: len(deform) > 30 and weighted >= len(deform) - 5 and z_jump - z_rest > 0.5
+# check: fbx_bones == len(deform) + 1 and abs(z_game - z_jump) < 0.01
+# check: fbx_clips == [("Idle", 61), ("Jump", 31), ("Walk", 25)] and abs(fbx_rise - (z_jump - z_rest)) < 0.01
+```
+</Code>
+
+Without the game rig, the same export would contain 56 bones, including `MCH-spine`, `ORG-pelvis.L` and `torso`. Unity's Humanoid mapping and Unreal's retargeting work far better with the clean 36.
+
+## <span class="sec-tag">Review</span>Before you call it done
+
+| Check | Look for |
+|---|---|
+| Deformation | Elbows, knees and shoulders bend without collapsing in extreme poses |
+| Skeleton | One root, deform bones only, sensible names; same skeleton for every clip |
+| Clips | Idle, Walk, Run, Jump named exactly; loops seamless; no foot sliding at the engine's speed |
+| Scale and facing | 1.8 m tall, facing the engine's forward, standing at the origin |
+| Textures | Correct colour spaces (normal map as Normal map / non-colour) |
+| In game | Blend Tree or Blend Space moves smoothly from idle to run; jump plays on input |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Why model elbows and knees with several edge loops?', o:['For UVs','So they have geometry to bend smoothly','For LODs','To add triangles'], a:1, w:'Deformation needs vertices at the joint.'},
+  {q:'Why does Only Deform Bones on a Rigify rig still export extra bones?', o:['It\'s a bug','The DEF bones are parented to ORG and MCH helper bones, which come along','Leaf bones','LODs'], a:1, w:'The exporter keeps the hierarchy above each deform bone.'},
+  {q:'How does the game rig get its animation?', o:['It\'s animated by hand again','Copy Transforms to the control rig, then baked to keys','Exported from Unity','Shape keys'], a:1, w:'Visual keying records what the constraints produce.'},
+  {q:'Why remove the game rig\'s constraints after baking?', o:['To save memory only','Otherwise they keep overriding the baked keys with the control rig\'s current pose','Unity requires it','For LODs'], a:1, w:'Constraints are evaluated after keys.'},
+  {q:'Which Unity rig type lets the walk play on other human characters?', o:['Generic','Humanoid','Legacy','None'], a:1, w:'Humanoid retargets between avatars.'}
+]} />
+
+## <span class="sec-tag">Stretch goals</span>Go further
+
+### 1. A run with a lean and a turn
+
+Add Run, and Walk Left and Walk Right variants for a blend space.
+
+<details>
+<summary>Show a way</summary>
+
+Run: 16-frame cycle with a flight phase, torso leaning forward about 10°, arms bent. Strafe clips: the same walk with feet stepping sideways and the hips facing forward. In the engine, a 2D Blend Space (Unreal) or a 2D Blend Tree (Unity) uses forward and sideways speed to mix them.
+</details>
+
+### 2. A face
+
+Add blinks and a smile with shape keys (shot 7-5).
+
+<details>
+<summary>Show a way</summary>
+
+Shape keys Blink_L, Blink_R and Smile on the head mesh. Animate them in the Idle (a blink every 3 to 4 seconds). FBX exports shape keys as blend shapes (morph targets) and their animation with the clip; in Unity they appear on the Skinned Mesh Renderer, in Unreal as Morph Targets on the skeletal mesh.
+</details>
+
+### 3. Automate the game rig
+
+Turn the game-rig steps into an add-on button (shot 11-5).
+
+<details>
+<summary>Show a way</summary>
+
+An operator `hero.make_game_rig` containing steps 1 to 3 of Milestone 6 (create, parent, constrain), and a second operator `hero.bake_clips` that loops over actions with a fake user, bakes each and names the result. Put both buttons in a "Game Export" panel next to the exporter from shot 11-5, so a re-export after any animation change is two clicks.
+</details>

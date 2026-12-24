@@ -4,7 +4,7 @@ title: "Game-ready assets"
 scene: k
 module: k1
 meta: about 3 hours · after Scenes 2 to 5 · 5-question quiz · 3 exercises
-lede: "A model that renders beautifully in Blender can still be a problem in a game engine: too many triangles, the wrong scale, a pivot in the wrong place, no collision. You'll learn polygon budgets counted in triangles, levels of detail, naming conventions, scale and units, origins and pivots, applying transforms, collision meshes, and sockets marked with empties. The build is the tavern barrel from shot 2-7, made game-ready with three LODs, a collision hull and a socket."
+lede: "A model that renders beautifully in Blender can still be a problem in a game engine: too many triangles, the wrong scale, a pivot in the wrong place, no collision. You'll learn polygon budgets counted in triangles, levels of detail, naming conventions, scale and units, origins and pivots, applying transforms, collision meshes, and sockets marked with empties. The build is the tavern barrel from shot 2-8, made game-ready with three LODs, a collision hull and a socket."
 video: v1xBGuxTqfI
 videoNote: "LMHPOLY makes LODs in Blender and sets them up in Unity. This page adds collision, sockets, naming and a script that checks the whole checklist."
 next:
@@ -78,7 +78,7 @@ scene = bpy.context.scene
 bpy.data.objects.remove(bpy.data.objects["Cube"])
 scene.unit_settings.system, scene.unit_settings.scale_length = 'METRIC', 1.0   # 1 Blender unit = 1 metre
 
-# ---- the barrel from shot 2-7: 90 cm tall, 60 cm across, bulging staves; origin at its base
+# ---- the barrel from shot 2-8: 90 cm tall, 60 cm across, bulging staves; origin at its base
 bm = bmesh.new()
 RINGS, SIDES = 9, 24
 rings = []

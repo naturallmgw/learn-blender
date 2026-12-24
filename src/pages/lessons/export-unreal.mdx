@@ -33,14 +33,14 @@ import Quiz from '../../components/Quiz.astro';
 | Apply Modifiers | On | |
 | **Add Leaf Bones** | **Off** | No `_end` bones |
 | Primary / Secondary Bone Axis | Y / X | Blender's bone axes, kept as they are |
-| **Only Deform Bones** | **On** (Rigify) | Only the skinning bones |
+| **Only Deform Bones** | **On** | Only the skinning bones (for Rigify, export a game rig: shot 12-2) |
 | Bake Animation | On, All Actions | One Animation Sequence per action |
 
 Unreal uses centimetres and Blender metres; the FBX records the unit, and Unreal converts on import. Keep Blender's unit scale at 1.0 and model in metres.
 
 ## <span class="sec-tag">Step 2</span>Smoothing
 
-Mark sharp edges (shot 2-6) or use **Shade Auto Smooth** / **Smooth by Angle**, then export with **Smoothing: Face**. Unreal builds its normals from those smoothing groups. If you bake normal maps (shot 4-4), export the low poly with the same smoothing you baked with, and consider exporting **tangents** (Tangent Space option) so the normal map matches exactly.
+Mark sharp edges (shot 2-3) or use **Shade Auto Smooth** / **Smooth by Angle**, then export with **Smoothing: Face**. Unreal builds its normals from those smoothing groups. If you bake normal maps (shot 4-4), export the low poly with the same smoothing you baked with, and consider exporting **tangents** (Tangent Space option) so the normal map matches exactly.
 
 ## <span class="sec-tag">Step 3</span>Static meshes
 
