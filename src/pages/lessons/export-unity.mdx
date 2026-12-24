@@ -1,0 +1,232 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Exporting to Unity"
+scene: k
+module: k2
+meta: about 2½ hours · after shot 11-1 · 5-question quiz · 3 exercises
+lede: "The trip from Blender to Unity has a few traps: the wrong scale, a −90° rotation on every object, extra bones, missing clips. You'll learn the FBX settings that get it right, glTF as an alternative, how materials and textures come across, how to bring a rig and its animations in as a Humanoid, and how to check the result in Unity. The build is a prop and an animated character exported and checked."
+video: Ojh3aE53j-c
+videoNote: "A focused walkthrough of rotation, scale and animations from Blender to Unity. This page lists the exact settings and a script that exports and re-imports to prove them."
+next:
+  href: lessons/export-unreal/
+  label: "Next: exporting to Unreal Engine"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Different axes
+
+<Fig name="k2-unity" wide caption="Blender's up is Z and Unity's up is Y, so the exporter has to turn everything. With these settings it turns the data itself rather than adding a rotation to each object, and it writes real-world scale, so objects arrive with scale 1 and rotation 0." />
+
+## <span class="sec-tag">Step 1</span>Before exporting
+
+Run the shot 11-1 checklist: metric units at scale 1.0, transforms applied, origins in place, names set (`SM_Crate`, `M_Wood`), modifiers you want kept are fine (the exporter can apply them).
+
+## <span class="sec-tag">Step 2</span>FBX settings for Unity
+
+**File > Export > FBX** with:
+
+| Setting | Value | Why |
+|---|---|---|
+| Limit to | Selected Objects | Export only what you mean to |
+| Object Types | Mesh (+ Armature for characters) | Skip cameras and lights |
+| **Apply Scalings** | **FBX All** | Unity gets scale 1, not 100 or 0.01 |
+| **Forward / Up** | **−Z Forward, Y Up** | Unity's axes |
+| **Apply Transform** | **On** | Bakes the axis change into the mesh: rotation 0 in Unity |
+| Apply Modifiers | On | Mirror, Bevel and the like become real geometry |
+| Smoothing | Face | Keeps your sharp edges |
+| **Add Leaf Bones** | **Off** | No extra `_end` bones on every chain |
+| **Bake Animation** | On, **All Actions** on, NLA Strips off | One clip per action (shot 8-4) |
+
+Save the export as a **Preset** (the + by the presets menu) so every export uses the same settings. Apply Transform is marked experimental; it works well for meshes and armatures but test it on your own rigs.
+
+## <span class="sec-tag">Step 3</span>Materials and textures
+
+FBX carries material names and slots, not node trees. In Unity:
+
+- Select the model, **Materials** tab: **Extract Materials** to editable Unity materials, then assign textures (or let Unity search by name). Unity's URP and HDRP **Lit** shaders take Base Map, Metallic (packed with Smoothness in alpha), Normal Map and Occlusion, the same PBR channels as shot 5-1.
+- Bake procedural materials to images first (shot 4-4); Unity can't read Blender's nodes.
+- Name textures to match: `T_Crate_BaseColor`, `T_Crate_Normal`. Set normal maps' **Texture Type** to Normal map.
+
+**glTF** (File > Export > glTF 2.0, `.glb`) is the open alternative: it does carry PBR materials and their textures, and with Unity's **glTFast** package installed it imports with materials set up. FBX is still the most common choice for rigs and animation.
+
+## <span class="sec-tag">Step 4</span>Rigs and animation
+
+- Export the armature and the meshes it deforms together. For a Rigify rig, turn on **Only Deform Bones** so only the `DEF-` bones go (the control bones are for animators).
+- In Unity, select the model, **Rig** tab: **Animation Type: Humanoid**, then **Configure** to check that every bone mapped (hips, spine, legs, arms, head). Humanoid lets you share animations between different characters and use Unity's retargeting.
+- **Animation** tab: each action is a clip (named `Armature|Action`). Tick **Loop Time** on loops (idle, walk, run). Check the start and end frames.
+- Generic (not Humanoid) is fine for non-human rigs: a robot arm, a door, an animal.
+
+<Callout kind="unity" title="What to look at after import">
+Drop the model into the scene and check: Transform shows scale (1, 1, 1) and rotation (0, 0, 0); a 1 m cube matches a Unity cube; the prop stands on the ground at Y = 0. For a character: the Rig tab says the avatar is valid, and the clips play in the Animation preview. If scale is 100, Apply Scalings was not FBX All; if rotation is −90 on X, Apply Transform was off.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="Prop and character to Unity">
+
+1. Crate: `SM_Crate`, 1 m, origin at its base, transforms applied, material `M_Wood`.
+2. Character: a rig with a skinned mesh and an action. For Rigify, Only Deform Bones.
+3. Export the crate alone, then the character alone, with the settings above. Save the preset.
+4. Copy the FBX files into Unity's Assets folder. Check Transforms, Extract Materials, set the Rig to Humanoid (for humans) or Generic, set Loop Time on loops.
+5. Optional: export the crate as `.glb` too and compare with glTFast.
+
+</Steps>
+
+The script makes a crate and a tiny two-bone character with a Wave action, exports both as FBX with the Unity settings and the crate as glTF, then imports each file into an empty scene and checks the size, material, bones (no leaf bones) and clip length:
+
+<Code file="export_for_unity.py" on="Text Editor > Run Script, in a new General file (it clears the scene)">
+```python
+import bpy, os, tempfile
+from mathutils import Matrix
+
+out = tempfile.mkdtemp()                                  # where the files go (your project's Assets folder, in practice)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.render.fps = 30
+
+# ---- a prop: a crate, 1 m, origin at its base, transforms applied
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.5))
+crate = bpy.context.active_object
+crate.name = crate.data.name = "SM_Crate"
+crate.data.transform(Matrix.Translation((0, 0, 0.5)))    # origin to the base
+crate.location = (0, 0, 0)
+crate.data.materials.append(bpy.data.materials.new("M_Wood"))
+
+# ---- a tiny "character": a two-bone arm skinned to a mesh, with one action
+bpy.ops.object.armature_add(location=(3, 0, 0))
+rig = bpy.context.active_object
+rig.name = "Robot"
+bpy.ops.object.mode_set(mode='EDIT')
+root = rig.data.edit_bones[0]; root.name = "Root"; root.head, root.tail = (0, 0, 0), (0, 0, 0.5)
+arm = rig.data.edit_bones.new("Arm"); arm.head, arm.tail, arm.parent = (0, 0, 0.5), (0, 0, 1.5), root
+bpy.ops.object.mode_set(mode='OBJECT')
+bpy.ops.mesh.primitive_cylinder_add(radius=0.15, depth=1.5, location=(3, 0, 0.75))
+body = bpy.context.active_object
+body.name = "Robot_Body"
+body.select_set(True); rig.select_set(True)
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.parent_set(type='ARMATURE_AUTO')            # automatic weights, as in shot 7-2
+rig.animation_data_create()
+rig.animation_data.action = bpy.data.actions.new("Wave")
+pb = rig.pose.bones["Arm"]
+for frame, angle in ((1, 0.0), (15, 0.6), (30, 0.0)):
+    pb.rotation_mode = 'XYZ'; pb.rotation_euler.x = angle
+    pb.keyframe_insert("rotation_euler", frame=frame)
+scene.frame_start, scene.frame_end = 1, 30
+
+# ---- FBX for Unity: one file for the prop, one for the character
+fbx_common = dict(apply_unit_scale=True, apply_scale_options='FBX_SCALE_ALL',   # scale 1 in Unity, not 100
+                  axis_forward='-Z', axis_up='Y', bake_space_transform=True,     # "Apply Transform": no -90° X rotation
+                  use_mesh_modifiers=True, mesh_smooth_type='FACE')
+bpy.ops.object.select_all(action='DESELECT'); crate.select_set(True)
+bpy.ops.export_scene.fbx(filepath=os.path.join(out, "SM_Crate.fbx"), use_selection=True,
+                         object_types={'MESH'}, **fbx_common)
+bpy.ops.object.select_all(action='DESELECT'); rig.select_set(True); body.select_set(True)
+bpy.ops.export_scene.fbx(filepath=os.path.join(out, "Robot.fbx"), use_selection=True,
+                         object_types={'ARMATURE', 'MESH'}, add_leaf_bones=False,    # no extra "_end" bones
+                         bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False,
+                         **fbx_common)
+# ---- glTF: the open alternative (Unity reads it with the glTFast package)
+bpy.ops.object.select_all(action='DESELECT'); crate.select_set(True)
+bpy.ops.export_scene.gltf(filepath=os.path.join(out, "SM_Crate.glb"), use_selection=True, export_format='GLB')
+print("Exported:", sorted(os.listdir(out)))
+
+# ---- check the files: import them into an empty scene, like the engine would
+def reimport(name, op):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    op(filepath=os.path.join(out, name))
+    return bpy.context.scene
+s = reimport("SM_Crate.fbx", bpy.ops.import_scene.fbx)
+c = bpy.data.objects["SM_Crate"]
+crate_dims = tuple(round(d, 3) for d in c.dimensions)
+crate_ok = (crate_dims == (1.0, 1.0, 1.0), [m.name for m in c.data.materials])
+print("Crate back from FBX:", crate_dims, crate_ok[1])
+s = reimport("Robot.fbx", bpy.ops.import_scene.fbx)
+robot = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+bones = sorted(b.name for b in robot.data.bones)          # no Arm_end / Root_end leaf bones
+clips = {a.name: tuple(int(f) for f in a.frame_range) for a in bpy.data.actions}
+print("Robot back from FBX: bones", bones, "| clips", clips)
+s = reimport("SM_Crate.glb", bpy.ops.import_scene.gltf)
+glb_dims = tuple(round(d, 3) for d in bpy.data.objects["SM_Crate"].dimensions)
+print("Crate back from glTF:", glb_dims)
+
+# check: crate_ok == (True, ["M_Wood"])
+# check: bones == ["Arm", "Root"] and any(r == (1, 30) for r in clips.values()) and any("Wave" in n for n in clips)
+# check: glb_dims == (1.0, 1.0, 1.0)
+```
+</Code>
+
+Re-importing into Blender is a quick check you can run without leaving Blender: it shows what's in the file. The clip comes back as `Robot|Robot|Wave` because Blender's importer adds the armature's name in front of what the exporter wrote (`Robot|Wave`); Unity shows `Robot|Wave`.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Model is 100 times too big or small | Apply Scalings left on the default | FBX All, and unit scale 1.0 |
+| Rotation shows −90 on X | Apply Transform off | Turn it on, or fix in Unity with an empty parent |
+| Every bone chain has an extra `_end` bone | Add Leaf Bones on | Turn it off |
+| Clips missing or one long clip | NLA Strips on, or actions without fake users | All Actions on; fake users (shot 8-4) |
+| Humanoid avatar invalid | Control bones exported, or a bone missing | Only Deform Bones; check the mapping |
+| Textures pink or missing | Materials not extracted, or wrong render pipeline shader | Extract Materials; use URP or HDRP Lit |
+| Faces look inside out | Flipped normals | Recalculate normals in Blender (shot 2-6) |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which setting stops Unity showing scale 100?', o:['Apply Modifiers','Apply Scalings: FBX All','Add Leaf Bones','Smoothing: Face'], a:1, w:'FBX All writes real-world scale.'},
+  {q:'Which setting removes the −90° X rotation?', o:['Apply Transform','Bake Animation','Selected Objects','Path Mode'], a:0, w:'It bakes the axis change into the data.'},
+  {q:'What does Add Leaf Bones do?', o:['Adds hair','Adds an extra bone at the end of every chain','Adds collision','Adds LODs'], a:1, w:'Turn it off for game engines.'},
+  {q:'Which Unity rig type lets clips be shared between human characters?', o:['Generic','Legacy','Humanoid','None'], a:2, w:'Humanoid maps bones to a standard avatar.'},
+  {q:'Why export a Rigify rig with Only Deform Bones?', o:['Smaller textures','The engine gets just the skinning bones, not the controls','It\'s required for glTF','To add leaf bones'], a:1, w:'Controls are for animating in Blender.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Packed textures
+
+Export the crate so its textures travel inside the FBX.
+
+<details>
+<summary>Show a solution</summary>
+
+In the FBX export settings, **Path Mode: Copy** and click the **Embed Textures** button next to it. The image files are packed into the FBX. In Unity, the Materials tab's **Extract Textures** unpacks them into a folder. Embedding makes one tidy file but a bigger one; many teams keep textures as separate files instead.
+</details>
+
+### 2. A walk cycle as Humanoid
+
+Bring the walk cycle from shot 8-3 into Unity and play it on a Unity character.
+
+<details>
+<summary>Show a solution</summary>
+
+Rig with Rigify (shot 7-4), animate the walk, export the rig with Only Deform Bones and All Actions. In Unity, Rig: Humanoid, Configure, fix any unmapped bones. Animation tab: the Walk clip, Loop Time and **Loop Pose** on, Root Transform settings to "Bake Into Pose" for in-place walks. Assign the clip to a different Humanoid character's Animator: Unity retargets it.
+</details>
+
+### 3. Export every SM_ object
+
+Write a script that exports each `SM_` object to its own FBX file with the Unity settings.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy, os
+folder = bpy.path.abspath("//export")
+os.makedirs(folder, exist_ok=True)
+settings = dict(use_selection=True, object_types={'MESH'}, apply_unit_scale=True,
+                apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y',
+                bake_space_transform=True, use_mesh_modifiers=True, mesh_smooth_type='FACE')
+for obj in [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith("SM_")]:
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.export_scene.fbx(filepath=os.path.join(folder, obj.name + ".fbx"), **settings)
+    print("exported", obj.name)
+```
+
+`//` means "next to the .blend file", so save the file first. Shot 11-5 turns this into a button.
+</details>

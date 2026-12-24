@@ -1,0 +1,211 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Python scripting in Blender"
+scene: k
+module: k4
+meta: about 3 hours · after Scene 1 (and basic Python) · 5-question quiz · 3 exercises
+lede: "Every button in Blender is Python underneath, so anything you do by hand you can automate. You'll use the Python Console and the Info editor to discover commands, learn the difference between bpy.data, bpy.context and bpy.ops, build meshes from code with bmesh, write and run scripts in the Text Editor, and store your own properties on objects. The build is a script that generates a city block of random buildings in a fraction of a second."
+video: cyt0O7saU4Q
+videoNote: "Darkfall's introduction to scripting in Blender. Every lesson in this course has already shown a script; this page explains the pieces they're made from."
+next:
+  href: lessons/addons-extensions/
+  label: "Next: writing add-ons and extensions"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Four doors
+
+<Fig name="k4-python" wide caption="bpy.data holds the file's contents; bpy.context says what's active and selected; bpy.ops runs the same commands as the menus; bmesh edits mesh data directly and quickly. Most scripts use all four." />
+
+## <span class="sec-tag">Step 1</span>Find the Python for anything
+
+- The **Scripting** workspace has a **Python Console** (try `bpy.data.objects[:]`), the **Info** editor, and the **Text Editor**.
+- **Info** logs every operator you run as Python: do something by hand, then copy the line from Info into your script.
+- **Edit > Preferences > Interface > Python Tooltips**: hovering any button or field shows its Python path.
+- In the Console, <kbd>Tab</kbd> completes names (`bpy.context.active_object.` then Tab lists everything an object has).
+- The API reference: docs.blender.org/api/current for every class and property.
+
+## <span class="sec-tag">Step 2</span>data, context, ops
+
+| | What it is | Example |
+|---|---|---|
+| `bpy.data` | All data-blocks in the file, whether visible or not | `bpy.data.materials.new("Concrete")` |
+| `bpy.context` | The current state: active object, selection, mode, scene | `bpy.context.selected_objects` |
+| `bpy.ops` | Operators: menu commands | `bpy.ops.object.shade_smooth()` |
+
+Prefer **bpy.data** when you can: it works anywhere, needs no selection, and is fast. **Operators** act on the context (the active object, the current editor), so they can fail in a script with "context is incorrect"; select and activate objects first, or pass a context override with `bpy.context.temp_override(...)`. Operators are also slow in loops because each one updates the scene.
+
+## <span class="sec-tag">Step 3</span>Meshes from code
+
+Two ways to make geometry:
+
+- **from_pydata**: `mesh.from_pydata(vertices, edges, faces)` with lists of coordinates and index tuples. Simple for small shapes.
+- **bmesh**: `bm = bmesh.new()`, then `bmesh.ops` (create_cube, extrude, bevel, subdivide, translate, scale...) and `bm.to_mesh(mesh)`. Fast and powerful; the same mesh tools as Edit Mode, without the UI.
+
+Remember `bm.free()` when done, and that one mesh with 30 buildings is much lighter for Blender than 30 objects.
+
+## <span class="sec-tag">Step 4</span>Scripts in the Text Editor
+
+- **New** text, write, **Run Script** (<kbd>Alt</kbd>+<kbd>P</kbd>). Errors appear in the Info editor and in the system console (Window > Toggle System Console on Windows; start Blender from a terminal elsewhere).
+- `print()` goes to the system console, not the Text Editor.
+- Scripts are saved inside the .blend. Tick **Register** on a text to run it every time the file opens (only for files you trust: Blender asks before running scripts in downloaded files).
+- **Custom properties**: `obj["building_count"] = 32` stores a value on any data-block; it shows in the Properties editor and can drive other values.
+
+<Callout kind="game" title="Pipelines for games">
+Game teams script Blender constantly: batch-export every asset with the right settings, rename to conventions, check budgets, bake LODs, generate collision. Blender can run headless: `blender -b file.blend --python script.py` runs a script without opening a window, which is how build servers process hundreds of assets. Shot 11-5 wraps a script in an add-on with a button.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="A random city block">
+
+1. Open the Scripting workspace. Text Editor > New.
+2. Import `bpy`, `bmesh`, `random`; set `random.seed(42)` so the city is the same each run.
+3. Loop over a 6 × 6 grid of lots; skip some for parks; for each building, `bmesh.ops.create_cube`, scale to a random footprint and height, move to its lot with its base on the ground.
+4. Write the bmesh into one new mesh, link a new object, add a material.
+5. Run it, then change the seed and run again for a new city.
+
+</Steps>
+
+The script also shows the slow way (20 cubes with `bpy.ops`) for comparison, stores the building count as a custom property, and checks the counts, heights and streets:
+
+<Code file="city_block.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, bmesh, random, time
+
+random.seed(42)                                     # the same "random" city every run; change it for a new one
+scene = bpy.context.scene
+
+# ---- bpy.data: everything in the file. bpy.context: what's selected and active right now
+print("Objects in the file:", [o.name for o in bpy.data.objects])
+print("Active object:", bpy.context.active_object.name, "| scene:", scene.name)
+bpy.data.objects.remove(bpy.data.objects["Cube"])   # data API: remove directly, no selecting needed
+
+# ---- bpy.ops: the same operators as the menus. Fine for a few objects, slow for many
+start = time.perf_counter()
+for i in range(20):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(i * 2, -12, 0.5))
+ops_time = time.perf_counter() - start
+for obj in [o for o in bpy.data.objects if o.name.startswith("Cube")]:
+    bpy.data.objects.remove(obj)
+
+# ---- bmesh: build geometry directly, all buildings in ONE mesh, much faster
+LOTS, LOT, STREET = 6, 8.0, 4.0                    # 6 x 6 lots of 8 m, 4 m streets between them
+start = time.perf_counter()
+bm = bmesh.new()
+heights, footprints = [], []
+for gx in range(LOTS):
+    for gy in range(LOTS):
+        if random.random() < 0.12:                  # leave some lots empty: little parks
+            continue
+        w, d = random.uniform(5, 7.5), random.uniform(5, 7.5)
+        h = random.choice((random.uniform(6, 15), random.uniform(15, 40)))   # mostly low, some towers
+        cx, cy = gx * (LOT + STREET), gy * (LOT + STREET)
+        geom = bmesh.ops.create_cube(bm, size=1.0)["verts"]
+        bmesh.ops.scale(bm, vec=(w, d, h), verts=geom)
+        bmesh.ops.translate(bm, vec=(cx, cy, h / 2), verts=geom)
+        heights.append(h)
+        footprints.append((cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2))
+mesh = bpy.data.meshes.new("CityBlock")
+bm.to_mesh(mesh)
+bm.free()
+city = bpy.data.objects.new("CityBlock", mesh)
+scene.collection.objects.link(city)
+bmesh_time = time.perf_counter() - start
+
+# ---- a material, set by data API, and a property you can read in the UI
+mat = bpy.data.materials.new("Concrete")
+mat.diffuse_color = (0.6, 0.6, 0.62, 1)
+city.data.materials.append(mat)
+city["building_count"] = len(heights)               # a custom property, visible in Object properties
+
+print(f"{len(heights)} buildings, {len(mesh.vertices)} vertices, tallest {max(heights):.1f} m")
+print(f"20 cubes with bpy.ops: {ops_time * 1000:.0f} ms; {len(heights)} buildings with bmesh: {bmesh_time * 1000:.0f} ms")
+def gap(a, b):                                       # distance between two footprints (0 if they touch)
+    dx = max(b[0] - a[1], a[0] - b[1], 0)
+    dy = max(b[2] - a[3], a[2] - b[3], 0)
+    return max(dx, dy)
+narrowest = min(gap(a, b) for i, a in enumerate(footprints) for b in footprints[i + 1:])
+print(f"Narrowest street between buildings: {narrowest:.1f} m")
+
+# check: 25 <= len(heights) <= 36 and len(mesh.vertices) == 8 * len(heights) and len(mesh.polygons) == 6 * len(heights)
+# check: 6 <= min(heights) and max(heights) <= 40 and city["building_count"] == len(heights)
+# check: narrowest >= STREET and min(v.co.z for v in mesh.vertices) == 0.0 and len([o for o in bpy.data.objects if o.type == 'MESH']) == 1
+```
+</Code>
+
+On the checker's computer, 20 cubes made with `bpy.ops` took longer than 32 buildings made with bmesh; your timings will differ, but the gap grows fast with hundreds of objects.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| `RuntimeError: context is incorrect` | Operator needs an active object, mode or editor | Use bpy.data instead, or select and activate first, or temp_override |
+| `KeyError: 'bpy_prop_collection[key]: key "Cube" not found'` | The name is different (Cube.001) or it was deleted | Print `bpy.data.objects.keys()` |
+| Script works once, then makes duplicates | Re-running adds more | Delete old results at the start of the script |
+| print shows nothing | Output goes to the system console | Toggle System Console, or run from a terminal |
+| Mesh looks wrong or dark | Normals inconsistent after building | `bmesh.ops.recalc_face_normals(bm, faces=bm.faces)` |
+| Script is very slow | bpy.ops in a big loop | bmesh or bpy.data; one mesh for many parts |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which gives you every material in the file?', o:['bpy.context.materials','bpy.data.materials','bpy.ops.materials','bmesh.materials'], a:1, w:'bpy.data holds all data-blocks.'},
+  {q:'Why can a bpy.ops call fail in a script?', o:['It\'s deprecated','It depends on the context: active object, mode or editor','Python is off','It needs a GPU'], a:1, w:'Operators act on the current context.'},
+  {q:'Where do you see the Python of what you just did by hand?', o:['Outliner','Info editor','Spreadsheet','Graph Editor'], a:1, w:'Info logs each operator as Python.'},
+  {q:'Why build many boxes in one bmesh?', o:['It\'s the only way','It\'s much faster and lighter than many objects','It adds UVs','It exports better'], a:1, w:'Fewer objects, no operator overhead.'},
+  {q:'What does random.seed(42) do?', o:['Makes it more random','Gives the same random results every run','Speeds it up','Nothing'], a:1, w:'Repeatable randomness: change the seed for a new layout.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Roofs and windows
+
+Give each tower (over 15 m) a small box on its roof for machinery.
+
+<details>
+<summary>Show a solution</summary>
+
+In the loop, after making a building with `h > 15`, make a second cube: `bmesh.ops.create_cube(bm, size=1.0)`, scale to `(w * 0.3, d * 0.3, 2.0)`, translate to `(cx, cy, h + 1.0)`. Same mesh, so no new objects. For windows, a material with a Brick Texture in object coordinates (shot 5-3) is far cheaper than modelling each one.
+</details>
+
+### 2. Rename to conventions
+
+Write a script that adds `SM_` to every mesh object without it and names each mesh data like its object.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+for obj in bpy.data.objects:
+    if obj.type != 'MESH':
+        continue
+    if not obj.name.startswith("SM_"):
+        obj.name = "SM_" + obj.name
+    obj.data.name = obj.name
+    print(obj.name)
+```
+
+Renaming is pure data: no selection needed.
+</details>
+
+### 3. Run headless
+
+Run the city script without opening Blender's window and save the result.
+
+<details>
+<summary>Show a solution</summary>
+
+Save the script as `city_block.py` and add a save at the end, with a full path (`//` means "next to the open .blend", and a headless run with no file open has none):
+
+```python
+bpy.ops.wm.save_as_mainfile(filepath="/home/you/projects/city.blend")
+```
+
+Then from a terminal: `blender -b --python city_block.py`. With `-b` Blender runs in the background, runs the script, saves, and quits. Add a `.blend` before `--python` to start from that file instead of the default scene.
+</details>

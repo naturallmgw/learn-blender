@@ -1,0 +1,222 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Exporting to Unreal Engine"
+scene: k
+module: k3
+meta: about 2½ hours · after shots 11-1 and 11-2 · 5-question quiz · 3 exercises
+lede: "Unreal Engine reads a lot from an FBX's names and structure: collision, sockets, the skeleton's root bone and smoothing. You'll learn the FBX settings for Unreal, why smoothing groups matter, static meshes with UCX collision and sockets, skeletal meshes with a clean root bone, animations, and what to choose in Unreal's import dialog. The build is the same crate and a character exported and checked for Unreal."
+video: dSziSB9LDig
+videoNote: "A walkthrough of a skeletal mesh and its animations going from Blender to Unreal Engine 5. This page adds static meshes, collision, sockets and a checked export script."
+next:
+  href: lessons/python-scripting/
+  label: "Next: Python scripting in Blender"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Names become features
+
+<Fig name="k3-unreal" wide caption="A static mesh FBX can carry its own collision (UCX_) and sockets (SOCKET_). A skeletal mesh FBX carries the bones under the armature object; naming that object Armature keeps Unreal from adding it as an extra bone above your root." />
+
+## <span class="sec-tag">Step 1</span>FBX settings for Unreal
+
+| Setting | Value | Why |
+|---|---|---|
+| Limit to | Selected Objects | Export one asset at a time |
+| Object Types | Mesh, Empty (static); Armature, Mesh (skeletal) | Empties carry sockets |
+| Apply Scalings | FBX Units Scale or All Local, scale 1.0 | With metric units at 1.0, a 1 m crate becomes 100 cm in Unreal |
+| Forward / Up | Defaults (−Z Forward, Y Up) | Unreal's importer converts the axes |
+| **Smoothing** | **Face** | Unreal wants smoothing groups; Normals Only gives a warning and can shade wrongly |
+| Apply Modifiers | On | |
+| **Add Leaf Bones** | **Off** | No `_end` bones |
+| Primary / Secondary Bone Axis | Y / X | Blender's bone axes, kept as they are |
+| **Only Deform Bones** | **On** (Rigify) | Only the skinning bones |
+| Bake Animation | On, All Actions | One Animation Sequence per action |
+
+Unreal uses centimetres and Blender metres; the FBX records the unit, and Unreal converts on import. Keep Blender's unit scale at 1.0 and model in metres.
+
+## <span class="sec-tag">Step 2</span>Smoothing
+
+Mark sharp edges (shot 2-6) or use **Shade Auto Smooth** / **Smooth by Angle**, then export with **Smoothing: Face**. Unreal builds its normals from those smoothing groups. If you bake normal maps (shot 4-4), export the low poly with the same smoothing you baked with, and consider exporting **tangents** (Tangent Space option) so the normal map matches exactly.
+
+## <span class="sec-tag">Step 3</span>Static meshes
+
+- Collision in the same file, named `UCX_` + the mesh name + `_00` (shot 11-1). In the import dialog, turn **Generate Missing Collision** off so Unreal uses yours.
+- Sockets: empties named `SOCKET_Name`, parented to the mesh. They appear in the Static Mesh editor's **Socket Manager**.
+- LODs: import LOD0, then in the Static Mesh editor > LOD Settings, **Import LOD Level 1** and so on, or let Unreal generate them. Large static meshes can use **Nanite**.
+- Pivot: Unreal uses the object's origin; keep it at the base, at the world origin when exporting.
+
+## <span class="sec-tag">Step 4</span>Skeletal meshes
+
+- **The armature object**: Blender writes it as a node above the bones. Unreal turns any such node into an extra root bone, unless the object is named **Armature**, which it skips. Name the object `Armature`.
+- **A root bone**: make the first bone a `root` at (0, 0, 0) lying on the floor, with the pelvis as its child. Unreal's root motion (shot 8-3) uses this bone.
+- Export the mesh and armature together. On import choose **Skeletal Mesh**, **Import Animations**, and for the first character create a new **Skeleton**; later characters with the same bones can share it, and so share animations.
+- Animations: each action becomes an **Animation Sequence**. Export animation-only FBXs later (armature only, no mesh) and import them onto the existing skeleton.
+
+<Callout kind="unreal" title="Matching the UE mannequin">
+To use Unreal's ready-made animations on your character, its skeleton must be retargeted: use the **IK Rig** and **IK Retargeter** assets (Drafting Table's animation sheet covers them). It's easier if your bones are named like Unreal's (`pelvis`, `spine_01`, `thigh_l`...) and the rest pose is close to theirs.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="Crate and character to Unreal">
+
+1. Crate: `SM_Crate`, origin at base, sharp edges marked; `UCX_SM_Crate_00` box hull; `SOCKET_Top` empty on the lid parented to it.
+2. Select all three, export with Smoothing Face, Object Types Mesh and Empty.
+3. Character: armature object named `Armature`, first bone `root` at the origin, pelvis as its child; deform bones only; an Idle action.
+4. Export armature and mesh with Add Leaf Bones off and All Actions.
+5. In Unreal: import the crate (Generate Missing Collision off) and check the collision and socket; import the character (new Skeleton, Import Animations) and play the Idle.
+
+</Steps>
+
+The script exports both with these settings, then re-imports each into an empty scene and checks the static file has the mesh, the collision and the socket, the skeletal file's bones start at `root` with no extra bone, and there's one 40-frame clip:
+
+<Code file="export_for_unreal.py" on="Text Editor > Run Script, in a new General file (it clears the scene)">
+```python
+import bpy, bmesh, os, tempfile
+from mathutils import Matrix
+
+out = tempfile.mkdtemp()
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+
+# ---- static mesh: a crate with a box collision and a socket on top
+bpy.ops.mesh.primitive_cube_add(size=1)
+crate = bpy.context.active_object
+crate.name = crate.data.name = "SM_Crate"
+crate.data.transform(Matrix.Translation((0, 0, 0.5)))          # origin at the base
+bpy.ops.object.shade_smooth_by_angle()                          # marks the sharp edges; Face smoothing exports them
+bpy.ops.mesh.primitive_cube_add(size=1.02)
+hull = bpy.context.active_object
+hull.name = hull.data.name = "UCX_SM_Crate_00"                  # convex collision for SM_Crate
+hull.data.transform(Matrix.Translation((0, 0, 0.51)))
+hull.display_type = 'WIRE'
+socket = bpy.data.objects.new("SOCKET_Top", None)               # becomes a socket in the Static Mesh editor
+scene.collection.objects.link(socket)
+socket.parent, socket.location = crate, (0, 0, 1.0)
+
+fbx_unreal = dict(use_selection=True, apply_unit_scale=True, apply_scale_options='FBX_SCALE_NONE',
+                  axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE',   # Face smoothing: no "no smoothing groups" warning
+                  use_mesh_modifiers=True, add_leaf_bones=False)
+bpy.ops.object.select_all(action='DESELECT')
+for o in (crate, hull, socket):
+    o.select_set(True)
+bpy.ops.export_scene.fbx(filepath=os.path.join(out, "SM_Crate.fbx"), object_types={'MESH', 'EMPTY'}, **fbx_unreal)
+
+# ---- skeletal mesh: the armature OBJECT is named "Armature", and the first bone is a root at the origin
+bpy.ops.object.armature_add()
+rig = bpy.context.active_object
+rig.name = "Armature"                                           # Unreal skips a node with this name: no extra root bone
+bpy.ops.object.mode_set(mode='EDIT')
+eb = rig.data.edit_bones
+root = eb[0]; root.name = "root"; root.head, root.tail = (0, 0, 0), (0, 0.3, 0)   # flat on the floor, at 0,0,0
+hips = eb.new("pelvis"); hips.head, hips.tail, hips.parent = (0, 0, 1.0), (0, 0, 1.2), root
+spine = eb.new("spine_01"); spine.head, spine.tail, spine.parent, spine.use_connect = (0, 0, 1.2), (0, 0, 1.6), hips, True
+bpy.ops.object.mode_set(mode='OBJECT')
+bpy.ops.mesh.primitive_cylinder_add(radius=0.25, depth=1.6, location=(0, 0, 0.8))
+body = bpy.context.active_object
+body.name = "SK_Dummy"
+body.select_set(True); rig.select_set(True)
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+rig.animation_data_create()
+rig.animation_data.action = bpy.data.actions.new("Idle")
+for frame, z in ((1, 0.0), (20, 0.03), (40, 0.0)):              # a gentle breathing bob, with root motion off
+    rig.pose.bones["pelvis"].location.y = z                    # (pelvis moves; root stays still)
+    rig.pose.bones["pelvis"].keyframe_insert("location", frame=frame)
+scene.frame_start, scene.frame_end = 1, 40
+bpy.ops.object.select_all(action='DESELECT')
+rig.select_set(True); body.select_set(True)
+bpy.ops.export_scene.fbx(filepath=os.path.join(out, "SK_Dummy.fbx"), object_types={'ARMATURE', 'MESH'},
+                         primary_bone_axis='Y', secondary_bone_axis='X', use_armature_deform_only=True,
+                         bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False, **fbx_unreal)
+print("Exported:", sorted(os.listdir(out)))
+
+# ---- re-import each file into an empty scene and look at what's inside
+def reimport(name):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=os.path.join(out, name))
+    return {o.name: o.type for o in bpy.data.objects}
+static_contents = reimport("SM_Crate.fbx")
+print("SM_Crate.fbx holds:", static_contents)
+skeletal_contents = reimport("SK_Dummy.fbx")
+arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+bone_tree = {b.name: (b.parent.name if b.parent else None) for b in arm.data.bones}
+clip = {a.name: tuple(int(f) for f in a.frame_range) for a in bpy.data.actions}
+print("SK_Dummy.fbx bones:", bone_tree, "| clips:", clip)
+
+# check: static_contents == {"SM_Crate": "MESH", "UCX_SM_Crate_00": "MESH", "SOCKET_Top": "EMPTY"}
+# check: bone_tree == {"root": None, "pelvis": "root", "spine_01": "pelvis"}
+# check: list(clip.values()) == [(1, 40)]
+```
+</Code>
+
+This checks the files, not Unreal itself; the extra-root-bone and collision behaviour happen inside Unreal's importer. Look at the Skeleton tree after import: the first bone should be `root`.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| "No smoothing group information" warning | Smoothing set to Normals Only | Smoothing: Face |
+| An extra bone named after the armature | Armature object not named Armature | Rename it Armature |
+| The collision box appears as a second visible mesh | UCX name doesn't match | `UCX_` + exact mesh name + `_00` |
+| The character is 100 times too small | Unit scale changed in Blender | Unit scale 1.0, model in metres |
+| Animation slides or the character pops to the origin | Root motion mixed up | Keep root at the origin for in-place clips; enable root motion only for clips that move it |
+| Animations won't go onto the skeleton | Different bone names or hierarchy | Export with the same rig; share one Skeleton |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which smoothing setting avoids Unreal\'s smoothing warning?', o:['Normals Only','Edge','Face','Off'], a:2, w:'Face writes smoothing groups.'},
+  {q:'How does Unreal find a socket in an FBX?', o:['A bone','An empty named SOCKET_...','A vertex group','A material'], a:1, w:'Empties with the SOCKET_ prefix become sockets.'},
+  {q:'Why name the armature object "Armature"?', o:['Blender requires it','Unreal skips it, so no extra root bone','It exports faster','For LODs'], a:1, w:'Any other name becomes an extra bone.'},
+  {q:'What should a skeletal mesh\'s first bone be?', o:['The head','A root bone at the origin','A leaf bone','Any bone'], a:1, w:'Root motion and placement use it.'},
+  {q:'How do several characters share animations in Unreal?', o:['Copy the FBX','They use the same Skeleton asset','Rename them','Use LODs'], a:1, w:'Animation Sequences belong to a Skeleton.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Animation-only export
+
+Export a new Wave animation for the character already in Unreal, without the mesh.
+
+<details>
+<summary>Show a solution</summary>
+
+Make the Wave action on the same armature. Select only the armature (Object Types: Armature), Bake Animation with **All Actions** off so only the active action goes, Add Leaf Bones off. In Unreal, import the FBX: choose the existing **Skeleton**, untick Import Mesh, tick Import Animations. The Animation Sequence appears and plays on the character.
+</details>
+
+### 2. A modular wall for Unreal
+
+Export a 4 × 3 m wall piece that snaps on Unreal's grid.
+
+<details>
+<summary>Show a solution</summary>
+
+Model it 4 m wide, 3 m tall, 0.2 m thick, with the origin at one bottom corner (so pieces line up at 400 cm steps). `UBX_SM_Wall_4x3_00` for collision. Smoothing Face. In Unreal set the grid snap to 100 and place pieces at multiples of 400 cm; they meet exactly. A doorway variant uses the same size and corner origin.
+</details>
+
+### 3. Check names before export
+
+Write a script that warns about collision objects whose name doesn't match any mesh, and sockets that aren't parented to a mesh.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy, re
+meshes = {o.name for o in bpy.data.objects if o.type == 'MESH' and not re.match(r"U(CX|BX|SP|CP)_", o.name)}
+for o in bpy.data.objects:
+    m = re.match(r"U(?:CX|BX|SP|CP)_(.+)_\d\d$", o.name)
+    if m and m.group(1) not in meshes:
+        print(f"{o.name}: no mesh called {m.group(1)}")
+    if o.name.startswith("SOCKET_") and (o.parent is None or o.parent.type != 'MESH'):
+        print(f"{o.name}: not parented to a mesh")
+print("check finished")
+```
+
+It reads the mesh name out of each collision name with a regular expression and looks it up.
+</details>

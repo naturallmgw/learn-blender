@@ -1,0 +1,258 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Writing add-ons and extensions"
+scene: k
+module: k5
+meta: about 3 hours · after shot 11-4 · 5-question quiz · 3 exercises
+lede: "An add-on turns a script into part of Blender: a button in a panel, settings saved with the file, an operator anyone can run. You'll learn operators, panels and properties, register and unregister, the extension format with its blender_manifest.toml, and how to build, install and share your own extension. The build is a one-click batch exporter that sends each selected game asset to its own FBX with Unity or Unreal settings."
+video: dm5T5aOIO8Y
+videoNote: "Olav3D's step-by-step first add-on. This page builds a useful one for game work and packages it in the extension format Blender uses since version 4.2."
+next:
+  href: lessons/capstone-prop/
+  label: "Next: Scene 12, capstone 1"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Three classes and a manifest
+
+<Fig name="k5-addon" wide caption="The folder holds a manifest that describes the extension and an __init__.py that registers its classes: a PropertyGroup for its settings, an Operator that does the work, and a Panel that shows them as buttons in the sidebar." />
+
+## <span class="sec-tag">Step 1</span>Operators
+
+An **operator** is an action, the same kind of thing as every menu command.
+
+- Subclass `bpy.types.Operator` with `bl_idname` (`"category.name"`, all lower case, which becomes `bpy.ops.category.name()`), `bl_label` (the button text) and a docstring (the tooltip).
+- `execute(self, context)` does the work and returns `{'FINISHED'}` or `{'CANCELLED'}`.
+- `poll(cls, context)` returns False when the operator can't run; its button greys out.
+- `self.report({'INFO'}, "...")` shows a message in the status bar; `{'ERROR'}` shows a warning.
+- `bl_options = {'REGISTER', 'UNDO'}` adds it to the undo history when it changes the scene.
+
+## <span class="sec-tag">Step 2</span>Properties and panels
+
+- **Properties**: `bpy.props.StringProperty`, `IntProperty`, `FloatProperty`, `BoolProperty`, `EnumProperty`, `PointerProperty`... Group them in a `bpy.types.PropertyGroup` and attach it to something, like `bpy.types.Scene.game_export = PointerProperty(type=...)`, so the settings are saved in the .blend.
+- **Panels**: subclass `bpy.types.Panel` with `bl_space_type` (`'VIEW_3D'`), `bl_region_type` (`'UI'` is the sidebar), `bl_category` (the tab name) and `draw(self, context)`, which lays out `self.layout.prop(...)` and `self.layout.operator(...)`.
+
+## <span class="sec-tag">Step 3</span>register and unregister
+
+Blender calls `register()` when the add-on is enabled and `unregister()` when it's disabled. Register every class (property groups before what uses them), add your properties, and undo all of it in reverse in unregister. Forgetting part of unregister leaves leftovers until Blender restarts.
+
+## <span class="sec-tag">Step 4</span>The extension format
+
+Since Blender 4.2, add-ons are shared as **extensions**: a folder (zipped) containing your Python and a **blender_manifest.toml**:
+
+```toml
+schema_version = "1.0.0"
+id = "game_asset_exporter"
+version = "1.0.0"
+name = "Game Asset Exporter"
+tagline = "Export each selected asset to its own FBX for Unity or Unreal"
+maintainer = "Your Name <you@example.com>"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Write FBX files to the export folder"
+```
+
+- **Permissions** say what your extension does that users should know about: `files`, `network`, `clipboard`, `camera`, `microphone`, each with a short reason.
+- **Build** the zip from inside the folder: `blender --command extension build`. It validates the manifest too.
+- **Install**: Edit > Preferences > **Get Extensions**, the menu at the top right > **Install from Disk**, pick the zip. Or drag the zip into Blender's window.
+- **Share**: publish on extensions.blender.org (free add-ons, reviewed) or give the zip to your team. A team can host its own repository and add it in Preferences.
+
+Older-style add-ons (a single .py with a `bl_info` dictionary) still install through Preferences > Add-ons > Install from Disk, but new work should use the extension format.
+
+<Callout kind="game" title="Studio tools">
+Small team add-ons pay back fast: an exporter with your engine's settings, a naming checker, a "make LODs and collision" button, a validator that blocks export when something's wrong (shot 11-1's checklist). Keep the engine settings in one place in the code, so a change to the pipeline is one edit for the whole team.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="Game Asset Exporter">
+
+1. Write the operator: loop over selected meshes, skip names without `SM_` if asked, export each with the engine's settings into the chosen folder.
+2. A PropertyGroup with Folder (DIR_PATH), Engine (Unity or Unreal) and "Only SM_ names"; attach it to the Scene.
+3. A Panel in the sidebar's "Game Export" tab showing the settings and the button.
+4. register and unregister. Test by running the file in the Text Editor.
+5. Make a folder with `__init__.py` and `blender_manifest.toml`; `blender --command extension build`; install the zip.
+
+</Steps>
+
+The script is the whole `__init__.py`, plus a test at the end: it registers the add-on, selects three meshes (one without the `SM_` prefix), presses the button from code, checks the two right files were written, checks the button greys out with nothing selected, validates the manifest, and unregisters:
+
+<Code file="__init__.py" on="Text Editor > Run Script to test; then package it with the manifest above">
+```python
+# ---- __init__.py of the extension "Game Asset Exporter"
+import bpy, os
+
+UNITY = dict(apply_scale_options='FBX_SCALE_ALL', bake_space_transform=True)
+UNREAL = dict(apply_scale_options='FBX_SCALE_NONE', bake_space_transform=False)
+
+class GAMEEXPORT_OT_batch(bpy.types.Operator):
+    """Export each selected SM_ mesh to its own FBX"""            # becomes the button's tooltip
+    bl_idname = "game_export.batch"                               # how Python calls it: bpy.ops.game_export.batch()
+    bl_label = "Export Selected Assets"
+    bl_options = {'REGISTER'}
+
+    @classmethod
+    def poll(cls, context):                                       # greys out the button when there's nothing to export
+        return any(o.type == 'MESH' for o in context.selected_objects)
+
+    def execute(self, context):
+        settings = context.scene.game_export
+        folder = bpy.path.abspath(settings.folder)
+        if not folder:
+            self.report({'ERROR'}, "Choose an export folder first")
+            return {'CANCELLED'}
+        os.makedirs(folder, exist_ok=True)
+        engine = UNITY if settings.engine == 'UNITY' else UNREAL
+        chosen = [o for o in context.selected_objects if o.type == 'MESH']
+        done = []
+        for obj in chosen:
+            if settings.require_prefix and not obj.name.startswith("SM_"):
+                continue
+            with context.temp_override(selected_objects=[obj], active_object=obj):
+                bpy.ops.export_scene.fbx(filepath=os.path.join(folder, obj.name + ".fbx"), use_selection=True,
+                                         object_types={'MESH'}, apply_unit_scale=True, mesh_smooth_type='FACE',
+                                         use_mesh_modifiers=True, axis_forward='-Z', axis_up='Y', **engine)
+            done.append(obj.name)
+        self.report({'INFO'}, f"Exported {len(done)} asset(s) to {folder}")
+        return {'FINISHED'}
+
+class GameExportSettings(bpy.types.PropertyGroup):                # settings saved with the .blend
+    folder: bpy.props.StringProperty(name="Folder", subtype='DIR_PATH', default="//export/")
+    engine: bpy.props.EnumProperty(name="Engine", items=[('UNITY', "Unity", ""), ('UNREAL', "Unreal Engine", "")])
+    require_prefix: bpy.props.BoolProperty(name="Only SM_ names", default=True)
+
+class GAMEEXPORT_PT_panel(bpy.types.Panel):                       # a tab in the 3D viewport's sidebar (N)
+    bl_label = "Game Export"
+    bl_space_type, bl_region_type, bl_category = 'VIEW_3D', 'UI', "Game Export"
+
+    def draw(self, context):
+        settings = context.scene.game_export
+        col = self.layout.column()
+        col.prop(settings, "folder")
+        col.prop(settings, "engine")
+        col.prop(settings, "require_prefix")
+        col.operator(GAMEEXPORT_OT_batch.bl_idname, icon='EXPORT')
+
+classes = (GameExportSettings, GAMEEXPORT_OT_batch, GAMEEXPORT_PT_panel)
+
+def register():
+    for cls in classes:
+        bpy.utils.register_class(cls)
+    bpy.types.Scene.game_export = bpy.props.PointerProperty(type=GameExportSettings)
+
+def unregister():
+    del bpy.types.Scene.game_export
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)
+
+# ---- try it straight from the Text Editor (an installed extension calls register() by itself)
+import tempfile, tomllib
+register()
+out = tempfile.mkdtemp()
+scene = bpy.context.scene
+scene.game_export.folder = out
+scene.game_export.engine = 'UNITY'
+bpy.data.objects["Cube"].name = "SM_Crate"
+bpy.ops.mesh.primitive_uv_sphere_add(location=(3, 0, 0)); bpy.context.active_object.name = "SM_Ball"
+bpy.ops.mesh.primitive_monkey_add(location=(6, 0, 0)); bpy.context.active_object.name = "Test_Monkey"
+for o in bpy.data.objects:
+    o.select_set(o.type == 'MESH')
+result = bpy.ops.game_export.batch()
+files = sorted(os.listdir(out))
+print("Operator returned", result, "and wrote", files)
+for o in bpy.data.objects:
+    o.select_set(False)
+print("With nothing selected the button is greyed out:", not bpy.ops.game_export.batch.poll())
+
+# the manifest that turns the folder into an extension (blender_manifest.toml)
+MANIFEST = '''
+schema_version = "1.0.0"
+id = "game_asset_exporter"
+version = "1.0.0"
+name = "Game Asset Exporter"
+tagline = "Export each selected asset to its own FBX for Unity or Unreal"
+maintainer = "Your Name <you@example.com>"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+[permissions]
+files = "Write FBX files to the export folder"
+'''
+manifest = tomllib.loads(MANIFEST)
+print("Manifest:", manifest["id"], manifest["version"], manifest["type"], "| permissions:", list(manifest["permissions"]))
+unregister()
+print("After unregister, the setting is gone:", not hasattr(bpy.types.Scene, "game_export"))
+
+# check: result == {'FINISHED'} and files == ["SM_Ball.fbx", "SM_Crate.fbx"]
+# check: manifest["type"] == "add-on" and manifest["blender_version_min"] >= "4.2.0" and "files" in manifest["permissions"]
+# check: not hasattr(bpy.types.Scene, "game_export")
+```
+</Code>
+
+For the packaged extension, delete everything from the "try it straight from the Text Editor" line down: Blender calls `register()` itself when the extension is enabled.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| `bl_idname` error on register | Not `"category.name"` in lower case | e.g. `"game_export.batch"` |
+| "already registered" when re-running | The class is still registered from the last run | Call unregister first, or restart Blender |
+| The panel doesn't appear | Wrong space or region, or the sidebar is closed | `VIEW_3D`, `UI`; press N |
+| Button greyed out | `poll` returned False | Select something it accepts |
+| Settings lost after reopening the file | Stored on the operator, not on a data-block | Keep them in a PropertyGroup on the Scene |
+| Extension won't install | Manifest missing a field or invalid | Run `blender --command extension build` to see the error |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What does an operator\'s poll() do?', o:['Runs the action','Decides whether it can run; the button greys out if not','Draws the panel','Registers it'], a:1, w:'Poll is checked before showing or running it.'},
+  {q:'Where do settings need to live to be saved in the .blend?', o:['In a global variable','In properties on a data-block, like the Scene','In the panel','In print()'], a:1, w:'A PointerProperty to a PropertyGroup on Scene is saved with the file.'},
+  {q:'Which file turns a folder into an extension?', o:['bl_info.py','blender_manifest.toml','setup.py','extension.json'], a:1, w:'The manifest holds id, version, type and permissions.'},
+  {q:'What does register() do?', o:['Exports files','Tells Blender about your classes and properties','Builds the zip','Installs Python'], a:1, w:'Called when the add-on is enabled.'},
+  {q:'How do you build an extension zip?', o:['Zip by hand only','blender --command extension build','File > Export','pip install'], a:1, w:'It also validates the manifest.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A checker button
+
+Add a second button, "Check Assets", that reports problems from shot 11-1's checklist before exporting.
+
+<details>
+<summary>Show a solution</summary>
+
+A new operator `game_export.check` whose execute loops over selected meshes and collects problems (scale not 1, origin not at the base, too many triangles, missing `SM_` prefix). If there are any, `self.report({'WARNING'}, "; ".join(problems))` and return `{'CANCELLED'}`; otherwise report "All good". Add `col.operator("game_export.check")` to the panel's draw above the export button, and the class to `classes`.
+</details>
+
+### 2. Undo and a keyboard shortcut
+
+Make a "Set Origin to Base" operator that can be undone and has a shortcut.
+
+<details>
+<summary>Show a solution</summary>
+
+`bl_options = {'REGISTER', 'UNDO'}`. In execute, for each selected mesh, find the lowest vertex Z (in the object's own space), move the mesh data up by that amount with `obj.data.transform(Matrix.Translation((0, 0, -lowest)))` and move the object down to compensate. In register, add a keymap: `km = context.window_manager.keyconfigs.addon.keymaps.new(name="3D View", space_type='VIEW_3D')`, `km.keymap_items.new("object.origin_to_base", 'B', 'PRESS', ctrl=True, alt=True)`, and remove it in unregister.
+</details>
+
+### 3. Export to a dated folder
+
+Change the exporter so each export goes into a subfolder named with today's date.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import datetime, os
+folder = os.path.join(bpy.path.abspath(settings.folder), datetime.date.today().isoformat())
+os.makedirs(folder, exist_ok=True)
+```
+
+Put these lines in `execute` in place of the plain folder. Exports now land in `export/2026-12-24/` and older exports stay as they were.
+</details>

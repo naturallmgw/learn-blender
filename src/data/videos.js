@@ -64,4 +64,9 @@ export const VIDEOS = {
   skiTFG9EeYk: { title: 'Scattering multiple objects using Geometry Nodes with instancing - Making a pile of treasure', channel: 'Artisans of Vaul', handle: '@ArtisansofVaul', length: '', checked: '2026-12-24' },
   '4fzYPqpQVeY': { title: 'How to Make a Procedural Building in Blender (Part 1) | Geometry Nodes Tutorial', channel: 'Learn Together Filmmaking', handle: '@ltfilm', length: '', checked: '2026-12-24' },
   '4C9msC_VvRQ': { title: 'What is the Repeat Zone in Blender Geometry Nodes?', channel: 'Stephen Woods', handle: '@darkokubra', length: '', checked: '2026-12-24' },
+  v1xBGuxTqfI: { title: 'GAME ASSET BEGINNER TUTORIAL - Creating LOD In Blender & Unity (Part 5/5)', channel: 'LMHPOLY', handle: '@LMHPOLY', length: '', checked: '2026-12-24' },
+  'Ojh3aE53j-c': { title: 'Blender to Unity - How to get the Right Rotation, Scale and Animations', channel: 'PitiIT', handle: '@PitiITNet', length: '', checked: '2026-12-24' },
+  dSziSB9LDig: { title: 'How to Export Skeletal Mesh+Animations from Blender to Unreal Engine 5', channel: 'YR3D', handle: '@yr3ds', length: '', checked: '2026-12-24' },
+  cyt0O7saU4Q: { title: 'Blender Python Tutorial : An Introduction to Scripting [how to learn python for beginners]', channel: 'Darkfall', handle: '@DarkfallBlender', length: '', checked: '2026-12-24' },
+  dm5T5aOIO8Y: { title: 'Blender Tutorial: How to Make Your First Custom Addon in Blender', channel: 'Olav3D Tutorials', handle: '@Olav3D', length: '', checked: '2026-12-24' },
 };
