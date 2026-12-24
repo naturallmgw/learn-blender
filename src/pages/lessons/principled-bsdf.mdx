@@ -1,0 +1,214 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Materials and the Principled BSDF"
+scene: e
+module: e1
+meta: about 2 hours · after Scene 1 · 5-question quiz · 3 exercises
+lede: "A material says how a surface reacts to light. Almost every material in Blender starts from one node, the Principled BSDF, which follows the same physically based rules as Unity and Unreal. You'll learn material slots and how to give different faces different materials, what each Principled input does (Base Color, Metallic, Roughness, IOR, Alpha, Normal, Subsurface, Coat, Sheen, Emission, Transmission), the real-world values that make materials believable, and how to judge them in Material Preview. The build is one model in painted metal, rubber, gold and plastic."
+video: J2OpaKlChI8
+videoNote: "Part 2 of Grant Abbitt's Blender 5 beginner course: materials and the Principled BSDF. This page adds real-world values and slots."
+next:
+  href: lessons/shader-nodes/
+  label: "Next: the Shader Editor and nodes"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+import Nodes from '../../components/Nodes.astro';
+
+## <span class="sec-tag">The picture</span>Metal or not, rough or smooth
+
+<Fig name="e1-pbr" wide caption="Left: Roughness blurs reflections from a sharp highlight to a soft sheen; Metallic switches between a coloured surface with white reflections (plastic) and a surface whose reflections are themselves coloured (gold). Right: measured Base Colors for some common materials." />
+
+**PBR** (physically based rendering) means the inputs describe the material itself, not how it looks under one light. Get them right and the material looks correct in any lighting, in Blender, Unity or Unreal.
+
+## <span class="sec-tag">Step 1</span>Materials and slots
+
+- **Material Properties** (the red sphere tab) shows the object's **material slots**. Click **New** for a material with a Principled BSDF already connected.
+- A material is shared data (shot 1-5): two objects can use the same one, and changing it changes both. The number next to its name counts users; click it to make a single-user copy.
+- **Several materials on one object**: add slots with **+**, then in Edit Mode select faces, pick a slot and click **Assign**. **Select** / **Deselect** show which faces use a slot.
+- <kbd>Ctrl</kbd>+<kbd>L</kbd> > **Link Materials** copies the active object's materials to the other selected objects.
+- See materials in **Material Preview** (<kbd>Z</kbd> > Material Preview): EEVEE with a studio light, fast and good for judging. **Rendered** shows the scene's own lights.
+
+## <span class="sec-tag">Step 2</span>The Principled BSDF inputs
+
+<Nodes name="M_Gold" rows={[
+  ['sh:Principled BSDF|col:Base Color 1.0, 0.77, 0.34|flt:Metallic 1|flt:Roughness 0.25|flt:IOR 1.5|vec:Normal|sh:BSDF', 'out:Material Output|sh:Surface'],
+]} note="The default material: one Principled BSDF into the Material Output's Surface. Most materials only change a few of its inputs." />
+
+| Input | What it means | Typical values |
+|---|---|---|
+| **Base Color** | The surface colour, without lighting painted in | Real colours are rarely pure: avoid 0 and 1 |
+| **Metallic** | 1 for bare metal, 0 for everything else | Almost always 0 or 1; in between only for dust on metal |
+| **Roughness** | 0 mirror-smooth, 1 fully matte | Chrome 0.05, plastic 0.3 to 0.5, rubber 0.8 to 0.95 |
+| **IOR** | How much light bends entering the material; also sets reflection strength | Water 1.33, glass 1.5, diamond 2.42 |
+| **Alpha** | Opacity; 0 invisible | Leaves, decals, holes in fabric |
+| **Normal** | Bumps from a bump or normal map | Shots 5-3 and 5-4 |
+| **Subsurface** | Light entering and scattering inside | Skin, wax, milk, leaves (shot 5-5) |
+| **Specular** | Fine-tunes reflection strength for non-metals | Leave at default unless you have a reason |
+| **Transmission** | Light passes through: glass and liquids | Glass: Transmission 1, Roughness 0 |
+| **Coat** | A clear layer on top, with its own roughness | Car paint, varnished wood, a toffee shell |
+| **Sheen** | Soft rim reflection of fibres | Velvet, felt, dusty surfaces |
+| **Emission** | Light the surface gives off | Screens, lamps, lava (shot 5-5) |
+
+<Callout kind="core" title="Metals are coloured by their reflections">
+A metal has no diffuse colour at all: its Base Color sets the colour of its reflections. That's why gold looks gold even in a mirror-like polish, and why a metal with a dark Base Color looks like black chrome, not painted metal. Painted metal is **not** metal: the paint is what you see, so Metallic 0.
+</Callout>
+
+## <span class="sec-tag">Step 3</span>Real-world values
+
+- Non-metals almost never have a Base Color darker than about 0.02 (charcoal) or brighter than about 0.9 (fresh snow). A pure white 1.0 or black 0.0 looks fake.
+- Metals: gold (1.0, 0.77, 0.34), silver (0.97, 0.96, 0.92), copper (0.96, 0.64, 0.54), iron (0.56, 0.57, 0.58), aluminium (0.91, 0.92, 0.92). These are the linear values Blender's colour picker shows in RGB mode.
+- Roughness is where most realism lives: almost nothing is perfectly smooth. Vary it with a texture (shot 5-3) and the same base colour suddenly looks used and real.
+
+<Callout kind="game" title="Same numbers in the engine">
+Unity's Lit shader and Unreal's material use the same Base Color, Metallic and Roughness (Unity calls it Smoothness, 1 − Roughness). Coat, Sheen and Subsurface exist in Unreal and Unity HDRP but cost more, so game materials usually stick to the main four plus Normal and Emission.
+</Callout>
+
+## <span class="sec-tag">Step 4</span>Build it
+
+<Steps title="Four materials on one capsule">
+
+1. A UV sphere scaled 2× on Z into a capsule, scale applied, Shade Smooth.
+2. Four materials: `M_Gold` (values above), `M_RedPaint` (red, Roughness 0.35, Coat 1 with Coat Roughness 0.05), `M_Rubber` (near-black, Roughness 0.9), `M_BluePlastic` (blue, Roughness 0.4).
+3. Add four slots. In Edit Mode, select the top band of faces (face select, Alt+click a ring and grow with Ctrl+Numpad +), pick `M_Gold`, **Assign**; repeat down the capsule.
+4. Material Preview, then try a few HDRIs from the shading popover: a good material looks right under all of them.
+
+</Steps>
+
+The script builds the four materials with a helper function, assigns them in bands by each face's height (what Assign does), then renders a tiny image to check the gold band really comes out yellow and the plastic blue:
+
+<Code file="four_materials.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, bmesh
+import numpy as np
+from math import radians
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+def principled(name, base, metallic=0.0, roughness=0.5, **extra):
+    mat = bpy.data.materials.new(name)
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*base, 1)
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    for socket, value in extra.items():
+        bsdf.inputs[socket.replace("_", " ")].default_value = value
+    mat.diffuse_color = (*base, 1)             # the colour shown in Solid view
+    return mat
+
+# real-world values: metals have Metallic 1 and a coloured Base Color; others Metallic 0
+gold = principled("M_Gold", (1.0, 0.766, 0.336), metallic=1, roughness=0.25)
+paint = principled("M_RedPaint", (0.6, 0.03, 0.02), roughness=0.35, Coat_Weight=1.0, Coat_Roughness=0.05)
+rubber = principled("M_Rubber", (0.02, 0.02, 0.02), roughness=0.9)
+plastic = principled("M_BluePlastic", (0.05, 0.2, 0.7), roughness=0.4)
+
+# ---- one model, a capsule, with four material slots assigned in bands by height
+bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=24, radius=0.5, location=(0, 0, 1))
+toy = bpy.context.active_object
+toy.name = "Capsule"
+toy.scale.z = 2
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bpy.ops.object.shade_smooth()
+for m in (gold, paint, rubber, plastic):
+    toy.data.materials.append(m)               # slots 0..3
+for poly in toy.data.polygons:                 # in Edit Mode: select faces, then Assign
+    z = poly.center.z                          # -1 .. 1 in local space
+    poly.material_index = 0 if z > 0.5 else 1 if z > 0 else 2 if z > -0.5 else 3
+counts = [sum(p.material_index == i for p in toy.data.polygons) for i in range(4)]
+
+# ---- a quick Cycles render to see them: camera in front, one light, grey world
+bpy.ops.object.camera_add(location=(0, -4, 1), rotation=(radians(90), 0, 0))
+scene.camera = bpy.context.active_object
+bpy.ops.object.light_add(type='AREA', location=(-2, -3, 3))
+bpy.context.active_object.data.energy = 400
+scene.world.color = (0.3, 0.3, 0.3)
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 16
+scene.render.resolution_x, scene.render.resolution_y = 60, 80
+scene.render.filepath = "/tmp/capsule.png"
+bpy.ops.render.render(write_still=True)
+img = bpy.data.images.load("/tmp/capsule.png")
+px = np.array(img.pixels[:]).reshape(80, 60, 4)  # rows from the bottom
+def band(row):                                 # average colour of a short row across the middle
+    return px[row, 25:35, :3].mean(axis=0)
+gold_px, plastic_px = band(62), band(17)
+print("Faces per slot:", dict(zip([m.name for m in toy.data.materials], counts)))
+print(f"Gold band RGB {np.round(gold_px, 2)}, plastic band RGB {np.round(plastic_px, 2)}")
+# check: all(c > 50 for c in counts)
+# check: gold_px[0] > gold_px[2] * 1.5
+# check: plastic_px[2] > plastic_px[0] * 1.5
+```
+</Code>
+
+`material_index` on each face is the slot number, starting at 0, exactly what **Assign** sets. `diffuse_color` is the separate colour Solid view uses, which is handy for telling materials apart while modelling.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Changed one object's material and another changed too | They share the material | Click the user count to make a single-user copy |
+| Assign does nothing | Not in Edit Mode, or no faces selected | Tab in, select faces, then Assign |
+| Material looks flat grey in the viewport | Solid mode | Z > Material Preview |
+| Metal looks black | Metallic 1 in a scene with nothing to reflect | Add an HDRI or a world colour; metals need surroundings |
+| Plastic looks like metal or vice versa | Metallic set halfway | Use 0 or 1 |
+| Transparent parts render black in EEVEE | Alpha needs a blend method in EEVEE | Material Settings > Render Method: Dithered or Blended |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What Metallic value does red painted metal need?', o:['1','0','0.5','It depends on the light'], a:1, w:'You see the paint, which isn\'t metal.'},
+  {q:'Which input makes reflections blurry?', o:['IOR','Roughness','Specular Tint','Alpha'], a:1, w:'Roughness 0 is mirror-sharp, 1 fully diffuse.'},
+  {q:'How do you give some faces a different material?', o:['Use two objects only','Add a slot, select faces in Edit Mode, click Assign','Change the Base Color','Ctrl+L'], a:1, w:'Slots plus Assign put materials on selected faces.'},
+  {q:'Which input gives car paint its clear varnish layer?', o:['Sheen','Coat','Subsurface','Transmission'], a:1, w:'Coat adds a clear layer with its own roughness.'},
+  {q:'Why avoid a Base Color of pure white 1.0 for a non-metal?', o:['It crashes Cycles','Real materials reflect less than all light, so it looks fake','It turns the material metallic','It can\'t be exported'], a:1, w:'Even fresh snow reflects about 85 to 90%.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Five metals
+
+Make five spheres in a row: gold, silver, copper, iron and aluminium, all at Roughness 0.2, then the same row at Roughness 0.6.
+
+<details>
+<summary>Show a solution</summary>
+
+Use the Base Colors in Step 3, Metallic 1 for all. Add an HDRI in the World (Shading workspace, or the World tab > Color > Environment Texture) so they have something to reflect. At 0.2 they read as polished; at 0.6 as brushed or worn. If they all look the same grey, the world is too plain.
+</details>
+
+### 2. Velvet and varnish
+
+Make a velvet cushion and a varnished wooden box, using only the Principled BSDF.
+
+<details>
+<summary>Show a solution</summary>
+
+**Velvet**: deep red Base Color (0.3, 0.02, 0.05), Roughness 0.8, **Sheen Weight** 1, Sheen Roughness 0.3, Sheen Tint a lighter pink. The sheen catches the rim of the cushion like real fibres. **Varnished wood**: brown Base Color, Roughness 0.6 (the wood), **Coat Weight** 1 and **Coat Roughness** 0.05 (the shiny varnish on top). Later, a wood texture (shot 5-3) goes into Base Color and the Coat keeps it glossy.
+</details>
+
+### 3. A material library by script
+
+Write a function that makes a material from a dictionary of input values, and use it for three materials in one loop.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+LIBRARY = {
+    "M_Chrome": {"Base Color": (0.8, 0.8, 0.8, 1), "Metallic": 1, "Roughness": 0.05},
+    "M_Velvet": {"Base Color": (0.3, 0.02, 0.05, 1), "Roughness": 0.8, "Sheen Weight": 1},
+    "M_Lamp": {"Emission Color": (1, 0.8, 0.5, 1), "Emission Strength": 10},
+}
+for name, inputs in LIBRARY.items():
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    for socket, value in inputs.items():
+        bsdf.inputs[socket].default_value = value
+```
+
+Socket names are the labels on the node. Running it twice reuses existing materials (`.get(name) or ...`) instead of making `M_Chrome.001`.
+</details>

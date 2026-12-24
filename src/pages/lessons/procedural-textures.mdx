@@ -1,0 +1,276 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Procedural textures"
+scene: e
+module: e3
+meta: about 2½ hours · after shot 5-2 · 5-question quiz · 3 exercises
+lede: "Procedural textures are patterns Blender calculates, at any resolution and with no image files or UVs. You'll learn the main ones (Noise, Voronoi, Wave, Gradient, Magic, Brick), how Scale, Detail, Roughness and Distortion change them, the Bump node that turns a pattern into surface relief, and how to layer materials with masks. The build is four classic materials: wood, marble, rust and a sci-fi panel."
+video: 1DJ6bJda0j8
+videoNote: "A realistic procedural wood material built step by step. This page covers the other textures, bump and masks, and builds marble, rust and panels too."
+next:
+  href: lessons/image-textures/
+  label: "Next: image textures and PBR texture sets"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+import Nodes from '../../components/Nodes.astro';
+
+## <span class="sec-tag">The picture</span>Six patterns, endless materials
+
+<Fig name="e3-textures" wide caption="What each texture node outputs, rendered in Blender. On their own they're grey patterns; shaped with a Color Ramp or Math and combined, they become wood, stone, rust or anything else." />
+
+## <span class="sec-tag">Step 1</span>The texture nodes
+
+| Texture | Key settings | Good for |
+|---|---|---|
+| **Noise** | **Scale**, **Detail** (layers of finer noise), **Roughness** (how strong those layers are), **Distortion**; types fBM, Multifractal, Ridged and more | Variation, dirt, clouds, breaking up anything too clean |
+| **Voronoi** | **Feature** (F1, F2, Smooth F1, Distance to Edge), **Distance** metric, **Randomness** | Cells, cobbles, scales, cracks (Distance to Edge) |
+| **Wave** | **Bands** or **Rings**, profile Sine/Saw/Triangle, **Distortion** | Wood grain and rings, stripes, water ripples |
+| **Gradient** | Linear, Quadratic, Radial, Spherical | Fades, masks, height-based effects |
+| **Magic** | **Depth**, **Distortion** | Stylised patterns, fabric |
+| **Brick** | Brick and mortar size, offset, colours | Bricks, tiles, panel grids |
+| **Gabor** (newer) | Frequency, anisotropy | Brushed metal, fibres |
+
+Most outputs are **Fac** (a 0 to 1 number) and **Color**. Voronoi gives **Distance** and **Color** per cell (random colour per cell: great for varying each stone).
+
+<Callout kind="tip" title="Scale lives in the coordinates too">
+A texture's Scale and the Mapping node's Scale do the same job. Use **Object** coordinates so patterns stay the same real size on objects of different sizes, and Mapping to stretch them (long wood grain: scale the coordinates up across the grain).
+</Callout>
+
+## <span class="sec-tag">Step 2</span>Bump: relief from a pattern
+
+The **Bump** node (Vector > Bump) reads a **Height** input and tilts the surface normals as if the surface had that relief. Connect its **Normal** output to the Principled BSDF's **Normal**.
+
+- **Strength**: how much effect (0 to 1).
+- **Distance**: the height scale in metres, for realistic relief.
+- **Invert**: dents instead of bumps.
+
+Bump changes only the shading, not the silhouette. For real geometry, use **Displacement** (Cycles, with the material set to Displacement and Bump and enough subdivision), or a Displace modifier (shot 3-2).
+
+## <span class="sec-tag">Step 3</span>Masks and layering
+
+Real materials are layers: paint over metal, moss on stone, rust through steel. The pattern is always:
+
+1. Make a **mask** (0 to 1) from a texture, sharpened with Map Range, Color Ramp or Math.
+2. Use it as the **Factor** of a **Mix** for the colours.
+3. Use the *same* mask (through Map Range) for roughness, metallic and bump, so every property changes together.
+
+<Nodes name="M_Rust (the mask idea)" rows={[
+  ['tex:Noise Texture|flt:Scale 4, Detail 10', 'conv:Map Range|flt:0.45..0.6 → 0..1', 'col:Mix (Color)|col:iron / rust', 'sh:Principled BSDF|col:Base Color'],
+  ['#same mask', 'conv:Math|flt:1 − mask', 'sh:Principled BSDF|flt:Metallic'],
+  ['#same mask', 'conv:Map Range|flt:0.3 → 0.9', 'sh:Principled BSDF|flt:Roughness'],
+  ['#same mask', 'vec:Bump|flt:Strength 0.3', 'sh:Principled BSDF|vec:Normal'],
+]} note="One noise mask drives colour, metallic, roughness and bump, so rust patches are orange, not metal, rough and raised all at once." />
+
+## <span class="sec-tag">Step 4</span>Build it: four materials
+
+<Steps title="Wood, marble, rust, sci-fi panel">
+
+1. **Wood**: Object coordinates → **Wave** (Rings, direction Z, Scale 2, Distortion 4) → a three-stop **Color Ramp** of browns → Base Color; the same Wave into a **Bump** at 0.1; Roughness 0.55.
+2. **Marble**: **Noise** (Scale 3, Detail 8, Distortion 5) → a Color Ramp with white stops at 0.45 and 0.55 and dark grey at 0.5, so only a thin band becomes a vein; Roughness 0.15.
+3. **Rust**: the mask graph above.
+4. **Sci-fi panel**: **Brick** with offset 0 (a grid), thin mortar, two close greys → Base Color; Fac into Bump with **Invert** for grooves; Metallic 1, Roughness 0.35.
+5. Put each on a sphere and compare them in Material Preview.
+
+</Steps>
+
+The script builds all four with small helper functions for colour ramps and bumps, renders the spheres side by side, and checks that each one actually shows a pattern and that the rust is orange:
+
+<Code file="procedural_four.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+import numpy as np
+from math import radians
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+def socket(sockets, name, kind='RGBA'):
+    return next(s for s in sockets if s.name == name and s.type == kind)
+
+def material(name):
+    mat = bpy.data.materials.new(name)
+    nt = mat.node_tree
+    return mat, nt.nodes, nt.links, nt.nodes["Principled BSDF"]
+
+def ramp_node(N, stops):
+    r = N.new("ShaderNodeValToRGB")
+    els = r.color_ramp.elements
+    els[0].position, els[0].color = stops[0][0], (*stops[0][1], 1)
+    els[1].position, els[1].color = stops[-1][0], (*stops[-1][1], 1)
+    for pos, col in stops[1:-1]:
+        e = els.new(pos); e.color = (*col, 1)
+    return r
+
+def bump(N, L, bsdf, height_socket, strength):
+    b = N.new("ShaderNodeBump")
+    b.inputs["Strength"].default_value = strength
+    L.new(height_socket, b.inputs["Height"])
+    L.new(b.outputs["Normal"], bsdf.inputs["Normal"])
+    return b
+
+# ---- wood: rings from a Wave texture, wobbled by its own distortion
+wood, N, L, bsdf = material("M_Wood")
+coord = N.new("ShaderNodeTexCoord")
+wave = N.new("ShaderNodeTexWave")
+wave.wave_type = 'RINGS'
+wave.rings_direction = 'Z'                      # rings around the Z axis, like a log seen from the top
+wave.inputs["Scale"].default_value = 2
+wave.inputs["Distortion"].default_value = 4
+wave.inputs["Detail"].default_value = 3
+L.new(coord.outputs["Object"], wave.inputs["Vector"])
+r = ramp_node(N, [(0.0, (0.12, 0.05, 0.02)), (0.6, (0.35, 0.17, 0.07)), (1.0, (0.5, 0.28, 0.12))])
+L.new(wave.outputs["Fac"], r.inputs["Fac"])
+L.new(r.outputs["Color"], bsdf.inputs["Base Color"])
+bsdf.inputs["Roughness"].default_value = 0.55
+bump(N, L, bsdf, wave.outputs["Fac"], 0.1)
+
+# ---- marble: noise with lots of distortion gives veins; a tight ramp keeps them thin
+marble, N, L, bsdf = material("M_Marble")
+noise = N.new("ShaderNodeTexNoise")
+noise.inputs["Scale"].default_value = 3
+noise.inputs["Detail"].default_value = 8
+noise.inputs["Distortion"].default_value = 5
+r = ramp_node(N, [(0.45, (0.85, 0.84, 0.8)), (0.5, (0.25, 0.25, 0.27)), (0.55, (0.85, 0.84, 0.8))])
+L.new(noise.outputs["Fac"], r.inputs["Fac"])
+L.new(r.outputs["Color"], bsdf.inputs["Base Color"])
+bsdf.inputs["Roughness"].default_value = 0.15
+
+# ---- rust: a noise mask picks between bare metal and orange rust, for colour, metal and roughness
+rust, N, L, bsdf = material("M_Rust")
+noise = N.new("ShaderNodeTexNoise")
+noise.inputs["Scale"].default_value = 4
+noise.inputs["Detail"].default_value = 10
+mask = N.new("ShaderNodeMapRange")              # a sharper version of the noise: 0.45..0.6 -> 0..1
+mask.inputs["From Min"].default_value, mask.inputs["From Max"].default_value = 0.45, 0.6
+L.new(noise.outputs["Fac"], mask.inputs["Value"])
+mix = N.new("ShaderNodeMix"); mix.data_type = 'RGBA'
+socket(mix.inputs, "A").default_value = (0.55, 0.56, 0.57, 1)   # iron
+socket(mix.inputs, "B").default_value = (0.45, 0.12, 0.03, 1)   # rust
+L.new(mask.outputs["Result"], socket(mix.inputs, "Factor", 'VALUE'))
+L.new(socket(mix.outputs, "Result"), bsdf.inputs["Base Color"])
+inv = N.new("ShaderNodeMath"); inv.operation = 'SUBTRACT'; inv.inputs[0].default_value = 1
+L.new(mask.outputs["Result"], inv.inputs[1])
+L.new(inv.outputs[0], bsdf.inputs["Metallic"])  # metal where there's no rust
+rough = N.new("ShaderNodeMapRange")
+rough.inputs["To Min"].default_value, rough.inputs["To Max"].default_value = 0.3, 0.9
+L.new(mask.outputs["Result"], rough.inputs["Value"])
+L.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
+bump(N, L, bsdf, mask.outputs["Result"], 0.3)   # rust stands slightly proud of the metal
+
+# ---- sci-fi panel: a Brick texture's mortar becomes the grooves between panels
+panel, N, L, bsdf = material("M_SciFiPanel")
+brick = N.new("ShaderNodeTexBrick")
+brick.offset = 0.0                              # no staggering: a grid of panels
+brick.inputs["Scale"].default_value = 3
+brick.inputs["Mortar Size"].default_value = 0.015
+brick.inputs["Color1"].default_value = (0.3, 0.32, 0.35, 1)
+brick.inputs["Color2"].default_value = (0.36, 0.38, 0.4, 1)
+brick.inputs["Mortar"].default_value = (0.02, 0.02, 0.02, 1)
+L.new(brick.outputs["Color"], bsdf.inputs["Base Color"])
+bsdf.inputs["Metallic"].default_value = 1
+bsdf.inputs["Roughness"].default_value = 0.35
+grooves = bump(N, L, bsdf, brick.outputs["Fac"], 0.6)
+grooves.invert = True                           # Fac is 1 in the mortar, so invert to sink the grooves
+
+# ---- four spheres in a row and a quick render
+mats = [wood, marble, rust, panel]
+for i, m in enumerate(mats):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.45, location=(i - 1.5, 0, 0))
+    bpy.ops.object.shade_smooth()
+    bpy.context.active_object.data.materials.append(m)
+bpy.ops.object.camera_add(location=(0, -6, 0), rotation=(radians(90), 0, 0))
+scene.camera = bpy.context.active_object
+scene.camera.data.lens = 60
+bpy.ops.object.light_add(type='AREA', location=(-2, -4, 3))
+bpy.context.active_object.data.energy = 800
+scene.world.color = (0.25, 0.25, 0.25)
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 16
+W, H = 160, 40
+scene.render.resolution_x, scene.render.resolution_y = W, H
+scene.render.filepath = "/tmp/procedural.png"
+bpy.ops.render.render(write_still=True)
+px = np.array(bpy.data.images.load("/tmp/procedural.png").pixels[:]).reshape(H, W, 4)[..., :3]
+patches = [px[14:26, int(W * (0.5 + (i - 1.5) * 0.235)) - 5: int(W * (0.5 + (i - 1.5) * 0.235)) + 5] for i in range(4)]
+variety = [float(p.std()) for p in patches]
+rust_orange = float(np.mean(patches[2][..., 0] - patches[2][..., 2]))
+print("Pattern variety (std of pixels) wood, marble, rust, panel:", [round(v, 3) for v in variety])
+print(f"Rust patch: red minus blue {rust_orange:.2f}")
+# check: all(v > 0.01 for v in variety)
+# check: rust_orange > 0.03
+```
+</Code>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The pattern is a smear or huge blob | Scale too low, or Generated coordinates on a big object | Raise Scale; use Object coordinates |
+| Pattern looks different on each object | Generated coordinates follow each bounding box | Object coordinates for consistent size |
+| Bump looks like a cheap emboss | Strength too high, or height too sharp | Lower Strength; soften the height with Map Range |
+| Bump is invisible | Not connected to Normal, or too subtle | Bump Normal → Principled Normal; raise Strength |
+| Texture repeats obviously | One texture at one scale | Layer two noises at different scales; add Distortion |
+| Game engine can't use it | Procedural nodes don't export | Bake to images (shot 4-5) |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which texture makes cells, like cobblestones?', o:['Wave','Voronoi','Gradient','Magic'], a:1, w:'Voronoi divides space into cells around random points.'},
+  {q:'What does Detail do on a Noise texture?', o:['Changes the colour','Adds layers of finer noise','Rotates it','Makes it tile'], a:1, w:'More detail adds smaller octaves on top.'},
+  {q:'Where does the Bump node\'s Normal output go?', o:['Base Color','Roughness','The Principled BSDF\'s Normal input','Material Output Volume'], a:2, w:'Bump tilts normals for shading.'},
+  {q:'Why drive colour, roughness and bump from the same mask?', o:['It renders faster','So each layer changes all its properties together','Blender requires it','To save memory'], a:1, w:'Rust should be orange, rough and raised in exactly the same places.'},
+  {q:'Does Bump change the object\'s silhouette?', o:['Yes','No, only the shading','Only in EEVEE','Only with Invert'], a:1, w:'For real shape changes, use displacement.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Cobblestones
+
+Make a cobblestone path material: grey stones of slightly different shades, dark gaps, and stones that bulge.
+
+<details>
+<summary>Show a solution</summary>
+
+**Voronoi** (Scale 6) with Feature **Distance to Edge**: its Distance is 0 at cell borders, rising inside. A Color Ramp with black at 0 and white at 0.05 makes a gap mask. A second Voronoi (same Scale and coordinates, Feature F1) gives a random **Color** per cell: through a Color Ramp of greys, that varies each stone. Mix the stone colour with near-black by the gap mask. Bump: the Distance to Edge output through a Map Range (0 to 0.15 → 0 to 1) so stones bulge in the middle and fall into the gaps.
+</details>
+
+### 2. Painted metal, chipped
+
+Make blue paint over steel, with the paint chipped off on raised edges.
+
+<details>
+<summary>Show a solution</summary>
+
+A **Noise** (Scale 15, Detail 12) through Map Range 0.6 to 0.65 → 0 to 1 makes small chips. To favour edges, multiply it by **Geometry > Pointiness** (Cycles only) through a Color Ramp, or by an **Ambient Occlusion** node's colour inverted. Mix blue paint (Metallic 0, Roughness 0.4) with steel (grey, Metallic 1, Roughness 0.25) by the chip mask for colour, metallic and roughness. A Bump with Invert sinks the chips slightly below the paint.
+</details>
+
+### 3. One noise, two scales
+
+Write a short function that adds a Noise texture to a material at a given scale and returns it, and use it to layer a large and a small noise, mixed 50/50, into Roughness.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+mat = bpy.context.active_object.active_material
+N, L = mat.node_tree.nodes, mat.node_tree.links
+def noise(scale, detail=4):
+    n = N.new("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = scale
+    n.inputs["Detail"].default_value = detail
+    return n
+big, small = noise(2), noise(30, 8)
+mix = N.new("ShaderNodeMath"); mix.operation = 'ADD'
+half = N.new("ShaderNodeMath"); half.operation = 'MULTIPLY'; half.inputs[1].default_value = 0.5
+L.new(big.outputs["Fac"], mix.inputs[0]); L.new(small.outputs["Fac"], mix.inputs[1])
+L.new(mix.outputs[0], half.inputs[0])
+L.new(half.outputs[0], N["Principled BSDF"].inputs["Roughness"])
+```
+
+Large and small variation together is what makes surfaces read as real at both a distance and up close.
+</details>

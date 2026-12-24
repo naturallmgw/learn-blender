@@ -1,0 +1,223 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Image textures and PBR texture sets"
+scene: e
+module: e4
+meta: about 2 hours · after shots 4-1 and 5-2 · 5-question quiz · 3 exercises
+lede: "Photo-based textures give realism procedural nodes struggle with. You'll learn the Image Texture node, the colour space setting that makes or breaks a texture set, the Normal Map node and the OpenGL versus DirectX difference, Node Wrangler's one-click texture setup, where to get free high-quality texture sets, and box projection for texturing without UVs. The build is a brick wall and a wooden floor from free texture sets."
+video: Mzk5142ab84
+videoNote: "Setting up a PBR texture set in Blender, step by step. This page explains colour spaces and normal map styles so the result is right first time."
+next:
+  href: lessons/special-shaders/
+  label: "Next: glass, emission, subsurface and volume"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+import Nodes from '../../components/Nodes.astro';
+
+## <span class="sec-tag">The picture</span>Colour or data?
+
+<Fig name="e4-colorspace" wide caption="Left: only the colour map is sRGB; roughness, normal, metallic, AO and height are data and must be Non-Color. Right: normal maps come in two styles that differ only in which way green points; the wrong one turns bumps into dents." />
+
+**sRGB** images store brightness the way eyes see it, so Blender converts them to linear light for rendering. Data maps store plain numbers, and that conversion would bend them: a roughness of 0.5 would become about 0.21. Set them to **Non-Color** and the numbers arrive untouched.
+
+## <span class="sec-tag">Step 1</span>The Image Texture node
+
+- **Shift+A > Texture > Image Texture**, then **Open** a file (or drag an image file from your file manager onto the Shader Editor).
+- **Color Space**: sRGB for colour, Non-Color for everything else.
+- **Interpolation**: Linear (smooth), Closest (crisp pixels for pixel art).
+- **Extension**: Repeat (tiles), Extend, Clip, Mirror.
+- **Vector** input: by default the active UV map; plug in Mapping to scale or offset, or other coordinates.
+- **Projection**: Flat (UVs) or **Box** (projects from six sides on objects without good UVs; **Blend** softens where sides meet).
+
+## <span class="sec-tag">Step 2</span>Normal maps
+
+Normal map images go through a **Normal Map** node (Vector > Normal Map), *not* straight into the Normal input:
+
+<Nodes name="M_Bricks" rows={[
+  ['in:Texture Coordinate|vec:UV', 'vec:Mapping|vec:Scale 2', 'tex:Image Texture|str:bricks_diff (sRGB)', 'sh:Principled BSDF|col:Base Color'],
+  ['#same Mapping', 'tex:Image Texture|str:bricks_rough (Non-Color)', 'sh:Principled BSDF|flt:Roughness'],
+  ['#same Mapping', 'tex:Image Texture|str:bricks_nor_gl (Non-Color)', 'vec:Normal Map|flt:Strength 1', 'sh:Principled BSDF|vec:Normal'],
+]} note="The standard texture set graph, which Node Wrangler builds for you. One Mapping node feeds every image so they stay lined up." />
+
+- **Strength** scales the effect.
+- Blender expects **OpenGL** style (green up). Texture sites often offer both: download **GL**. For a DirectX map, invert the green channel: **Separate Color** → green through Math **Subtract** from 1 → **Combine Color**.
+- A **height** or **displacement** map can go into a **Bump** node instead (or into Material Output's Displacement in Cycles).
+
+## <span class="sec-tag">Step 3</span>Node Wrangler's texture setup
+
+With Node Wrangler enabled (shot 5-2), select the Principled BSDF and press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>. Select all the files of a texture set at once and click **Principled Texture Setup**. It reads the suffixes (`_diff`, `_rough`, `_nor`, `_disp`, `_ao`…), creates an Image Texture for each, sets the colour spaces, adds the Normal Map and displacement nodes, and one Mapping node for all of them. Check the colour spaces anyway, and the normal style.
+
+## <span class="sec-tag">Step 4</span>Free texture sets
+
+These sites give away high-quality PBR sets under the **CC0** licence (free for any use, no credit required): **Poly Haven** (textures and HDRIs), **ambientCG** and **ShareTextures**. Pick a resolution that fits your texel density (shot 4-2): 2K is plenty for most walls and floors. Blender's own **Asset Browser** also ships Essentials materials, and **Extensions** (Edit > Preferences > Get Extensions) offer more.
+
+<Callout kind="game" title="Tiling textures in games">
+Texture sets from these sites tile seamlessly, so a 2K brick texture can cover a whole street by repeating. Games use them with a second, larger-scale texture or vertex colours to hide the repetition. Use the same set in Unity or Unreal: the files are the same, only the import settings differ (shot 4-5).
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="Brick wall and wooden floor">
+
+1. Download a brick set and a wood floor set from Poly Haven or ambientCG at 2K, GL normals.
+2. Wall: a plane 4 × 3 m, unwrapped (Project from View or Smart UV Project), scale applied. New material, Node Wrangler texture setup with the brick files. Mapping Scale 2 if the bricks look too big; compare with a real brick (about 21.5 × 6.5 cm).
+3. Floor: a plane 4 × 4 m, the wood set the same way. Rotate the Mapping 90° on Z if the planks run the wrong way.
+4. A cube on the floor with the brick material and **Box** projection, Blend 0.2: textured with no unwrapping.
+5. Material Preview with an HDRI; then check up close for stretching and repetition.
+
+</Steps>
+
+The script writes a small brick texture set to a temporary folder (standing in for a download), then builds the material exactly as Node Wrangler would, and makes a box-projected copy for a cube:
+
+<Code file="texture_set.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, os, tempfile
+import numpy as np
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+folder = tempfile.mkdtemp()
+S = 256
+
+# ---- stand-in "downloaded" texture set: a brick pattern written as three image files
+y, x = np.mgrid[0:S, 0:S] / S
+row = np.floor(y * 8)
+shifted = (x * 4 + 0.5 * (row % 2)) % 1
+mortar = (np.minimum(shifted, 1 - shifted) < 0.04) | (np.minimum((y * 8) % 1, 1 - (y * 8) % 1) < 0.08)
+rng = np.random.default_rng(1)
+tint = rng.uniform(0.8, 1.1, size=(8, 5))[row.astype(int), np.floor(x * 4 + 0.5 * (row % 2)).astype(int) % 5]
+albedo = np.where(mortar[..., None], [0.5, 0.48, 0.45], np.stack([0.45 * tint, 0.16 * tint, 0.1 * tint], -1))
+rough = np.where(mortar, 0.95, 0.7)
+height = np.where(mortar, 0.0, 1.0)
+gy, gx = np.gradient(height)
+normal = np.stack([0.5 - gx * 2, 0.5 + gy * 2, np.ones_like(gx)], -1)   # OpenGL style: green up
+def save(name, rgb):
+    img = bpy.data.images.new(name, S, S)
+    rgba = np.concatenate([np.atleast_3d(rgb) if rgb.ndim == 3 else np.repeat(rgb[..., None], 3, -1), np.ones((S, S, 1))], -1)
+    img.pixels.foreach_set(rgba.astype(np.float32).ravel())
+    img.filepath_raw = os.path.join(folder, name + ".png")
+    img.file_format = 'PNG'
+    img.save()
+    bpy.data.images.remove(img)
+    return os.path.join(folder, name + ".png")
+paths = {"Color": save("bricks_diff", albedo), "Roughness": save("bricks_rough", rough),
+         "Normal": save("bricks_nor_gl", normal)}
+
+# ---- the material: what Node Wrangler's Ctrl+Shift+T builds from those files
+mat = bpy.data.materials.new("M_Bricks")
+N, L = mat.node_tree.nodes, mat.node_tree.links
+bsdf = N["Principled BSDF"]
+coord = N.new("ShaderNodeTexCoord")
+mapping = N.new("ShaderNodeMapping")
+mapping.inputs["Scale"].default_value = (2, 2, 2)           # repeat the texture twice on the wall
+L.new(coord.outputs["UV"], mapping.inputs["Vector"])
+def image_node(path, colorspace):
+    n = N.new("ShaderNodeTexImage")
+    n.image = bpy.data.images.load(path)
+    n.image.colorspace_settings.name = colorspace
+    L.new(mapping.outputs["Vector"], n.inputs["Vector"])
+    return n
+color = image_node(paths["Color"], 'sRGB')                  # colour: sRGB
+roughness = image_node(paths["Roughness"], 'Non-Color')     # data: Non-Color
+normal = image_node(paths["Normal"], 'Non-Color')
+nmap = N.new("ShaderNodeNormalMap")
+L.new(color.outputs["Color"], bsdf.inputs["Base Color"])
+L.new(roughness.outputs["Color"], bsdf.inputs["Roughness"])
+L.new(normal.outputs["Color"], nmap.inputs["Color"])
+L.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+
+bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0, 2), rotation=(1.5708, 0, 0))
+wall = bpy.context.active_object
+wall.name = "Wall"
+wall.data.materials.append(mat)
+
+# ---- box projection: a cube textured with no UVs, blended where sides meet
+box_mat = mat.copy()
+box_mat.name = "M_Bricks_Box"
+bn, bl = box_mat.node_tree.nodes, box_mat.node_tree.links
+for n in bn:
+    if n.type == 'TEX_IMAGE':
+        n.projection = 'BOX'
+        n.projection_blend = 0.2
+        bl.new(bn["Texture Coordinate"].outputs["Object"], n.inputs["Vector"])   # replaces the UV route
+bpy.ops.mesh.primitive_cube_add(size=1, location=(3, 0, 0.5))
+bpy.context.active_object.data.materials.append(box_mat)
+
+spaces = {n.image.name: n.image.colorspace_settings.name for n in N if n.type == 'TEX_IMAGE'}
+print("Colour spaces:", spaces)
+print("Normal map path:", " -> ".join(["Image", nmap.bl_label, "Principled " + nmap.outputs["Normal"].links[0].to_socket.name]))
+# check: spaces["bricks_diff.png"] == 'sRGB' and spaces["bricks_rough.png"] == 'Non-Color' and spaces["bricks_nor_gl.png"] == 'Non-Color'
+# check: bsdf.inputs["Normal"].links[0].from_node.type == 'NORMAL_MAP'
+# check: all(n.projection == 'BOX' for n in bn if n.type == 'TEX_IMAGE')
+```
+</Code>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The model is pink | Image file missing (moved or not saved) | File > External Data > Find Missing Files; keep textures in a folder next to the .blend |
+| Roughness looks too shiny or dull | Roughness map set to sRGB | Color Space Non-Color |
+| Bumps look like dents, light seems to come from below | DirectX normal map | Use the GL version, or invert green |
+| Normal map does nothing or looks blue and strange | Image wired straight into Normal, or set to sRGB | Through a Normal Map node, Non-Color |
+| Texture is stretched | Bad UVs, or unapplied scale | Apply scale, unwrap again; or Box projection |
+| Bricks are the wrong size | Mapping scale or UV scale | Compare with a real brick; adjust Mapping Scale |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which map stays sRGB?', o:['Roughness','Normal','Base Color','Metallic'], a:2, w:'Only colour maps are sRGB; data maps are Non-Color.'},
+  {q:'Where does a normal map image go?', o:['Straight into Base Color','Through a Normal Map node into Normal','Into Roughness','Into the Material Output'], a:1, w:'The Normal Map node converts its colours into normals.'},
+  {q:'Which normal map style does Blender expect?', o:['DirectX','OpenGL','Either','Neither'], a:1, w:'OpenGL, green up. Invert green for DirectX maps.'},
+  {q:'What does Node Wrangler\'s Ctrl+Shift+T do?', o:['Adds Texture Coordinate and Mapping','Builds a full material from a texture set\'s files','Bakes textures','Toggles transparency'], a:1, w:'Principled Texture Setup reads the file suffixes and wires everything.'},
+  {q:'How can you texture a cube with no UVs?', o:['You can\'t','Image Texture Projection: Box','Bump node','Generated coordinates only'], a:1, w:'Box projection projects from six sides, blended at the edges.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Fix a DirectX download
+
+You only have a DirectX normal map. Make it work correctly in Blender without editing the image file.
+
+<details>
+<summary>Show a solution</summary>
+
+Image Texture (Non-Color) → **Separate Color** (RGB) → the **Green** output through a **Math Subtract** with the top value 1 (so 1 − G) → **Combine Color** with the original Red and Blue and the new Green → **Normal Map** → Normal. Group the three middle nodes (<kbd>Ctrl</kbd>+<kbd>G</kbd>) as "DX to GL" to reuse it.
+</details>
+
+### 2. Break up the repetition
+
+The brick wall repeats obviously across a big building. Hide the repetition.
+
+<details>
+<summary>Show a solution</summary>
+
+Add a large-scale **Noise** texture (Scale 0.5, Object coordinates) through a Color Ramp (narrow, around mid grey) and use it as the Factor of a **Mix** (Color, Multiply) over the brick colour, darkening some areas, like dirt and weathering. Do the same into roughness with a Map Range. A second trick: mix two copies of the brick texture at different Mapping offsets by that noise, so no area matches another exactly.
+</details>
+
+### 3. Check every colour space
+
+Write a script that lists every Image Texture in the file whose image name suggests data (rough, nor, normal, metal, ao, disp) but is still set to sRGB, and fixes it.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+DATA = ("rough", "nor", "normal", "metal", "ao", "disp", "height")
+for mat in bpy.data.materials:
+    if not mat.node_tree:
+        continue
+    for node in mat.node_tree.nodes:
+        img = getattr(node, "image", None)
+        if node.type == 'TEX_IMAGE' and img and any(k in img.name.lower() for k in DATA):
+            if img.colorspace_settings.name != 'Non-Color':
+                print(f"{mat.name}: {img.name} was {img.colorspace_settings.name}")
+                img.colorspace_settings.name = 'Non-Color'
+```
+
+The colour space belongs to the image, not the node, so fixing it once fixes every material that uses that image.
+</details>

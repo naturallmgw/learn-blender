@@ -32,4 +32,10 @@ export const VIDEOS = {
   QXRkBB6oPew: { title: 'New UV Packing Features in Blender 3.6', channel: 'MEDICCI', handle: '@medicciGame', length: '', checked: '2026-12-23' },
   '7kSRXnAi7uA': { title: 'Blender 5.1 Texture Painting: A Detailed Guide for Beginners', channel: 'Grant Abbitt (Gabbitt)', handle: '@grabbitt', length: '', checked: '2026-12-23' },
   zs7G1fOO0nE: { title: 'How to get your Blender Material Nodes into a Game Engine', channel: 'Nebulaoblivion', handle: '@Nebulaoblivion', length: '', checked: '2026-12-23' },
+  J2OpaKlChI8: { title: 'Blender 5 Complete Beginners Guide - FREE COURSE - Part 2 Materials', channel: 'Grant Abbitt (Gabbitt)', handle: '@grabbitt', length: '', checked: '2026-12-24' },
+  J5t7gzIfTt0: { title: 'Introduction to Procedural Shader Nodes for Complete Beginners (Blender Tutorial)', channel: 'Ryan King Art', handle: '@RyanKingArt', length: '', checked: '2026-12-24' },
+  '1DJ6bJda0j8': { title: 'Realistic procedural Wood Material in Blender 4.3', channel: 'Sah4D', handle: '@Sah.4D', length: '', checked: '2026-12-24' },
+  Mzk5142ab84: { title: 'Blender PBR Texture Setup Tutorial | Easy Material Workflow for Beginners', channel: 'Blender Bones', handle: '@blenderbones', length: '', checked: '2026-12-24' },
+  wcrYXcenc10: { title: 'God Rays & Volumetric Fog in in Blender 5.2 | Cinematic Lighting Tutorial', channel: 'BeginnerCGArtist', handle: '@BeginnerCGArtist', length: '', checked: '2026-12-24' },
+  kLMevlKFTs0: { title: 'Making a Simple Toon Shader - Blender 4.2+ Tutorial', channel: 'Anomaly5o5', handle: '@anomaly5o5', length: '', checked: '2026-12-24' },
 };

@@ -1,0 +1,235 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Node groups and toon shading"
+scene: e
+module: e6
+meta: about 2½ hours · after shot 5-2 · 5-question quiz · 3 exercises
+lede: "Not every project wants realism. This shot builds a cel-shaded, cartoon look and packages it so you can reuse it on any model. You'll make a node group with its own inputs, turn lighting into a colour with Shader to RGB in EEVEE, squeeze it into flat steps with a Color Ramp, add a rim light, and draw outlines two ways: the inverted-hull trick and Line Art. The build is a toon shader with outlines that you can drop onto any model."
+video: kLMevlKFTs0
+videoNote: "A simple toon shader for Blender 4.2 and later, using Shader to RGB in EEVEE. This page packs it into a reusable group and adds outlines."
+next:
+  href: lessons/lights-world/
+  label: "Next scene: lights and the world"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+import Nodes from '../../components/Nodes.astro';
+
+## <span class="sec-tag">The picture</span>From smooth to stepped
+
+<Fig name="e6-toon" wide caption="The same sphere and light. A Color Ramp set to Constant snaps the smooth falloff into a lit tone and a shadow tone; a rim light on the edge facing away and a black outline finish the cartoon look." />
+
+## <span class="sec-tag">Step 1</span>Shader to RGB
+
+Normally a shader's result only exists at the end of the graph. **Shader to RGB** (Converter) takes a shader, such as a **Diffuse BSDF**, and gives you its lit result as a colour, which you can then shape like any other value. It works in **EEVEE only**: in Cycles it outputs nothing useful, so set the render engine to EEVEE for toon work.
+
+<Nodes name="Toon (inside the group)" rows={[
+  ['sh:Diffuse BSDF', 'conv:Shader to RGB|col:Color', 'col:Color Ramp|str:Constant, step at 0.35', 'conv:Math|flt:− Shadow Size', 'col:Mix (Color)|col:A Shadow Color|col:B Base Color'],
+  ['#rim', 'in:Layer Weight|flt:Facing, Blend 0.2', 'conv:Math|flt:Greater Than 0.7', 'conv:Math|flt:× Rim', 'col:Mix (Add)|col:+ white', 'sh:Emission', 'out:Group Output|sh:Shader'],
+]} note="The lighting becomes a 0/1 step that picks between the shadow and base colours; the rim is added on top; Emission outputs the flat result with no further shading." />
+
+## <span class="sec-tag">Step 2</span>Steps with a Color Ramp
+
+Set the Color Ramp's interpolation to **Constant**: no blending between stops, so each stop is a flat band. Two stops give lit and shadow; add a third stop for a mid-tone or a highlight band. Moving the stop moves where the shadow begins. Using the ramp's output as a **mask** (rather than as the final colour) lets each material choose its own lit and shadow colours: a warm orange might shadow into a deep red rather than grey.
+
+## <span class="sec-tag">Step 3</span>Rim light
+
+**Layer Weight** (Input) gives **Fresnel** and **Facing**: values that rise towards the edges where the surface turns away from the camera. Sharpen it with Math **Greater Than** into a thin band, scale it by a **Rim** amount, and add it on top with a Mix set to **Add**. Classic anime and stylised games use this to separate characters from the background.
+
+## <span class="sec-tag">Step 4</span>Node groups
+
+Select the nodes, <kbd>Ctrl</kbd>+<kbd>G</kbd>. In the sidebar's **Group** tab (<kbd>N</kbd>, inside the group), add **inputs** and **outputs** (the group's interface): here Base Color, Shadow Color, Shadow Size and Rim, and a Shader output. Connect the **Group Input** node's sockets to where those values are used inside. <kbd>Tab</kbd> back out: the group is one tidy node. Any material can add it with <kbd>Shift</kbd>+<kbd>A</kbd> > Group, and editing it once updates every material. Mark it as an asset (right-click in the Outliner's Blender File view) to reuse it in other files.
+
+## <span class="sec-tag">Step 5</span>Outlines
+
+- **Inverted hull**: give the object a second material slot with a black Emission material that has **Backface Culling** on. Add a **Solidify** modifier with a small negative thickness, **Flip** normals on, and **Material Offset 1** so the shell uses the black material. The shell sits just outside the model with its faces pointing inwards, so you see only its far side peeking round the edges: an outline that works in EEVEE, Cycles and game engines.
+- **Line Art**: Shift+A > Grease Pencil > **Collection Line Art** (or Object Line Art) draws real lines from silhouettes, creases and material borders as a Grease Pencil object. More control (line weights, which edges) and true lines, but it lives in Blender only.
+
+<Callout kind="game" title="In a game engine">
+The inverted hull is how many games draw outlines, because it's just geometry and a culled material: export the mesh with the shell applied (or rebuild it in the engine with a shader). The toon shading itself needs an engine shader: Unity's Shader Graph and Unreal's material editor have equivalents of Shader to RGB plus a ramp (a lighting function into a stepped curve).
+</Callout>
+
+## <span class="sec-tag">Step 6</span>Build it
+
+<Steps title="Reusable toon shader with outlines">
+
+1. Render engine **EEVEE**. A Suzanne (or your character) with Shade Smooth and a sun light.
+2. Build the graph above in a material, test it, then select everything except the Material Output and <kbd>Ctrl</kbd>+<kbd>G</kbd>. Name the group **Toon**; expose Base Color, Shadow Color, Shadow Size and Rim.
+3. Make two materials, orange and teal, each just the Toon group into the output with different colours.
+4. Add the `M_Outline` material (black Emission, Backface Culling) as slot 2, and a Solidify modifier: Thickness −0.02, Flip normals, Material Offset 1.
+5. Rotate the sun and watch the shadow band move across the model like a cartoon.
+
+</Steps>
+
+The script builds the group with its interface in Python, uses it in two materials, and sets up the inverted-hull outline. Shader to RGB only works in EEVEE, so this script checks the structure rather than rendering:
+
+<Code file="toon_group.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+# ---- a reusable node group: "Toon" with its own inputs and a Shader output
+toon = bpy.data.node_groups.new("Toon", 'ShaderNodeTree')
+face = toon.interface
+face.new_socket("Base Color", in_out='INPUT', socket_type='NodeSocketColor')
+face.new_socket("Shadow Color", in_out='INPUT', socket_type='NodeSocketColor')
+face.new_socket("Shadow Size", in_out='INPUT', socket_type='NodeSocketFloat')
+face.new_socket("Rim", in_out='INPUT', socket_type='NodeSocketFloat')
+face.new_socket("Shader", in_out='OUTPUT', socket_type='NodeSocketShader')
+N, L = toon.nodes, toon.links
+gin, gout = N.new("NodeGroupInput"), N.new("NodeGroupOutput")
+
+diffuse = N.new("ShaderNodeBsdfDiffuse")                   # how lit each point is
+to_rgb = N.new("ShaderNodeShaderToRGB")                    # EEVEE only: lighting as a colour
+L.new(diffuse.outputs["BSDF"], to_rgb.inputs["Shader"])
+steps = N.new("ShaderNodeValToRGB")                        # hard steps instead of a smooth falloff
+steps.color_ramp.interpolation = 'CONSTANT'
+steps.color_ramp.elements[1].position = 0.35
+L.new(to_rgb.outputs["Color"], steps.inputs["Fac"])
+size = N.new("ShaderNodeMath"); size.operation = 'SUBTRACT'  # Shadow Size shifts where the step falls
+L.new(steps.outputs["Color"], size.inputs[0])
+L.new(gin.outputs["Shadow Size"], size.inputs[1])
+mix = N.new("ShaderNodeMix"); mix.data_type = 'RGBA'; mix.clamp_factor = True
+pick = lambda sockets, name, kind: next(s for s in sockets if s.name == name and s.type == kind)
+L.new(size.outputs[0], pick(mix.inputs, "Factor", 'VALUE'))
+L.new(gin.outputs["Shadow Color"], pick(mix.inputs, "A", 'RGBA'))
+L.new(gin.outputs["Base Color"], pick(mix.inputs, "B", 'RGBA'))
+
+rim_mask = N.new("ShaderNodeLayerWeight")                  # Facing: bright where the surface turns away
+rim_mask.inputs["Blend"].default_value = 0.2
+rim_step = N.new("ShaderNodeMath"); rim_step.operation = 'GREATER_THAN'
+rim_step.inputs[1].default_value = 0.7
+L.new(rim_mask.outputs["Facing"], rim_step.inputs[0])
+rim_amount = N.new("ShaderNodeMath"); rim_amount.operation = 'MULTIPLY'
+L.new(rim_step.outputs[0], rim_amount.inputs[0])
+L.new(gin.outputs["Rim"], rim_amount.inputs[1])
+add_rim = N.new("ShaderNodeMix"); add_rim.data_type = 'RGBA'; add_rim.blend_type = 'ADD'
+L.new(rim_amount.outputs[0], pick(add_rim.inputs, "Factor", 'VALUE'))
+L.new(pick(mix.outputs, "Result", 'RGBA'), pick(add_rim.inputs, "A", 'RGBA'))
+pick(add_rim.inputs, "B", 'RGBA').default_value = (1, 1, 1, 1)
+
+emit = N.new("ShaderNodeEmission")                         # flat colour, no further shading
+L.new(pick(add_rim.outputs, "Result", 'RGBA'), emit.inputs["Color"])
+L.new(emit.outputs["Emission"], gout.inputs["Shader"])
+
+# ---- use the group in two materials with different inputs
+def toon_material(name, base, shadow):
+    mat = bpy.data.materials.new(name)
+    nt = mat.node_tree
+    nt.nodes.remove(nt.nodes["Principled BSDF"])
+    g = nt.nodes.new("ShaderNodeGroup")
+    g.node_tree = toon
+    g.inputs["Base Color"].default_value = (*base, 1)
+    g.inputs["Shadow Color"].default_value = (*shadow, 1)
+    g.inputs["Shadow Size"].default_value = 0.0
+    g.inputs["Rim"].default_value = 0.3
+    nt.links.new(g.outputs["Shader"], nt.nodes["Material Output"].inputs["Surface"])
+    return mat
+skin = toon_material("M_Toon_Orange", (1.0, 0.45, 0.1), (0.45, 0.12, 0.08))
+cloth = toon_material("M_Toon_Teal", (0.1, 0.7, 0.6), (0.02, 0.2, 0.3))
+
+# ---- outline with the inverted-hull trick: a thicker, flipped shell drawn only from behind
+outline = bpy.data.materials.new("M_Outline")
+nt = outline.node_tree
+nt.nodes.remove(nt.nodes["Principled BSDF"])
+black = nt.nodes.new("ShaderNodeEmission")
+black.inputs["Color"].default_value = (0.01, 0.01, 0.01, 1)
+nt.links.new(black.outputs["Emission"], nt.nodes["Material Output"].inputs["Surface"])
+outline.use_backface_culling = True                        # hide the shell's front, show its back as a rim
+
+bpy.ops.mesh.primitive_monkey_add()
+suzanne = bpy.context.active_object
+bpy.ops.object.shade_smooth()
+for m in (skin, outline):
+    suzanne.data.materials.append(m)                       # slot 0 the toon, slot 1 the outline
+hull = suzanne.modifiers.new("Outline", 'SOLIDIFY')
+hull.thickness = -0.02                                     # grow outward
+hull.use_flip_normals = True
+hull.material_offset = 1                                   # the shell uses slot 1: M_Outline
+hull.use_rim = False
+
+print("Toon inputs:", [s.name for s in toon.interface.items_tree if s.in_out == 'INPUT'])
+print(f"Toon group used by {toon.users} materials; ramp {steps.color_ramp.interpolation}")
+deps = bpy.context.evaluated_depsgraph_get()
+faces = len(suzanne.evaluated_get(deps).data.polygons)
+print(f"Suzanne: {len(suzanne.data.polygons)} faces, {faces} with the outline shell")
+# check: [s.name for s in toon.interface.items_tree if s.in_out == 'INPUT'] == ["Base Color", "Shadow Color", "Shadow Size", "Rim"]
+# check: toon.users == 2 and steps.color_ramp.interpolation == 'CONSTANT'
+# check: faces == 2 * len(suzanne.data.polygons) and outline.use_backface_culling
+```
+</Code>
+
+`toon.interface.new_socket` is how Blender 4.0 and later define a group's inputs and outputs. The face count doubling shows the Solidify shell is there, using the second material slot.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The model is black or flat in the render | Shader to RGB in Cycles | Switch to EEVEE |
+| No shadow band at all | No light in the scene, or the ramp stop at 0 or 1 | Add a sun; move the stop to around 0.35 |
+| The outline covers the whole model | Backface Culling off on the outline material | Material Settings > Backface Culling on |
+| The outline is on the inside or missing | Solidify thickness sign, or Flip off | Try the opposite thickness sign; Flip normals on |
+| Outline thickness changes with object scale | Unapplied scale | Apply scale first |
+| Editing the group changed other materials | That's what groups do | Make a single-user copy of the group for a one-off |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which render engine does Shader to RGB need?', o:['Cycles','EEVEE','Workbench','Any'], a:1, w:'It converts lighting to colour, which only EEVEE supports.'},
+  {q:'What makes a Color Ramp produce hard bands?', o:['More stops','Interpolation set to Constant','A Math node','Bump'], a:1, w:'Constant holds each stop\'s colour until the next stop.'},
+  {q:'In the inverted hull, why turn on Backface Culling for the outline material?', o:['For speed','So only the shell\'s far side, peeking round the edges, is visible','To make it glow','To flip normals'], a:1, w:'The shell faces inward; culling hides its near side.'},
+  {q:'What does a node group\'s interface define?', o:['Its colour','The inputs and outputs it shows outside','Its file path','The render engine'], a:1, w:'Interface sockets become the group node\'s inputs and outputs.'},
+  {q:'Which node gives a value that rises toward the edges facing away from the camera?', o:['Layer Weight (Facing)','Texture Coordinate','Mapping','Separate XYZ'], a:0, w:'Facing and Fresnel both rise toward the silhouette.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Three tones
+
+Change the Toon group to three bands: shadow, mid-tone and lit.
+
+<details>
+<summary>Show a solution</summary>
+
+In the group, add a stop to the Color Ramp (Constant): black at 0, mid grey at 0.3, white at 0.6. Feed its output into a second ramp, or use two Math Greater Than nodes on the Shader to RGB value (at 0.3 and 0.6) to make two masks. Mix shadow → mid colour by the first mask, then that result → lit colour by the second. Add a **Mid Color** input to the group interface so each material can choose it.
+</details>
+
+### 2. Line Art outlines
+
+Replace the inverted hull with Line Art on a small scene of several objects.
+
+<details>
+<summary>Show a solution</summary>
+
+Put the objects in a collection. Remove the Solidify modifiers. Shift+A > Grease Pencil > **Collection Line Art**, choose the collection. In the Line Art modifier, keep **Contour** and **Crease** on, set the line **Thickness** and a black material. Lines appear in the viewport and render. Line Art can also draw only intersections or material borders, which the inverted hull can't.
+</details>
+
+### 3. Apply the toon look to everything
+
+Write a script that gives every mesh in the scene a material using the Toon group, with a random base colour, and the outline setup.
+
+<details>
+<summary>Show a solution</summary>
+
+Reuse `toon_material` and the outline setup from the lesson script:
+
+```python
+import bpy, random
+for obj in bpy.context.scene.objects:
+    if obj.type != 'MESH':
+        continue
+    base = (random.random(), random.random(), random.random())
+    shadow = tuple(c * 0.35 for c in base)
+    obj.data.materials.clear()
+    obj.data.materials.append(toon_material(f"M_Toon_{obj.name}", base, shadow))
+    obj.data.materials.append(bpy.data.materials["M_Outline"])
+    hull = obj.modifiers.get("Outline") or obj.modifiers.new("Outline", 'SOLIDIFY')
+    hull.thickness, hull.use_flip_normals, hull.material_offset = -0.02, True, 1
+```
+
+Every material shares the one Toon group, so changing its Rim or ramp later restyles the whole scene at once.
+</details>

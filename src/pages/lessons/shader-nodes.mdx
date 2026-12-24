@@ -1,0 +1,245 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "The Shader Editor and nodes"
+scene: e
+module: e2
+meta: about 2 hours · after shot 5-1 · 5-question quiz · 3 exercises
+lede: "Behind every material is a node graph, and the Shader Editor is where you build it. You'll learn how nodes connect and what socket colours mean, use Texture Coordinate and Mapping to place patterns, shape values with a Color Ramp, combine them with Mix and Math nodes, keep a graph tidy with frames and reroutes, speed up with the Node Wrangler add-on, and pack nodes into groups. The build is a floor with a colour gradient and a striped candy material."
+video: J5t7gzIfTt0
+videoNote: "Procedural shader nodes for complete beginners: what the main nodes do and how they connect. This page adds socket types and the tidy-up tools."
+next:
+  href: lessons/procedural-textures/
+  label: "Next: procedural textures"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+import Nodes from '../../components/Nodes.astro';
+
+## <span class="sec-tag">The picture</span>Read it left to right
+
+<Fig name="e2-nodes" wide caption="The candy material. Coordinates go in on the left, are rotated by Mapping, turned into a repeating ramp by the Wave texture, made hard-edged by Math, used to choose between white and red by Mix, and the colour goes into the Principled BSDF. Socket colours: purple vectors, grey numbers, yellow colours, green shaders." />
+
+Open the **Shading** workspace: the Shader Editor sits under the 3D view (in Material Preview), with the File Browser and Image Editor on the left. The editor shows the active object's active material.
+
+## <span class="sec-tag">Step 1</span>Working with nodes
+
+| Action | How |
+|---|---|
+| Add a node | <kbd>Shift</kbd>+<kbd>A</kbd>, or start typing to search |
+| Connect | Drag from an output socket (right side) to an input (left side) |
+| Disconnect | Drag the wire off the input; or <kbd>Ctrl</kbd>+right-drag across wires to cut them |
+| Insert into a wire | Drop a node onto a wire; it connects in between |
+| Delete and keep the flow | <kbd>Shift</kbd>+<kbd>X</kbd> in 5.3 (deletes the node and joins the wires around it) |
+| Mute | <kbd>M</kbd>: the node passes its input straight through |
+| Collapse | <kbd>H</kbd> hides unused sockets |
+| Frame | Select nodes, <kbd>Ctrl</kbd>+<kbd>J</kbd>; rename the frame in the sidebar (<kbd>N</kbd>) |
+| Reroute | <kbd>Shift</kbd>+right-drag across a wire adds a bend point |
+
+**Socket colours** tell you what flows: **yellow** colour, **grey** a single number (float), **purple** a vector (position or direction), **green** a shader. You can connect a colour to a number (Blender averages it to grey) or a number to a colour, but a shader only goes into a shader input.
+
+## <span class="sec-tag">Step 2</span>Coordinates and Mapping
+
+Textures need to know *where* on the surface each point is. **Texture Coordinate** offers several answers:
+
+- **Generated**: 0 to 1 across the object's bounding box. The default for procedural textures; no UVs needed.
+- **Object**: the object's local space in metres; patterns keep their real size if you scale the mesh in Edit Mode.
+- **UV**: the UV map (Scene 4), for image textures.
+- **Window**, **Camera**, **Reflection**: for special effects.
+
+**Mapping** moves, rotates and scales the coordinates before the texture reads them. Scaling up the coordinates makes the pattern *smaller* (more repeats), which surprises everyone once.
+
+## <span class="sec-tag">Step 3</span>Shaping values
+
+- **Color Ramp** (in Converter): turns a number from 0 to 1 into colours along a gradient. Drag the stops together for hard edges; use it to remap any texture's contrast.
+- **Math**: Add, Multiply, Greater Than, Power, Sine, Modulo and more. **Greater Than 0.5** turns a soft ramp into a sharp on/off mask. **Clamp** keeps results between 0 and 1.
+- **Map Range**: remaps a value from one range to another, such as 0 to 1 into roughness 0.3 to 0.8.
+- **Mix**: blends two inputs by a **Factor**. Set its type to **Color** for colours (with blend modes like Multiply and Overlay), or Float and Vector for those.
+- **Separate XYZ / Combine XYZ** and **Separate Color**: split a vector or colour into channels and back.
+
+<Callout kind="tip" title="Node Wrangler">
+Enable **Node Wrangler** in Preferences > Add-ons (it comes with Blender). Then <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click any node previews it directly on the model, <kbd>Ctrl</kbd>+<kbd>T</kbd> on a texture adds Texture Coordinate and Mapping in front of it, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> on the Principled BSDF loads a whole image texture set (shot 5-4). It's the one add-on almost everyone uses.
+</Callout>
+
+## <span class="sec-tag">Step 4</span>Node groups
+
+Select nodes and <kbd>Ctrl</kbd>+<kbd>G</kbd> to make a **group**: one node with the chosen inputs exposed. <kbd>Tab</kbd> enters and leaves it. A group is shared data, so the same "Stripes" group can be used in many materials and edited once. Shot 5-6 builds a full group with its own inputs.
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Nodes name="M_GradientFloor" rows={[
+  ['in:Texture Coordinate|vec:Generated', 'conv:Separate XYZ|flt:Y', 'col:Color Ramp|col:navy → orange', 'sh:Principled BSDF|col:Base Color', 'out:Material Output'],
+]} />
+
+<Nodes name="M_Candy" rows={[
+  ['in:Texture Coordinate|vec:Object', 'vec:Mapping|vec:Rotation Y 35°', 'tex:Wave Texture|flt:Bands Z, Saw|flt:Scale 0.5', 'conv:Math|flt:Greater Than 0.5', 'col:Mix (Color)|col:white / red', 'sh:Principled BSDF|flt:Coat 1'],
+]} />
+
+<Steps title="Floor and candy">
+
+1. A plane 6 m across. Material: Texture Coordinate **Generated** → **Separate XYZ** → **Y** into a **Color Ramp** (navy to orange) → Base Color. Frame the three nodes (<kbd>Ctrl</kbd>+<kbd>J</kbd>) and label it.
+2. A cylinder for the candy stick. Material: Texture Coordinate **Object** → **Mapping** (Rotation Y 35°) → **Wave Texture** (Bands, direction Z, profile Saw, Scale 0.5) → **Math Greater Than 0.5** → **Mix** (Color) between white and red → Base Color. Roughness 0.2 and Coat 1 for a sugary shine.
+3. Change the Mapping rotation and Wave scale and watch the stripes respond.
+
+</Steps>
+
+The script builds both materials node by node, then renders a tiny image and counts how often the colour down the middle of the candy changes between red and white:
+
+<Code file="nodes_floor_candy.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+import numpy as np
+from math import radians
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+def socket(sockets, name, kind='RGBA'):
+    """The Mix node has float, vector and colour sockets with the same names: pick by type."""
+    return next(s for s in sockets if s.name == name and s.type == kind)
+
+def new_material(name):
+    mat = bpy.data.materials.new(name)
+    nt = mat.node_tree
+    return mat, nt.nodes, nt.links, nt.nodes["Principled BSDF"]
+
+# ---- floor: a gradient from front to back, coloured by a Color Ramp
+floor_mat, N, L, bsdf = new_material("M_GradientFloor")
+coords = N.new("ShaderNodeTexCoord")
+sep = N.new("ShaderNodeSeparateXYZ")
+ramp = N.new("ShaderNodeValToRGB")
+ramp.color_ramp.elements[0].color = (0.02, 0.05, 0.15, 1)   # dark navy at the front
+ramp.color_ramp.elements[1].color = (0.9, 0.55, 0.25, 1)    # warm orange at the back
+L.new(coords.outputs["Generated"], sep.inputs["Vector"])    # Generated: 0..1 across the object
+L.new(sep.outputs["Y"], ramp.inputs["Fac"])
+L.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+frame = N.new("NodeFrame")                                  # a labelled box around the gradient nodes
+frame.label = "Front-to-back gradient"
+for n in (coords, sep, ramp):
+    n.parent = frame
+
+bpy.ops.mesh.primitive_plane_add(size=6)
+floor = bpy.context.active_object
+floor.data.materials.append(floor_mat)
+
+# ---- candy: diagonal stripes from a Wave texture, made hard-edged with a Math node
+candy_mat, N, L, bsdf = new_material("M_Candy")
+coords = N.new("ShaderNodeTexCoord")
+mapping = N.new("ShaderNodeMapping")
+mapping.inputs["Rotation"].default_value = (0, radians(35), 0)  # tilt the stripes
+wave = N.new("ShaderNodeTexWave")
+wave.bands_direction = 'Z'                                 # bands stacked up the height
+wave.wave_profile = 'SAW'                                   # ramps 0..1, then drops back
+wave.inputs["Scale"].default_value = 0.5                    # about one stripe pair every 60 cm
+wave.inputs["Distortion"].default_value = 0
+step = N.new("ShaderNodeMath")
+step.operation = 'GREATER_THAN'                             # 1 where the saw is above 0.5, else 0
+step.inputs[1].default_value = 0.5
+mix = N.new("ShaderNodeMix")
+mix.data_type = 'RGBA'
+socket(mix.inputs, "A").default_value = (0.9, 0.9, 0.88, 1)         # white
+socket(mix.inputs, "B").default_value = (0.8, 0.02, 0.03, 1)        # red
+L.new(coords.outputs["Object"], mapping.inputs["Vector"])
+L.new(mapping.outputs["Vector"], wave.inputs["Vector"])
+L.new(wave.outputs["Fac"], step.inputs[0])
+L.new(step.outputs["Value"], socket(mix.inputs, "Factor", 'VALUE'))
+L.new(socket(mix.outputs, "Result"), bsdf.inputs["Base Color"])
+bsdf.inputs["Roughness"].default_value = 0.2
+bsdf.inputs["Coat Weight"].default_value = 1.0
+
+bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.4, depth=2.4, location=(0, 0, 1.2))
+candy = bpy.context.active_object
+candy.data.materials.append(candy_mat)
+bpy.ops.object.shade_smooth()
+
+# ---- tiny render to check both materials
+bpy.ops.object.camera_add(location=(0, -7, 3), rotation=(radians(72), 0, 0))
+scene.camera = bpy.context.active_object
+bpy.ops.object.light_add(type='SUN', rotation=(radians(40), 0, radians(20)))
+bpy.context.active_object.data.energy = 3
+scene.world.color = (0.2, 0.2, 0.2)
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 8
+W, H = 80, 60
+scene.render.resolution_x, scene.render.resolution_y = W, H
+scene.render.filepath = "/tmp/candy.png"
+bpy.ops.render.render(write_still=True)
+px = np.array(bpy.data.images.load("/tmp/candy.png").pixels[:]).reshape(H, W, 4)[..., :3]
+column = px[18:50, W // 2]                                  # down the middle of the candy
+redness = column[:, 0] - column[:, 2]
+stripes = int(np.sum(np.abs(np.diff((redness > 0.2).astype(int)))))
+floor_front, floor_back = px[3, 10], px[16, 10]             # bottom rows are the floor near the camera
+print(f"Candy column changes between red and white {stripes} times")
+print(f"Floor near the camera {np.round(floor_front, 2)}, further back {np.round(floor_back, 2)}")
+# check: stripes >= 4
+# check: floor_back[0] > floor_front[0]
+# check: all(n.parent == frame for n in floor_mat.node_tree.nodes if n.type in {'TEX_COORD', 'SEPXYZ', 'VALTORGB'})
+```
+</Code>
+
+One trap the script works around: the **Mix** node has separate float, vector and colour sockets that all share the names Factor, A, B and Result, and only the ones for the chosen type are shown. `mix.inputs["A"]` finds the *first* one, the float. The little `socket()` helper picks by type instead.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The texture looks stretched or huge | Wrong coordinates, or Mapping scale | Try Object or Generated; scale Mapping up for smaller patterns |
+| A wire is red | Incompatible sockets (a shader into a colour input) | Connect shaders only to shader inputs |
+| Changes don't show in the viewport | Solid mode, or editing a different material | Material Preview; check the slot selected in Material Properties |
+| The pattern slides when the object moves | Window or Camera coordinates follow the view, not the object | Use Object, Generated or UV |
+| Stripes are blurry | The texture's soft ramp reaches Base Color directly | Add Math Greater Than or tighten the Color Ramp stops |
+| Mix node does nothing | Factor 0, or wrong data type | Set the type to Color; check the Factor input |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What does a yellow socket carry?', o:['A shader','A colour','A vector','A whole number'], a:1, w:'Yellow is colour, grey float, purple vector, green shader.'},
+  {q:'Which coordinates need no UV map and cover the object 0 to 1?', o:['UV','Generated','Window','Reflection'], a:1, w:'Generated spans the bounding box.'},
+  {q:'You scale the Mapping node up from 1 to 3. The pattern:', o:['gets three times bigger','gets three times smaller (more repeats)','rotates','disappears'], a:1, w:'Scaling coordinates up packs more of the pattern into the same space.'},
+  {q:'Which node turns a soft 0 to 1 value into sharp on/off?', o:['Mapping','Math set to Greater Than','Texture Coordinate','Mix Shader'], a:1, w:'Greater Than outputs 1 above the threshold and 0 below.'},
+  {q:'What does Ctrl+G do in the Shader Editor?', o:['Adds a gradient','Groups the selected nodes into one node','Grabs nodes','Opens Node Wrangler'], a:1, w:'Groups are reusable nodes; Tab to edit inside.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Checkerboard floor
+
+Make a black and white checkerboard with 50 cm squares on the 6 m floor, without a Checker Texture node.
+
+<details>
+<summary>Show a solution</summary>
+
+Texture Coordinate **Object** → **Separate XYZ**. Two Math nodes: X **Divide** 0.5 then **Floor**; the same for Y. **Add** the two results, then **Floored Modulo** 2: this alternates 0 and 1 from square to square (plain Modulo gives −1 on the negative side of the floor). Into the Factor of a Mix (Color) black/white → Base Color. (The Checker Texture node does the same in one node; building it by hand shows how Math nodes make patterns.)
+</details>
+
+### 2. A ramp-controlled roughness
+
+On the candy, make the white stripes glossy (roughness 0.15) and the red ones a little duller (0.45), from the same mask.
+
+<details>
+<summary>Show a solution</summary>
+
+Take the Math node's output (the 0/1 mask) into a **Map Range** node: From Min 0, From Max 1, To Min 0.15, To Max 0.45. Connect its Result to the Principled BSDF's Roughness. One mask now drives both colour and roughness, so they always line up, which is the main habit of good node materials.
+</details>
+
+### 3. Frame everything by script
+
+Write a script that puts every node of the active material that isn't the output or the Principled BSDF into one frame labelled "Pattern".
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+nt = bpy.context.active_object.active_material.node_tree
+frame = nt.nodes.new("NodeFrame")
+frame.label = "Pattern"
+for node in nt.nodes:
+    if node.type not in {'OUTPUT_MATERIAL', 'BSDF_PRINCIPLED', 'FRAME'}:
+        node.parent = frame
+```
+
+Each node's `type` is a fixed identifier, which is safer to test than its name (names change when you rename or duplicate nodes).
+</details>

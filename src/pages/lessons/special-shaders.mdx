@@ -1,0 +1,233 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Glass, emission, subsurface and volume"
+scene: e
+module: e5
+meta: about 2½ hours · after shot 5-1 · 5-question quiz · 3 exercises
+lede: "Some materials don't just reflect light: glass bends it, lamps give it off, skin and wax let it soak in and glow, and fog fills the air with it. You'll make glass with transmission (and the dispersion that splits light into rainbows), use emission as a light source, set up subsurface scattering for skin and wax, and fill a room with Principled Volume fog so spotlights cast visible beams. The build is a glowing potion bottle in a foggy room."
+video: wcrYXcenc10
+videoNote: "God rays and volumetric fog in Blender 5.2, which works the same in 5.3. This page covers glass, emission and subsurface as well, and the settings each needs in Cycles and EEVEE."
+next:
+  href: lessons/toon-node-groups/
+  label: "Next: node groups and toon shading"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+import Nodes from '../../components/Nodes.astro';
+
+## <span class="sec-tag">The picture</span>Beyond the surface
+
+<Fig name="e5-light" wide caption="Transmission bends light through a material; Emission makes light; Subsurface lets light wander inside before leaving nearby; Volume scatters light through a space, which is what makes a beam visible in fog." />
+
+## <span class="sec-tag">Step 1</span>Glass and transmission
+
+On the Principled BSDF:
+
+- **Transmission Weight 1**, **Roughness 0** for clear glass (raise roughness for frosted glass).
+- **IOR**: glass 1.5, water 1.33, ice 1.31, diamond 2.42. It sets both how much light bends and how strongly the surface reflects.
+- **Base Color** tints the light passing through: pale green for bottle glass.
+- **Dispersion** (Transmission Dispersion Scale and Abbe Number): splits white light into colours at edges, like a prism. Small values look natural.
+- **Thin Wall**: for surfaces with no thickness (a window pane, a bubble), so light isn't bent as if the glass were solid.
+
+Glass needs **thickness** to look right: give a bottle a Solidify modifier (shot 3-1) so it has inner and outer walls, and model liquid as its own object slightly smaller than the inside.
+
+<Callout kind="warn" title="Glass in EEVEE">
+Cycles traces light through glass exactly. EEVEE needs help: in Render Properties turn on **Raytracing**, and in the material's Settings tick **Raytraced Transmission** and pick a **Thickness** mode. For fast game-like previews, a transparent material with Alpha below 1 is often enough.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>Emission as light
+
+**Emission Color** and **Emission Strength** on the Principled BSDF (or the separate Emission shader) make a surface give off light. In Cycles an emissive object really lights its surroundings, so a glowing potion casts green light on the table. In EEVEE it lights the scene through ray tracing and light probes. For a sign or a screen, Strength 1 to 5 looks right in a dim scene; for a light source like a bulb, much higher. Pair it with **Bloom**-like glow in the compositor (shot 6-6) for a soft halo.
+
+## <span class="sec-tag">Step 3</span>Subsurface scattering
+
+Skin, wax, marble, milk, leaves and jade let light in and scatter it beneath the surface, which softens shadows and makes thin parts glow (ears against the light).
+
+- **Subsurface Weight 1** turns it on fully.
+- **Radius** (R, G, B): how far each colour travels; red goes furthest in skin, so the default (1, 0.2, 0.1) suits it.
+- **Scale**: the real distance in metres. A human-sized model wants roughly 0.01 to 0.05; a tiny figurine much less. Too high and everything looks like jelly.
+- Use **Random Walk** (the default) for the best quality in Cycles.
+
+## <span class="sec-tag">Step 4</span>Volumes: fog and god rays
+
+A volume shader fills the inside of a mesh. Connect a **Principled Volume** to the Material Output's **Volume** input, leaving **Surface** empty, on a cube that surrounds your scene:
+
+<Nodes name="M_Fog" rows={[
+  ['sh:Principled Volume|flt:Density 0.08|col:Color|flt:Anisotropy', 'out:Material Output|sh:Volume'],
+]} note="Surface stays unconnected, so the box itself is invisible; only the fog inside renders." />
+
+- **Density**: how thick. Room fog is very low, 0.02 to 0.1.
+- **Anisotropy**: positive values scatter light forward, making beams brighter when you look towards the light.
+- **Color**, **Absorption Color**: tint the fog.
+- A **Spot** light (or a sun through a window) now draws a visible cone: god rays.
+- Alternatively, put a volume in the **World** for fog everywhere.
+
+Volumes are slow in Cycles; keep the box no bigger than needed, and lower **Volume Step Rate** quality only when you see noise.
+
+## <span class="sec-tag">Step 5</span>Build it: potion in a foggy room
+
+<Steps title="Potion scene">
+
+1. A bottle (cylinder with a neck, Solidify 3 mm) with the glass material: Transmission 1, Roughness 0, IOR 1.5, a hint of green, a little dispersion.
+2. The liquid: a slightly smaller cylinder inside with Emission green, Strength 3, part transmission.
+3. A wax candle beside it with Subsurface Weight 1, Scale 0.05.
+4. A 6 m cube around the scene with **Principled Volume** density 0.08 in the Volume socket; display it as Bounds so you can see in.
+5. A spot light shining across the bottle from above, a dark world, Cycles. Render and look for the green glow on the candle and the beam in the fog.
+
+</Steps>
+
+The script builds the same scene, renders it twice (with and without the fog box), and measures the potion's green glow and how much the fog brightens empty air:
+
+<Code file="potion_fog.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+import numpy as np
+from math import radians
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+def material(name):
+    m = bpy.data.materials.new(name)
+    return m, m.node_tree.nodes, m.node_tree.links, m.node_tree.nodes["Principled BSDF"]
+
+# ---- glass: full transmission, smooth, glass IOR, a little dispersion for rainbow edges
+glass, N, L, b = material("M_Glass")
+b.inputs["Base Color"].default_value = (0.9, 1.0, 0.95, 1)
+b.inputs["Transmission Weight"].default_value = 1.0
+b.inputs["Roughness"].default_value = 0.0
+b.inputs["IOR"].default_value = 1.5
+b.inputs["Transmission Dispersion Scale"].default_value = 0.5
+
+# ---- potion: an emissive liquid that lights the scene in Cycles
+potion, N, L, b = material("M_Potion")
+b.inputs["Base Color"].default_value = (0.1, 0.8, 0.2, 1)
+b.inputs["Emission Color"].default_value = (0.2, 1.0, 0.3, 1)
+b.inputs["Emission Strength"].default_value = 3.0
+b.inputs["Transmission Weight"].default_value = 0.6
+
+# ---- wax candle: subsurface scattering lets light glow through
+wax, N, L, b = material("M_Wax")
+b.inputs["Base Color"].default_value = (0.9, 0.8, 0.6, 1)
+b.inputs["Subsurface Weight"].default_value = 1.0
+b.inputs["Subsurface Radius"].default_value = (1.0, 0.5, 0.25)
+b.inputs["Subsurface Scale"].default_value = 0.05
+
+# ---- fog: a Principled Volume in a box filling the room (Surface left empty)
+fog = bpy.data.materials.new("M_Fog")
+N, L = fog.node_tree.nodes, fog.node_tree.links
+N.remove(N["Principled BSDF"])
+vol = N.new("ShaderNodeVolumePrincipled")
+vol.inputs["Density"].default_value = 0.08
+L.new(vol.outputs["Volume"], N["Material Output"].inputs["Volume"])
+
+# ---- the scene
+bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.15, depth=0.4, location=(0, 0, 0.2))
+bottle = bpy.context.active_object; bottle.name = "Bottle"
+bottle.data.materials.append(glass)
+bpy.ops.object.shade_smooth()
+bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.13, depth=0.25, location=(0, 0, 0.135))
+liquid = bpy.context.active_object; liquid.name = "Potion"
+liquid.data.materials.append(potion)
+bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.06, depth=0.3, location=(0.6, 0.2, 0.15))
+bpy.context.active_object.data.materials.append(wax)
+bpy.ops.mesh.primitive_plane_add(size=6)
+bpy.ops.mesh.primitive_cube_add(size=6, location=(0, 0, 3))
+room = bpy.context.active_object; room.name = "Fog_Volume"
+room.data.materials.append(fog)
+room.display_type = 'BOUNDS'                    # see through it in the viewport
+
+bpy.ops.object.light_add(type='SPOT', location=(-1.5, 1.5, 3), rotation=(radians(35), 0, radians(-135)))
+spot = bpy.context.active_object
+spot.data.energy, spot.data.spot_size = 600, radians(30)   # its beam shows in the fog: "god rays"
+bpy.ops.object.camera_add(location=(0, -2.2, 0.6), rotation=(radians(80), 0, 0))
+scene.camera = bpy.context.active_object
+scene.world.color = (0.01, 0.01, 0.015)
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 32
+W, H = 64, 48
+scene.render.resolution_x, scene.render.resolution_y = W, H
+def render(path):
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    return np.array(bpy.data.images.load(path, check_existing=False).pixels[:]).reshape(H, W, 4)[..., :3]
+with_fog = render("/tmp/potion_fog.png")
+room.hide_render = True
+no_fog = render("/tmp/potion_clear.png")
+room.hide_render = False
+
+centre = with_fog[H // 2 - 6:H // 2, W // 2 - 3:W // 2 + 3]   # around the potion
+air = (slice(H - 12, H), slice(0, 12))                          # empty space top-left of frame
+green = centre[..., 1].mean() - centre[..., 0].mean()
+haze = with_fog[air].mean() - no_fog[air].mean()
+print(f"Potion: green minus red {green:.2f}; fog adds {haze:.3f} brightness to empty air")
+# check: green > 0.05
+# check: haze > 0.005
+```
+</Code>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Glass renders black | Not enough light bounces | Render > Light Paths: raise Transmission and Total bounces (12 or more) |
+| Glass looks like a solid grey block | Transmission 0, or in EEVEE without raytracing | Transmission 1; EEVEE Raytracing on |
+| The emissive object doesn't light anything in EEVEE | No ray tracing or light probes | Raytracing on; or add a real light inside |
+| Skin looks like wax or jelly | Subsurface Scale too big for the model's size | Lower Scale; apply the model's scale first |
+| Fog is solid white | Density far too high | Start at 0.02 and raise slowly |
+| Fog render is very noisy or slow | Volumes are expensive | More samples, a smaller fog box, denoising on |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which settings make clear glass?', o:['Metallic 1, Roughness 0','Transmission 1, Roughness 0, IOR 1.5','Alpha 0','Subsurface 1'], a:1, w:'Full transmission, smooth, with glass\'s index of refraction.'},
+  {q:'Where does a Principled Volume connect?', o:['Material Output Surface','Material Output Volume','Base Color','Displacement'], a:1, w:'Volume shaders go into the Volume socket; leave Surface empty for fog.'},
+  {q:'What makes a beam of light visible?', o:['Emission on the light','Light scattering in a volume','A Glass BSDF','High roughness'], a:1, w:'You only see the beam where something in the air scatters light.'},
+  {q:'Which material benefits most from subsurface scattering?', o:['Chrome','Skin','Concrete','Glass'], a:1, w:'Skin lets light in and scatters it, softening shadows.'},
+  {q:'Why does a glass bottle need Solidify?', o:['For UVs','Real glass has two surfaces, inside and out, so light refracts twice','To make it emit light','EEVEE needs it'], a:1, w:'Without thickness, light bends once and the glass looks like a solid lump.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A neon sign
+
+Make a neon sign that reads OPEN in glowing pink tubes.
+
+<details>
+<summary>Show a solution</summary>
+
+Add **Text** (shot 2-7), type OPEN, convert to a curve (Object > Convert > Curve), set its **Fill Mode** to None and **Bevel Depth** to 1 cm so the letters become tubes. Material: Emission Color hot pink, Strength 8. Put a dark wall behind it. In Cycles the wall gets a pink glow; in the compositor, a Glare node (Bloom) adds the halo (shot 6-6).
+</details>
+
+### 2. Frosted glass and a soap bubble
+
+Make a frosted glass shower screen and a soap bubble.
+
+<details>
+<summary>Show a solution</summary>
+
+**Frosted glass**: Transmission 1, Roughness 0.3 to 0.5, IOR 1.5, on a box 8 mm thick (or a plane with **Thin Wall** on). Objects behind it blur. **Bubble**: a sphere with Transmission 1, Roughness 0, IOR 1.33, **Thin Wall** on (no refraction through a solid), and **Thin Film Thickness** around 500 nm with Thin Film IOR 1.33 for the swirling rainbow colours.
+</details>
+
+### 3. Fog density by script
+
+Write a script that renders the potion scene at three fog densities (0.02, 0.08, 0.2) to three files, so you can compare them.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+scene = bpy.context.scene
+vol = bpy.data.materials["M_Fog"].node_tree.nodes["Principled Volume"]
+for d in (0.02, 0.08, 0.2):
+    vol.inputs["Density"].default_value = d
+    scene.render.filepath = f"//fog_{d}.png"     # // means next to the .blend file
+    bpy.ops.render.render(write_still=True)
+```
+
+`//` at the start of a path means "relative to the .blend file", so save the file first. Comparing renders side by side is the fastest way to pick values for anything slow to judge in the viewport.
+</details>
