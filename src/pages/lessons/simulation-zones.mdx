@@ -1,0 +1,264 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Simulation, repeat and for-each zones"
+scene: j
+module: j5
+meta: about 4 hours · after shots 10-1 to 10-4 · 5-question quiz · 3 exercises
+lede: "Zones are pairs of nodes that run what sits between them more than once. The Simulation zone carries its result from one frame to the next, so things can grow, fall and pile up. The Repeat zone loops a set number of times right now. The For Each Element zone runs once per point or face and can make different geometry for each. You'll build snow that piles up, a vine grown step by step, and a row of beads that get finer one by one, and learn to bake simulations."
+video: 4C9msC_VvRQ
+videoNote: "A short, clear look at what the Repeat zone does. This page adds the Simulation and For Each zones and a script that checks all three."
+next:
+  href: lessons/game-ready-assets/
+  label: "Next: Scene 11, game-ready assets"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Three kinds of loop
+
+<Fig name="j5-zones" wide caption="Simulation: the snow layer is last frame's result plus a little more. Repeat: the vine's tip is extruded twelve times in one go. For Each Element: each point gets its own sphere, with more detail the higher its index." />
+
+## <span class="sec-tag">Step 1</span>The Simulation zone
+
+**Add > Simulation > Simulation Zone** adds an input and an output node joined by a coloured frame.
+
+- On the first frame, the zone's input gets whatever you plug in (the starting state). On every later frame, the input gets the **output of the previous frame**. That's what lets things accumulate.
+- **Delta Time** is the time since the last frame in seconds (1 ÷ fps). Multiply speeds by it so the simulation runs at the same rate at 24 or 60 fps.
+- Add more **state items** (floats, vectors, booleans) in the sidebar to carry numbers between frames alongside the geometry.
+- **Skip** on the output freezes the simulation while true.
+- Simulations are computed as you play forward from the start frame, and cached. Jumping ahead or back can't compute frames in between.
+
+## <span class="sec-tag">Step 2</span>Baking
+
+In the Geometry Nodes modifier's **Bake** panel (or Physics > Simulation Nodes in the Properties editor):
+
+- **Bake** stores every frame to disk (or packed in the file), so scrubbing is instant and renders on other computers match.
+- Bakes reset when you change the node tree; re-bake after edits.
+- Use the **Bake** node (not a zone) to freeze the output of expensive non-simulated nodes too.
+
+## <span class="sec-tag">Step 3</span>The Repeat zone
+
+**Add > Utilities > Repeat Zone**: runs its contents **Iterations** times within one evaluation, passing the geometry (and any extra items) from one iteration to the next.
+
+- **Iteration** output: 0, 1, 2... the number of the current pass.
+- Good for growth (extrude, then extrude the new tip), subdivision-like refinements, stacking (place a box on top of the last box), or relaxing points over many small steps.
+- Keep iterations reasonable: everything inside runs that many times every time the graph updates.
+
+## <span class="sec-tag">Step 4</span>The For Each Element zone
+
+**Add > Utilities > For Each Element**: runs once for each element of the input geometry (points, edges, faces...), with **Index** and the single **Element** available inside.
+
+- **Generation** outputs are joined from all runs: create brand-new geometry per element, with different settings each time, something fields can't do (a field can change values but not, say, the number of segments of a sphere).
+- **Main** outputs keep the original geometry with new per-element values.
+- Use it for per-building layouts, per-island processing, or anything where each piece needs its own non-field calculation.
+
+<Callout kind="game" title="Simulated, then baked">
+Engines don't run Geometry Nodes simulations. For a game, bake the result and export it: a static mesh at the final frame (apply the modifier at that frame), or an animated cache (Alembic for Unreal's Geometry Cache, or vertex animation textures for real-time playback). Repeat and For Each zones are just modelling tools: their result exports like any mesh once the modifier is applied.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="Snow, a vine and beads">
+
+1. Snow: a 4 m grid. Simulation Zone; inside, Set Position with Offset Z = Noise × 0.2 × Delta Time. Play from frame 1, then Bake.
+2. Vine: a filled 6-sided circle. Repeat Zone, 12 iterations, with an extra Boolean item "Tip" (True to start). Inside: Extrude Mesh on Tip with a slowly turning offset, Scale Elements 0.92 on Top, and pass Top as the next Tip.
+3. Beads: a Mesh Line of 4 points into a For Each Element zone (Point). Inside: a UV Sphere with Segments 4 + 2 × Index and Rings 3 + Index, moved to the element's position with Sample Index.
+4. Connect each zone's output to Group Output.
+
+</Steps>
+
+The script builds all three, plays the snow for 49 frames, and checks the snow deepens unevenly, the vine has exactly 12 segments of 6 faces plus its tip and the expected height, and the beads have exactly the vertices four spheres of rising detail should have:
+
+<Code file="three_zones.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, math
+
+scene = bpy.context.scene
+scene.render.fps = 24
+scene.frame_start, scene.frame_end = 1, 49
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+def new_tree(name):
+    ng = bpy.data.node_groups.new(name, 'GeometryNodeTree')
+    ng.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
+    ng.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    return ng, ng.nodes, ng.links.new, ng.nodes.new("NodeGroupInput"), ng.nodes.new("NodeGroupOutput")
+def math_node(N, link, op, a, b=None):
+    m = N.new("ShaderNodeMath"); m.operation = op
+    for s, v in zip(m.inputs, (a, b)):
+        if v is None: continue
+        link(v, s) if not isinstance(v, (int, float)) else setattr(s, "default_value", v)
+    return m.outputs[0]
+def evaluated(obj):
+    return obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+
+# ---- 1. SIMULATION zone: snow that piles up, a little more each frame
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=40, y_subdivisions=40, size=4)
+snow = bpy.context.active_object
+snow.name = "SnowField"
+ng, N, link, gin, gout = new_tree("Snowfall")
+sim_in, sim_out = N.new("GeometryNodeSimulationInput"), N.new("GeometryNodeSimulationOutput")
+sim_in.pair_with_output(sim_out)
+link(gin.outputs["Geometry"], sim_in.inputs["Geometry"])       # the state starts as the flat grid
+noise = N.new("ShaderNodeTexNoise")                             # drifts: some places collect more
+noise.inputs["Scale"].default_value = 1.5
+rate = math_node(N, link, 'MULTIPLY', noise.outputs["Fac"], 0.2)           # metres per second
+step = math_node(N, link, 'MULTIPLY', rate, sim_in.outputs["Delta Time"])  # this frame's share
+offset = N.new("ShaderNodeCombineXYZ"); link(step, offset.inputs["Z"])
+fall = N.new("GeometryNodeSetPosition")
+link(sim_in.outputs["Geometry"], fall.inputs["Geometry"])     # last frame's result...
+link(offset.outputs["Vector"], fall.inputs["Offset"])
+link(fall.outputs["Geometry"], sim_out.inputs["Geometry"])     # ...plus a bit more becomes the new state
+link(sim_out.outputs["Geometry"], gout.inputs["Geometry"])
+snow.modifiers.new("Snow", 'NODES').node_group = ng
+
+depth = {}
+for f in range(1, 50):
+    scene.frame_set(f)                                         # simulations must run frame by frame
+    if f in (1, 25, 49):
+        zs = [v.co.z for v in evaluated(snow).vertices]
+        depth[f] = (round(min(zs), 3), round(max(zs), 3))
+print("Snow depth (lowest, highest) at frames 1, 25, 49:", depth[1], depth[25], depth[49])
+
+# ---- 2. REPEAT zone: a vine stem grown by extruding its tip again and again
+bpy.ops.mesh.primitive_circle_add(vertices=6, radius=0.08, fill_type='NGON', location=(6, 0, 0))
+vine = bpy.context.active_object
+vine.name = "Vine"
+ng, N, link, gin, gout = new_tree("Grow Vine")
+ng.interface.new_socket("Steps", in_out='INPUT', socket_type='NodeSocketInt').default_value = 12
+rep_in, rep_out = N.new("GeometryNodeRepeatInput"), N.new("GeometryNodeRepeatOutput")
+rep_in.pair_with_output(rep_out)
+rep_out.repeat_items.new('BOOLEAN', "Tip")                    # carry "which face is the tip" between steps
+link(gin.outputs["Geometry"], rep_in.inputs["Geometry"])
+link(gin.outputs["Steps"], rep_in.inputs["Iterations"])
+rep_in.inputs["Tip"].default_value = True                      # at the start, the only face is the tip
+i = rep_in.outputs["Iteration"]                                # 0, 1, 2... the step number
+bend = N.new("ShaderNodeCombineXYZ")                           # wander a little: a slow spiral upwards
+link(math_node(N, link, 'MULTIPLY', math_node(N, link, 'SINE', math_node(N, link, 'MULTIPLY', i, 0.7)), 0.12), bend.inputs["X"])
+link(math_node(N, link, 'MULTIPLY', math_node(N, link, 'COSINE', math_node(N, link, 'MULTIPLY', i, 0.7)), 0.12), bend.inputs["Y"])
+bend.inputs["Z"].default_value = 0.3
+grow = N.new("GeometryNodeExtrudeMesh")
+link(rep_in.outputs["Geometry"], grow.inputs["Mesh"])
+link(rep_in.outputs["Tip"], grow.inputs["Selection"])
+link(bend.outputs["Vector"], grow.inputs["Offset"])
+taper = N.new("GeometryNodeScaleElements")                     # each new tip a little thinner
+link(grow.outputs["Mesh"], taper.inputs["Geometry"])
+link(grow.outputs["Top"], taper.inputs["Selection"])
+taper.inputs["Scale"].default_value = 0.92
+link(taper.outputs["Geometry"], rep_out.inputs["Geometry"])
+link(grow.outputs["Top"], rep_out.inputs["Tip"])                # the new top face is next step's tip
+link(rep_out.outputs["Geometry"], gout.inputs["Geometry"])
+vine.modifiers.new("Grow", 'NODES').node_group = ng
+v = evaluated(vine)
+vine_faces, vine_height = len(v.polygons), round(max(p.co.z for p in v.vertices), 2)
+print(f"Vine after 12 steps: {vine_faces} faces, {vine_height} m tall")
+
+# ---- 3. FOR EACH ELEMENT zone: a different sphere on each point, finer the further along
+bpy.ops.mesh.primitive_plane_add(location=(10, 0, 0))
+beads = bpy.context.active_object
+beads.name = "Beads"
+ng, N, link, gin, gout = new_tree("Beads")
+line = N.new("GeometryNodeMeshLine")
+line.inputs["Count"].default_value = 4
+line.inputs["Offset"].default_value = (1.0, 0, 0)
+pts = N.new("GeometryNodeMeshToPoints"); link(line.outputs["Mesh"], pts.inputs["Mesh"])
+each_in, each_out = N.new("GeometryNodeForeachGeometryElementInput"), N.new("GeometryNodeForeachGeometryElementOutput")
+each_in.pair_with_output(each_out)
+each_out.domain = 'POINT'
+link(pts.outputs["Points"], each_in.inputs["Geometry"])
+sphere = N.new("GeometryNodeMeshUVSphere")                     # per element: a whole new piece of geometry
+sphere.inputs["Radius"].default_value = 0.3
+link(math_node(N, link, 'ADD', math_node(N, link, 'MULTIPLY', each_in.outputs["Index"], 2), 4), sphere.inputs["Segments"])
+link(math_node(N, link, 'ADD', each_in.outputs["Index"], 3), sphere.inputs["Rings"])
+place = N.new("GeometryNodeSetPosition")                       # move this sphere to this point
+link(sphere.outputs["Mesh"], place.inputs["Geometry"])
+here = N.new("GeometryNodeInputPosition")
+sample = N.new("GeometryNodeSampleIndex")                      # the current point's position, read once
+sample.data_type, sample.domain = 'FLOAT_VECTOR', 'POINT'
+link(each_in.outputs["Element"], sample.inputs["Geometry"])
+link(here.outputs["Position"], sample.inputs["Value"])
+link(sample.outputs["Value"], place.inputs["Offset"])
+link(place.outputs["Geometry"], each_out.inputs[1])             # the zone's "Generation" geometry
+link(each_out.outputs[2], gout.inputs["Geometry"])               # all generated pieces, joined
+beads.modifiers.new("Beads", 'NODES').node_group = ng
+b = evaluated(beads)
+bead_verts = len(b.vertices)
+expected = sum((2 * k + 4) * (k + 3 - 1) + 2 for k in range(4))  # a UV sphere has segments x (rings - 1) + 2 vertices
+print(f"Beads: {bead_verts} vertices from four spheres of rising detail (expected {expected})")
+
+# check: depth[1][1] < 0.01 and depth[49][0] > 0.0 and depth[49][1] > depth[25][1] > depth[1][1]
+# check: depth[49][1] - depth[49][0] > 0.02
+# check: vine_faces == 1 + 12 * 6 and 3.5 < vine_height < 3.7
+# check: bead_verts == expected
+```
+</Code>
+
+Inside the For Each zone, `Sample Index` reads the one element's position (index 0 of the Element geometry) as a single value, so the whole sphere moves by it. Without it, Set Position's Offset would be a field evaluated on the sphere's own points.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The simulation doesn't change when I scrub | Cache out of date, or not played from the start | Go to the start frame and play; or bake |
+| It runs faster at higher frame rates | Speeds not multiplied by Delta Time | Multiply every rate by Delta Time |
+| The repeat zone does the same thing every pass | Nothing depends on Iteration or the passed state | Use the Iteration output or the carried selection |
+| Viewport freezes after raising iterations | Heavy work × many iterations | Lower iterations; simplify inside the loop |
+| For Each output is empty | Linked the Main output instead of Generation | Use the Generation geometry output |
+| A baked simulation ignores my node edits | The bake is still there | Delete the bake and bake again |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What does the Simulation zone\'s input receive on frame 2?', o:['The original geometry','Frame 1\'s output','Nothing','The next frame'], a:1, w:'Each frame continues from the previous result.'},
+  {q:'Why multiply by Delta Time?', o:['To bake faster','So speed is per second, not per frame','To loop','To randomise'], a:1, w:'It keeps the simulation\'s speed independent of frame rate.'},
+  {q:'Which zone runs a set number of passes within one evaluation?', o:['Simulation','Repeat','For Each Element','Bake'], a:1, w:'Repeat loops Iterations times right now.'},
+  {q:'Which zone can make a sphere with different detail for each point?', o:['Repeat','For Each Element','Simulation','Switch'], a:1, w:'Each run can generate its own geometry.'},
+  {q:'How do you make a simulation scrub instantly and match on other computers?', o:['Raise iterations','Bake it','Use Delta Time','Use a Switch'], a:1, w:'Baking stores every frame.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Footprints in the snow
+
+Make an object leave a trail in the snow as it moves across.
+
+<details>
+<summary>Show a solution</summary>
+
+Inside the simulation zone, after the snowfall Set Position, add a second Set Position whose selection is "near the object": **Object Info** (the walker, Relative) → **Geometry Proximity** or simply the distance from Position to the object's location, Compare Less Than 0.3. Its Offset sets Z down to the ground: Position Z × −1 as the Z offset (or a Set Position with Position Z = 0). Because it's inside the zone, the dent stays on later frames, and snow keeps falling into it slowly.
+</details>
+
+### 2. Stacked crates
+
+Use a Repeat zone to stack ten crates, each slightly rotated and offset.
+
+<details>
+<summary>Show a solution</summary>
+
+Repeat zone with an extra Float item "Height" (0 to start) and the geometry. Inside: a Cube (size 1), Transform with Translation Z = Height + 0.5, Rotation Z = random by Iteration (Random Value with ID = Iteration, small range), X/Y offset random too. Join it with the carried geometry. Pass Height + 1 to the next iteration. Ten iterations make a wobbly tower.
+</details>
+
+### 3. Read a simulation by script
+
+Write a script that plays the snow from the start and prints the average snow depth every 12 frames.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+scene = bpy.context.scene
+snow = bpy.data.objects["SnowField"]
+for f in range(scene.frame_start, scene.frame_end + 1):
+    scene.frame_set(f)
+    if (f - scene.frame_start) % 12 == 0:
+        mesh = snow.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+        zs = [v.co.z for v in mesh.vertices]
+        print(f"frame {f}: average {sum(zs) / len(zs):.3f} m")
+```
+
+Play every frame in order: a simulation can only be computed from the frame before.
+</details>

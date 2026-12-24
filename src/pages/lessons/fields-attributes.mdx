@@ -1,0 +1,229 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Fields and attributes"
+scene: j
+module: j2
+meta: about 3 hours · after shot 10-1 · 5-question quiz · 3 exercises
+lede: "Fields are what make Geometry Nodes powerful: instead of one number for everything, a field gives every point its own value, worked out from its position, index or normal. You'll learn what a field is and where it's evaluated, use Position, Index and Normal, read attributes in the Spreadsheet, keep a value for later with Capture Attribute, save one with Store Named Attribute, and read it in a material. The build is a wavy surface coloured by its height."
+video: BxhHeugADmA
+videoNote: "Richard Yot explains fields clearly in under ten minutes. This page adds attributes, the Spreadsheet and a script that checks the stored heights."
+next:
+  href: lessons/scattering/
+  label: "Next: scattering and instancing"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>A recipe and a column of values
+
+<Fig name="j2-fields" wide caption="Left: the Spreadsheet shows one row per point. Position is a built-in attribute; height is one we added. Right: the surface after a field moved every point up or down by a wave of its own position, coloured by the stored height in the material." />
+
+## <span class="sec-tag">Step 1</span>What a field is
+
+A **field** is a recipe, not a value. "Sine of this point's X position" means nothing until it's applied to some geometry: then it's worked out once for every point (or face, or edge).
+
+- Diamond sockets accept fields; round sockets accept only single values. A diamond with a dot means a field is coming through.
+- A field is evaluated **where it's used**: by the node it plugs into, on that node's geometry. A Position node plugged into Set Position reads the positions of the geometry going into Set Position. Plug the same recipe in later in the graph and it reads the geometry there.
+- Input nodes that give fields: **Position**, **Index** (0, 1, 2… per element), **Normal**, **ID**, **Radius**, **Named Attribute**, **Random Value**.
+
+## <span class="sec-tag">Step 2</span>Attributes and the Spreadsheet
+
+An **attribute** is data stored on each element of the geometry: a column in the **Spreadsheet** editor.
+
+- Built-in ones: `position` on points, `material_index` on faces, `UVMap` on face corners, `sharp_face`, and more.
+- The Spreadsheet's left side picks the **domain**: Vertex (point), Edge, Face, Face Corner, and for curves, Spline. Each domain has its own rows.
+- At the top, choose **Viewer node** to see the data at that point in the graph rather than the final result.
+- When a field reads one domain and is used on another (a face value on points), Blender **interpolates** it automatically (averaging, for example).
+
+## <span class="sec-tag">Step 3</span>Capture and store
+
+- **Capture Attribute**: takes a field's values *now*, on this geometry, and carries them along the wires as the geometry changes. Use it when later nodes change the geometry (subdivide, extrude) but you want the value from before. Example: capture the height before Subdivision Surface, then use it after.
+- **Store Named Attribute**: writes the values into a named attribute (a new Spreadsheet column) that lives on the geometry. It survives to the end of the graph, so **materials** and other modifiers can read it.
+- **Named Attribute** reads one back by name later in the graph.
+
+In a material, the **Attribute** node (Type: Geometry, Name `height`) reads a stored attribute per point and interpolates it across faces.
+
+## <span class="sec-tag">Step 4</span>The wavy surface
+
+1. **Grid** 4 × 4 m, 80 × 80 vertices.
+2. **Position** → **Separate XYZ**. X × Frequency → **Sine**; Y × Frequency × 0.7 → **Sine**; add them, × Amplitude ÷ 2.
+3. **Combine XYZ** (Z only) → **Set Position**'s Offset. Every point moves by its own amount: that's the field at work.
+4. A second Position → Separate XYZ → Z into **Store Named Attribute** (Float, Point, "height").
+5. **Set Shade Smooth**, **Set Material** with a material whose Attribute node reads "height" through Map Range and a Color Ramp.
+
+<Callout kind="game" title="Attributes travel to engines">
+Exported meshes keep some attributes: **color attributes** (vertex colours) export to FBX and glTF, and game shaders read them for tinting, wetness, or blending textures. To send a value like height to Unity or Unreal, store it as a Color attribute (Store Named Attribute, type Color, domain Face Corner or Point) and read the vertex colour in the engine's shader. Custom float attributes don't survive FBX export.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="A surface coloured by height">
+
+1. New object, Geometry Nodes, New. Delete the Group Input geometry link; add a Grid into Group Output.
+2. Build the wave field and Set Position. Expose Amplitude and Frequency as sliders.
+3. Store Named Attribute "height" from the new Z. Check the column in the Spreadsheet.
+4. Material: Attribute "height" → Map Range (−0.3 to 0.3 → 0 to 1) → Color Ramp (deep blue to sand) → Base Color. Set Material in the graph.
+5. Drag the sliders: shape and colour change together.
+
+</Steps>
+
+The script builds the node group and material, then reads the evaluated mesh and checks that every point has a height attribute equal to its Z, within the expected range, and that the material is applied:
+
+<Code file="height_colours.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+surface = bpy.data.objects.new("Waves", bpy.data.meshes.new("Waves"))
+bpy.context.scene.collection.objects.link(surface)
+
+ng = bpy.data.node_groups.new("Wavy Surface", 'GeometryNodeTree')
+ng.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+for name, default in (("Amplitude", 0.3), ("Frequency", 3.0)):
+    s = ng.interface.new_socket(name, in_out='INPUT', socket_type='NodeSocketFloat')
+    s.default_value = default
+N, link = ng.nodes, ng.links.new
+gin, gout = N.new("NodeGroupInput"), N.new("NodeGroupOutput")
+def math(op, a, b=None):
+    m = N.new("ShaderNodeMath"); m.operation = op
+    for sock, v in zip(m.inputs, (a, b)):
+        if v is None: continue
+        link(v, sock) if not isinstance(v, (int, float)) else setattr(sock, "default_value", v)
+    return m.outputs[0]
+
+grid = N.new("GeometryNodeMeshGrid")
+grid.inputs["Size X"].default_value = grid.inputs["Size Y"].default_value = 4.0
+grid.inputs["Vertices X"].default_value = grid.inputs["Vertices Y"].default_value = 80
+
+# a FIELD: "for each point, take its position and work out a height". It's evaluated per point by Set Position
+pos = N.new("GeometryNodeInputPosition")
+xyz = N.new("ShaderNodeSeparateXYZ")
+link(pos.outputs["Position"], xyz.inputs["Vector"])
+F, A = gin.outputs["Frequency"], gin.outputs["Amplitude"]
+wave = math('MULTIPLY', math('ADD', math('SINE', math('MULTIPLY', xyz.outputs["X"], F)),
+                               math('SINE', math('MULTIPLY', xyz.outputs["Y"], math('MULTIPLY', F, 0.7)))),
+            math('MULTIPLY', A, 0.5))                       # two sine waves, scaled to stay within ±Amplitude
+offset = N.new("ShaderNodeCombineXYZ")
+link(wave, offset.inputs["Z"])
+setpos = N.new("GeometryNodeSetPosition")
+link(grid.outputs["Mesh"], setpos.inputs["Geometry"])
+link(offset.outputs["Vector"], setpos.inputs["Offset"])
+
+# store each point's new height as an ATTRIBUTE called "height", for the material to read
+pos2 = N.new("GeometryNodeInputPosition")                    # evaluated after Set Position: the new positions
+z2 = N.new("ShaderNodeSeparateXYZ")
+link(pos2.outputs["Position"], z2.inputs["Vector"])
+store = N.new("GeometryNodeStoreNamedAttribute")
+store.data_type, store.domain = 'FLOAT', 'POINT'
+store.inputs["Name"].default_value = "height"
+link(setpos.outputs["Geometry"], store.inputs["Geometry"])
+link(z2.outputs["Z"], store.inputs["Value"])
+
+smooth = N.new("GeometryNodeSetShadeSmooth")
+link(store.outputs["Geometry"], smooth.inputs["Mesh"])
+
+# the material reads the attribute: low = deep blue, high = sandy yellow
+mat = bpy.data.materials.new("ByHeight")
+mt = mat.node_tree
+attr = mt.nodes.new("ShaderNodeAttribute")
+attr.attribute_name = "height"
+remap = mt.nodes.new("ShaderNodeMapRange")                   # -0.3..0.3 -> 0..1
+remap.inputs["From Min"].default_value, remap.inputs["From Max"].default_value = -0.3, 0.3
+ramp = mt.nodes.new("ShaderNodeValToRGB")
+ramp.color_ramp.elements[0].color = (0.02, 0.08, 0.35, 1)
+ramp.color_ramp.elements[1].color = (0.95, 0.8, 0.4, 1)
+mt.links.new(attr.outputs["Fac"], remap.inputs["Value"])
+mt.links.new(remap.outputs["Result"], ramp.inputs["Fac"])
+mt.links.new(ramp.outputs["Color"], mt.nodes["Principled BSDF"].inputs["Base Color"])
+setmat = N.new("GeometryNodeSetMaterial")
+setmat.inputs["Material"].default_value = mat
+link(smooth.outputs["Mesh"], setmat.inputs["Geometry"])
+link(setmat.outputs["Geometry"], gout.inputs["Geometry"])
+
+mod = surface.modifiers.new("Waves", 'NODES')
+mod.node_group = ng
+evaluated = surface.evaluated_get(bpy.context.evaluated_depsgraph_get())
+mesh = evaluated.data
+heights = [d.value for d in mesh.attributes["height"].data]
+zs = [v.co.z for v in mesh.vertices]
+print(f"{len(mesh.vertices)} points; 'height' attribute on the {mesh.attributes['height'].domain} domain, "
+      f"from {min(heights):.2f} to {max(heights):.2f}")
+matches = all(abs(h - z) < 1e-5 for h, z in zip(heights, zs))
+print("Attribute matches each point's height:", matches)
+print("Material on the result:", [m.name for m in mesh.materials if m])
+
+# check: len(mesh.vertices) == 6400 and mesh.attributes["height"].domain == 'POINT'
+# check: -0.3 <= min(heights) < -0.25 and 0.25 < max(heights) <= 0.3
+# check: matches and "ByHeight" in [m.name for m in mesh.materials if m]
+```
+</Code>
+
+The second Position node reads the positions **after** Set Position, because it's evaluated by Store Named Attribute, which works on the moved geometry. That's the "evaluated where it's used" rule in action.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Every point moves the same amount | A single value was used, not a field | Start from Position (or another field input) |
+| A red link between nodes | A field plugged into a round (single-value) socket | Use a node that accepts fields, or a single value |
+| Material shows one flat colour | Attribute name misspelt, or not stored | Match the name exactly; check the Spreadsheet |
+| Values change after subdividing | The field is re-evaluated on the new geometry | Capture Attribute before the change |
+| Attribute missing in the engine | Custom float attributes don't export to FBX | Store it as a color attribute |
+| Spreadsheet shows the final result, not the step | Viewer not selected | Add a Viewer node and pick it at the top |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What is a field?', o:['A large mesh','A recipe evaluated once per element','A texture','A modifier'], a:1, w:'Fields compute a value for each point, face or edge where they\'re used.'},
+  {q:'Where is a field evaluated?', o:['At Group Input','By the node it plugs into, on that node\'s geometry','In the material','Once for the whole object'], a:1, w:'The same recipe gives different results in different places.'},
+  {q:'Which node writes a value that a material can read?', o:['Capture Attribute','Store Named Attribute','Viewer','Realize Instances'], a:1, w:'A named attribute survives to the end of the graph.'},
+  {q:'Which socket shape takes a field?', o:['Round','Diamond','Square','Any'], a:1, w:'Diamond sockets accept fields.'},
+  {q:'Where do you see attribute values per point?', o:['Outliner','Spreadsheet','Graph Editor','Info'], a:1, w:'The Spreadsheet lists each element and its attributes.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Stripes by index
+
+Colour every tenth row of the grid white.
+
+<details>
+<summary>Show a solution</summary>
+
+The grid's points are numbered row by row, 80 per row. **Index** ÷ 80 → **Floor** gives the row number; **Modulo** 10 → **Compare** (Equal, 0) gives true on every tenth row. Store it as a Boolean or Float attribute "stripe" and in the material **Mix** the height colour with white by it. Index is a field like Position.
+</details>
+
+### 2. Moss on top
+
+Colour only the faces of any mesh that point upwards.
+
+<details>
+<summary>Show a solution</summary>
+
+**Normal** → **Separate XYZ** → Z → **Compare** (Greater Than, 0.7) gives true for faces pointing up. Store Named Attribute "moss", type Float, domain **Face**. In the material, Attribute "moss" mixes a green moss colour over the base. Add a little **Noise Texture** to the factor for a ragged edge.
+</details>
+
+### 3. Read an attribute by script
+
+Write a script that prints the highest and lowest point of the "height" attribute and where they are.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+obj = bpy.data.objects["Waves"]
+mesh = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+values = mesh.attributes["height"].data
+hi = max(range(len(values)), key=lambda i: values[i].value)
+lo = min(range(len(values)), key=lambda i: values[i].value)
+for name, i in (("highest", hi), ("lowest", lo)):
+    p = mesh.vertices[i].co
+    print(f"{name}: {values[i].value:.3f} at x {p.x:.2f}, y {p.y:.2f}")
+```
+
+The attribute's data has one item per point in the same order as `mesh.vertices`, so the same index finds the point.
+</details>

@@ -1,0 +1,265 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Procedural modelling"
+scene: j
+module: j4
+meta: about 4 hours · after shots 10-1 to 10-3 · 5-question quiz · 3 exercises
+lede: "Procedural modelling builds whole objects from rules, so one node group can make a hundred variations. You'll use curves inside Geometry Nodes, Fill Curve and Extrude Mesh, booleans in nodes, Switch nodes for options, place windows by floor and column, and share the finished node group as an asset other files can use. The build is a building generator: width, depth, floors, windows and roof type, all from sliders."
+video: 4fzYPqpQVeY
+videoNote: "A multi-part series building a full procedural building. This page builds a simpler generator in one go and checks its window count and height."
+next:
+  href: lessons/simulation-zones/
+  label: "Next: simulation, repeat and for-each zones"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Rules, not vertices
+
+<Fig name="j4-building" wide caption="Three buildings from the same node group. The body is a rectangle filled and extruded to the total height; the windows are a grid of points stood up on the front and back walls, with a window box on each; a Switch picks a pitched or a flat roof." />
+
+## <span class="sec-tag">Step 1</span>Curves in Geometry Nodes
+
+Curves are often the best start for procedural shapes:
+
+- **Curve primitives**: Line, Circle, Arc, Spiral, **Quadrilateral** (rectangle, trapezoid, kite), Star, Bezier Segment.
+- **Fill Curve**: turns a closed curve into a flat face (an N-gon or triangles).
+- **Curve to Mesh**: sweeps a **profile** curve along a path: pipes, railings, cornices, roads. Turn on **Fill Caps** to close the ends.
+- **Resample Curve**: evenly spaced points along a curve, ready to put things on (fence posts along a path, lamp posts along a road).
+
+## <span class="sec-tag">Step 2</span>Extrude and booleans
+
+- **Extrude Mesh** (Faces mode) pushes faces out along an **Offset** vector or their normals. Its **Top** and **Side** outputs are selections: true on the new top faces or side faces, so you can give them their own material or extrude them again.
+- **Mesh Boolean**: Difference, Union or Intersect, like the Boolean modifier but inside the graph. Use it to cut windows or doors out of walls, then put frames in the holes. Booleans are slower than instancing, so prefer placing window boxes when holes aren't needed.
+- **Scale Elements**, **Split Edges**, **Flip Faces** and **Set Shade Smooth** for cleanup.
+
+## <span class="sec-tag">Step 3</span>Switches and options
+
+A **Switch** node picks one of two inputs with a boolean: a pitched or flat roof, balconies or none, bricks or plaster. Its type can be Geometry, Float, Material and more. **Index Switch** and **Menu Switch** choose between many options, and a Menu Switch's choices show as a dropdown on the modifier.
+
+## <span class="sec-tag">Step 4</span>Windows by floor and column
+
+The trick is a grid of points with one vertex per window:
+
+- **Grid** with Vertices X = Windows and Vertices Y = Floors, Size X = Width × (Windows − 1) ÷ Windows and Size Y = (Floors − 1) × Floor Height, so the points sit at the centre of each bay and each floor.
+- Rotate it 90° around X to stand on the wall, move it to the facade (Y = −Depth ÷ 2) and up to half the height.
+- **Mesh to Points** → **Instance on Points** with a window box, then realise, rotate 180° around Z for the back wall, and join.
+
+## <span class="sec-tag">Step 5</span>Share it as an asset
+
+Right-click the node group in the node editor's group selector (or the Asset Browser) and **Mark as Asset**. Save the file inside an asset library folder (Preferences > File Paths > Asset Libraries). Now in any file, the node group appears in the Asset Browser and in Geometry Nodes' **Add** menu, and as a modifier under Add Modifier. Give it a description and a preview so your team finds it.
+
+<Callout kind="game" title="Building kits for engines">
+For a game level, generate variations, apply the modifier and export each as its own mesh, or better, generate the layout and instance a **modular kit** (wall, window, corner, roof pieces) that you also export and assemble in the engine: Unity prefabs, or Unreal's Level Instances and PCG graphs. Keep dimensions on a grid (multiples of 1 m or 0.5 m) so pieces snap together in the engine.
+</Callout>
+
+## <span class="sec-tag">Step 6</span>Build it
+
+<Steps title="Building generator">
+
+1. Group inputs: Width, Depth, Floors, Floor Height, Windows, Pitched Roof.
+2. Quadrilateral (Rectangle, Width × Depth) → Fill Curve → Extrude Mesh up by Floors × Floor Height. Set Material: Wall.
+3. Window grid → stand it up on the front → Mesh to Points → Instance on Points with a 1 × 0.2 × 1.4 m box → Realize → join with a copy rotated 180°. Set Material: Glass.
+4. Roof: a 4-sided Cone turned 45° and scaled to the footprint, or a flat slab; a Switch chooses.
+5. Join everything to Group Output. Mark the node group as an asset.
+
+</Steps>
+
+The script builds the generator, marks it as an asset, sets the sliders twice, and checks the number of glass boxes and the building's height each time:
+
+<Code file="building_generator.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, math
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+building = bpy.data.objects.new("Building", bpy.data.meshes.new("Building"))
+bpy.context.scene.collection.objects.link(building)
+wall_mat, glass_mat = bpy.data.materials.new("Wall"), bpy.data.materials.new("Glass")
+
+ng = bpy.data.node_groups.new("Building Generator", 'GeometryNodeTree')
+ng.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+def slider(name, kind, default, lo=None, hi=None):
+    s = ng.interface.new_socket(name, in_out='INPUT', socket_type=kind)
+    s.default_value = default
+    if lo is not None: s.min_value, s.max_value = lo, hi
+slider("Width", 'NodeSocketFloat', 8.0, 3.0, 40.0)
+slider("Depth", 'NodeSocketFloat', 6.0, 3.0, 40.0)
+slider("Floors", 'NodeSocketInt', 4, 1, 30)
+slider("Floor Height", 'NodeSocketFloat', 3.0, 2.4, 5.0)
+slider("Windows", 'NodeSocketInt', 4, 2, 12)
+slider("Pitched Roof", 'NodeSocketBool', True)
+N, link = ng.nodes, ng.links.new
+gin, gout = N.new("NodeGroupInput"), N.new("NodeGroupOutput")
+I = gin.outputs
+def feed(sock, v):
+    link(v, sock) if not isinstance(v, (int, float, tuple)) else setattr(sock, "default_value", v)
+def math_node(op, a, b=None):
+    m = N.new("ShaderNodeMath"); m.operation = op
+    feed(m.inputs[0], a)
+    if b is not None: feed(m.inputs[1], b)
+    return m.outputs[0]
+def vec(x=0, y=0, z=0):
+    c = N.new("ShaderNodeCombineXYZ")
+    for s, v in zip(c.inputs, (x, y, z)): feed(s, v)
+    return c.outputs[0]
+def transform(geo, translate=(0, 0, 0), rotate=(0, 0, 0), scale=(1, 1, 1)):
+    t = N.new("GeometryNodeTransform")
+    link(geo, t.inputs["Geometry"])
+    feed(t.inputs["Translation"], translate); feed(t.inputs["Rotation"], rotate); feed(t.inputs["Scale"], scale)
+    return t.outputs[0]
+def material(geo, mat):
+    m = N.new("GeometryNodeSetMaterial")
+    link(geo, m.inputs["Geometry"]); m.inputs["Material"].default_value = mat
+    return m.outputs[0]
+total_h = math_node('MULTIPLY', I["Floors"], I["Floor Height"])
+
+# body: a rectangle (a curve), filled, then extruded up by floors x floor height
+rect = N.new("GeometryNodeCurvePrimitiveQuadrilateral")      # Rectangle mode by default
+feed(rect.inputs["Width"], I["Width"]); feed(rect.inputs["Height"], I["Depth"])
+fill = N.new("GeometryNodeFillCurve")
+link(rect.outputs["Curve"], fill.inputs["Curve"])
+extrude = N.new("GeometryNodeExtrudeMesh")
+link(fill.outputs["Mesh"], extrude.inputs["Mesh"])
+feed(extrude.inputs["Offset"], vec(z=total_h))
+extrude.inputs["Individual"].default_value = False
+body = material(extrude.outputs["Mesh"], wall_mat)
+
+# windows: a grid of points on the front face, one per window per floor, then a box on each
+grid = N.new("GeometryNodeMeshGrid")
+feed(grid.inputs["Size X"], math_node('MULTIPLY', I["Width"], math_node('DIVIDE', math_node('SUBTRACT', I["Windows"], 1), I["Windows"])))
+feed(grid.inputs["Size Y"], math_node('MULTIPLY', math_node('SUBTRACT', I["Floors"], 1), I["Floor Height"]))
+feed(grid.inputs["Vertices X"], I["Windows"]); feed(grid.inputs["Vertices Y"], I["Floors"])
+standing = transform(grid.outputs["Mesh"], rotate=(math.pi / 2, 0, 0),         # stand the grid up on the XZ plane
+                     translate=vec(y=math_node('MULTIPLY', I["Depth"], -0.5), z=math_node('MULTIPLY', total_h, 0.5)))
+points = N.new("GeometryNodeMeshToPoints")
+link(standing, points.inputs["Mesh"])
+pane = N.new("GeometryNodeMeshCube")
+pane.inputs["Size"].default_value = (1.0, 0.2, 1.4)            # sticks 10 cm out of the wall
+windows = N.new("GeometryNodeInstanceOnPoints")
+link(points.outputs["Points"], windows.inputs["Points"])
+link(pane.outputs["Mesh"], windows.inputs["Instance"])
+front = N.new("GeometryNodeRealizeInstances"); link(windows.outputs["Instances"], front.inputs["Geometry"])
+back = transform(front.outputs["Geometry"], rotate=(0, 0, math.pi))            # the same windows on the back
+both = N.new("GeometryNodeJoinGeometry")
+link(back, both.inputs["Geometry"]); link(front.outputs["Geometry"], both.inputs["Geometry"])
+glass = material(both.outputs["Geometry"], glass_mat)
+
+# roof: a Switch picks a pitched (four-sided pyramid) or a flat roof
+pyramid = N.new("GeometryNodeMeshCone")
+pyramid.inputs["Vertices"].default_value = 4
+pyramid.inputs["Radius Bottom"].default_value = math.sqrt(0.5)               # a 1 x 1 square base once turned 45°
+pyramid.inputs["Depth"].default_value = 1.0
+pitched = transform(transform(pyramid.outputs["Mesh"], rotate=(0, 0, math.pi / 4)),
+                    scale=vec(math_node('ADD', I["Width"], 0.6), math_node('ADD', I["Depth"], 0.6), 2.0),
+                    translate=vec(z=total_h))                      # the cone's base is at its origin
+slab = N.new("GeometryNodeMeshCube")
+feed(slab.inputs["Size"], vec(math_node('ADD', I["Width"], 0.4), math_node('ADD', I["Depth"], 0.4), 0.3))
+flat = transform(slab.outputs["Mesh"], translate=vec(z=math_node('ADD', total_h, 0.15)))
+roof = N.new("GeometryNodeSwitch"); roof.input_type = 'GEOMETRY'
+link(I["Pitched Roof"], roof.inputs["Switch"]); link(flat, roof.inputs["False"]); link(pitched, roof.inputs["True"])
+
+everything = N.new("GeometryNodeJoinGeometry")
+for g in (material(roof.outputs["Output"], wall_mat), glass, body):
+    link(g, everything.inputs["Geometry"])
+link(everything.outputs["Geometry"], gout.inputs["Geometry"])
+ng.asset_mark()                                         # share it: it appears in the Asset Browser and the Add menu
+ng.asset_data.description = "A building from sliders: size, floors, windows and roof"
+
+mod = building.modifiers.new("Building", 'NODES')
+mod.node_group = ng
+ids = {i.name: i.identifier for i in ng.interface.items_tree if i.item_type == 'SOCKET' and i.in_out == 'INPUT'}
+def build(**sliders):
+    for name, value in sliders.items():
+        getattr(mod.properties.inputs, ids[name.replace("_", " ").title()]).value = value   # floors -> "Floors"
+    building.update_tag()
+    mesh = building.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    slot = [m.name if m else None for m in mesh.materials]
+    glass_faces = sum(1 for p in mesh.polygons if slot[p.material_index] == "Glass")
+    return glass_faces // 6, round(max(v.co.z for v in mesh.vertices), 2)
+a = build(floors=4, windows=4, pitched_roof=True)
+b = build(floors=10, windows=6, pitched_roof=False)
+print(f"4 floors, 4 windows a floor, pitched: {a[0]} windows, top at {a[1]} m")
+print(f"10 floors, 6 windows a floor, flat: {b[0]} windows, top at {b[1]} m")
+
+# check: a == (32, 14.0)
+# check: b == (120, 30.3)
+# check: ng.asset_data is not None
+```
+</Code>
+
+Four floors of four windows on two walls is 32 windows; ten floors of six is 120. The pitched roof is 2 m tall on top of 12 m of walls (14 m); the flat slab is 0.3 m on 30 m (30.3 m). The Cone node puts its base at its origin, which is why the roof is moved up by the wall height only.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Windows float in front of or inside the wall | Grid moved to the wrong Y | Y = −Depth ÷ 2; window depth sticks out a little |
+| Windows bunch at one end | Grid size doesn't match the wall | Size X = Width × (Windows − 1) ÷ Windows |
+| The roof floats above or sinks into the walls | Shape's origin isn't where you think | Check where the primitive's base is; adjust the move |
+| Extrude went sideways | Offset not set; extruded along normals | Set Offset to (0, 0, height) |
+| Boolean holes are slow or messy | Many booleans on a dense mesh | Instance window boxes instead, or boolean only the facade |
+| Asset doesn't appear in other files | The file isn't in an asset library folder | Save it into a folder listed in Preferences > File Paths |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which node turns a closed curve into a flat face?', o:['Curve to Mesh','Fill Curve','Resample Curve','Extrude Mesh'], a:1, w:'Fill Curve fills the inside.'},
+  {q:'What do Extrude Mesh\'s Top and Side outputs give you?', o:['Geometry','Selections of the new faces','Normals','Materials'], a:1, w:'Use them to select the new faces for materials or further steps.'},
+  {q:'Which node chooses between two inputs with a checkbox?', o:['Mix','Switch','Compare','Join'], a:1, w:'Switch picks False or True by a boolean.'},
+  {q:'How do you put one window in every bay of every floor?', o:['Duplicate by hand','A grid of points, one per window, then Instance on Points','A Boolean per window','Array modifier'], a:1, w:'Vertices X by Vertices Y = windows by floors.'},
+  {q:'How do you reuse a node group in other files?', o:['Copy and paste nodes','Mark it as an asset in an asset library','Export FBX','Save Startup File'], a:1, w:'It then shows in the Asset Browser and Add menus.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Side windows
+
+Add windows to the two side walls, with their own count slider.
+
+<details>
+<summary>Show a solution</summary>
+
+Make a second grid with Vertices X = Side Windows and Size X = Depth × (Side Windows − 1) ÷ Side Windows. Stand it up the same way, then rotate 90° around Z and move it to X = Width ÷ 2 (instead of Y = −Depth ÷ 2). Instance the same window box on it, realise, and add a copy rotated 180° for the other side. Join with the front and back windows.
+</details>
+
+### 2. A ground-floor shop
+
+Make the ground floor taller with big shop windows.
+
+<details>
+<summary>Show a solution</summary>
+
+Split the logic: a Ground Floor Height input. Extrude the body by Ground Floor Height + (Floors − 1) × Floor Height. Build the upper window grid with Floors − 1 rows, raised by Ground Floor Height. For the ground floor, a Mesh Line of points along the front at half the ground floor height, with wide window boxes (Width ÷ Windows × 0.8 wide, 2.4 m tall). A Switch can turn the shop on or off.
+</details>
+
+### 3. A street of variations
+
+Write a script that makes eight buildings in a row, each with random floors, windows and roof.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy, random
+random.seed(4)
+ng = bpy.data.node_groups["Building Generator"]
+ids = {i.name: i.identifier for i in ng.interface.items_tree if i.item_type == 'SOCKET' and i.in_out == 'INPUT'}
+x = 0.0
+for n in range(8):
+    obj = bpy.data.objects.new(f"House.{n}", bpy.data.meshes.new(f"House.{n}"))
+    bpy.context.scene.collection.objects.link(obj)
+    mod = obj.modifiers.new("Building", 'NODES')
+    mod.node_group = ng
+    width = random.choice((6.0, 8.0, 10.0))
+    for name, value in (("Width", width), ("Floors", random.randint(2, 8)),
+                        ("Windows", random.randint(2, 5)), ("Pitched Roof", random.random() < 0.5)):
+        getattr(mod.properties.inputs, ids[name]).value = value
+    obj.location.x = x + width / 2
+    x += width + 1.0
+```
+
+All eight share one node group, so improving it improves every house at once.
+</details>

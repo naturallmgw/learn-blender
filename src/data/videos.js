@@ -59,4 +59,9 @@ export const VIDEOS = {
   i7TpkpyQZUc: { title: 'Blender Tutorial: Beginners Cloth Simulation', channel: 'Miguel Barroso', handle: '@miguelbarroso6', length: '', checked: '2026-12-24' },
   FO3KqOgaiIU: { title: 'Blender Tutorial 15b - Basics of the new (GeoNodes) Hair System', channel: 'Alex Chamberlain', handle: '@zyzzxander', length: '', checked: '2026-12-24' },
   _RKAL5zST84: { title: '[2.82] Blender Tutorial: Smoke and Fire Simulation With Mantaflow', channel: 'Olav3D Tutorials', handle: '@Olav3D', length: '', checked: '2026-12-24' },
+  IFVZd3UttOU: { title: 'Dynamic Fence using Geometry Nodes (Blender Tutorial)', channel: 'CG Boost', handle: '@cgboost', length: '', checked: '2026-12-24' },
+  BxhHeugADmA: { title: "Fields in Blender's Geometry Nodes - everything you need to know in under 10 minutes.", channel: 'Richard Yot', handle: '@RichardYot', length: '', checked: '2026-12-24' },
+  skiTFG9EeYk: { title: 'Scattering multiple objects using Geometry Nodes with instancing - Making a pile of treasure', channel: 'Artisans of Vaul', handle: '@ArtisansofVaul', length: '', checked: '2026-12-24' },
+  '4fzYPqpQVeY': { title: 'How to Make a Procedural Building in Blender (Part 1) | Geometry Nodes Tutorial', channel: 'Learn Together Filmmaking', handle: '@ltfilm', length: '', checked: '2026-12-24' },
+  '4C9msC_VvRQ': { title: 'What is the Repeat Zone in Blender Geometry Nodes?', channel: 'Stephen Woods', handle: '@darkokubra', length: '', checked: '2026-12-24' },
 };

@@ -1,0 +1,252 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Geometry Nodes basics"
+scene: j
+module: j1
+meta: about 3 hours · after Scene 3 and shot 5-2 · 5-question quiz · 3 exercises
+lede: "Geometry Nodes build and change geometry with a node graph instead of by hand, and every number in the graph can become a slider. You'll learn the Geometry Nodes workspace and modifier, Group Input and Group Output, mesh primitives, Transform Geometry, Join Geometry and Instance on Points, and how to expose inputs on the modifier panel. The build is a fence whose length, post spacing, height and number of rails are sliders."
+video: IFVZd3UttOU
+videoNote: "CG Boost builds a fence that follows a curve. This page builds a simpler straight fence first, with every node explained and a script that checks the sliders."
+next:
+  href: lessons/fields-attributes/
+  label: "Next: fields and attributes"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>A graph that makes a fence
+
+<Fig name="j1-fence" wide caption="Two Mesh Line nodes make points: one row along the ground for posts, one column for rails. Instance on Points puts a post or a rail on each point. Join Geometry combines them, Realize Instances turns them into an ordinary mesh, and Group Output hands it back to the object. The four sliders on Group Input drive it all." />
+
+## <span class="sec-tag">Step 1</span>The workspace and the modifier
+
+- Open the **Geometry Nodes** workspace tab. It has a 3D viewport, the **Spreadsheet** (the geometry's data, Scene 10-2) and the node editor.
+- Select an object and click **New** in the node editor. Blender adds a **Geometry Nodes modifier** with a new node group, containing **Group Input** → **Group Output**: the object passes through unchanged.
+- The graph is a modifier like any other: it sits in the stack, can be switched off, and can be shared between objects.
+- Add nodes with <kbd>Shift</kbd>+<kbd>A</kbd> (or just start typing to search). Connect by dragging from socket to socket. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click a node to preview its output in the viewport (the **Viewer** node).
+
+Socket colours say what flows: **teal** geometry, **grey** float, **dark green** integer, **purple** vector, **pink** boolean, **light blue** rotation. A diamond-shaped socket can take a **field** (shot 10-2); a round one takes a single value.
+
+## <span class="sec-tag">Step 2</span>The first nodes
+
+| Node | Does |
+|---|---|
+| **Cube, Cylinder, Grid, UV Sphere, Mesh Line** | Make new geometry from nothing |
+| **Transform Geometry** | Move, rotate, scale everything that goes in |
+| **Join Geometry** | Combine several geometries into one |
+| **Instance on Points** | Place a copy (instance) of something on every point |
+| **Realize Instances** | Turn instances into real, editable mesh |
+| **Set Position** | Move points (with fields, each one differently) |
+| **Math, Combine XYZ** | Calculate numbers and build vectors |
+
+**Instances** are cheap copies that share one piece of data: a thousand fence posts cost about as much as one. Realize them only when you need to edit the mesh or export it as one object.
+
+## <span class="sec-tag">Step 3</span>Exposing inputs
+
+Drag any unconnected input socket onto the **Group Input** node's empty socket. That input becomes a **slider on the modifier** in the Properties editor, so you can change the fence without opening the node editor.
+
+- In the node editor's sidebar (<kbd>N</kbd>) > **Group** tab, rename inputs and set **Default**, **Min** and **Max**.
+- Inputs can be floats, integers, vectors, booleans, materials, objects, collections and more.
+- Add **Panels** in the same list to group sliders on the modifier.
+
+## <span class="sec-tag">Step 4</span>The fence, node by node
+
+- **Posts**: a **Mesh Line** in **End Points** mode from (0, 0, 0) to (Length, 0, 0) with Count = ceil(Length ÷ Spacing) + 1, so both ends always get a post. A **Cube** 0.1 × 0.1 × Height, lifted by half its height with **Transform Geometry** so it stands on the ground, then **Instance on Points**.
+- **Rails**: a vertical Mesh Line from 30% to 85% of the height with Count = Rails, a long thin Cube (Length × 0.04 × 0.1) shifted to the middle of the fence and a little in front, instanced on those points.
+- **Join Geometry** → **Realize Instances** → **Group Output**.
+
+<Callout kind="game" title="Geometry nodes and game engines">
+Engines don't run Blender's node graphs. To use a generated fence in Unity or Unreal, apply the modifier (or export with **Apply Modifiers** on) to get a normal mesh. For lots of variants, keep the node group in a library file and generate each variant as its own exported mesh. Unreal has its own procedural tools (PCG) for the same job inside the engine.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="Fence generator">
+
+1. Add an empty mesh object (or any object: the graph replaces its geometry). In Geometry Nodes, New.
+2. Add Mesh Line (End Points), Cube, Transform Geometry, Instance on Points for posts; drive Count and End from Length and Post Spacing with Math and Combine XYZ.
+3. Add the rails the same way, from a vertical Mesh Line.
+4. Join Geometry, Realize Instances, into Group Output.
+5. Expose Length, Post Spacing, Height and Rails; set sensible min and max. Drag the sliders.
+
+</Steps>
+
+The script builds the whole node group with Python, sets the sliders twice, and checks how many boxes come out and how long and tall the fence is each time:
+
+<Code file="fence_generator.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+mesh = bpy.data.meshes.new("Fence")
+fence = bpy.data.objects.new("Fence", mesh)            # an empty mesh: geometry nodes make everything
+bpy.context.scene.collection.objects.link(fence)
+
+# ---- the node group and the sliders it shows on the modifier
+ng = bpy.data.node_groups.new("Fence Generator", 'GeometryNodeTree')
+ng.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+def slider(name, kind, default, lo, hi):
+    s = ng.interface.new_socket(name, in_out='INPUT', socket_type=kind)
+    s.default_value, s.min_value, s.max_value = default, lo, hi
+    return s
+slider("Length", 'NodeSocketFloat', 6.0, 0.5, 100.0)
+slider("Post Spacing", 'NodeSocketFloat', 1.5, 0.3, 10.0)
+slider("Height", 'NodeSocketFloat', 1.2, 0.3, 3.0)
+slider("Rails", 'NodeSocketInt', 2, 1, 6)
+
+N = ng.nodes
+link = ng.links.new
+gin, gout = N.new("NodeGroupInput"), N.new("NodeGroupOutput")
+def math(op, a, b):
+    m = N.new("ShaderNodeMath"); m.operation = op
+    for sock, v in zip(m.inputs, (a, b)):
+        link(v, sock) if not isinstance(v, (int, float)) else setattr(sock, "default_value", v)
+    return m.outputs[0]
+def xyz(x=0, y=0, z=0):
+    c = N.new("ShaderNodeCombineXYZ")
+    for sock, v in zip(c.inputs, (x, y, z)):
+        link(v, sock) if not isinstance(v, (int, float)) else setattr(sock, "default_value", v)
+    return c.outputs[0]
+L, S, H, R = gin.outputs["Length"], gin.outputs["Post Spacing"], gin.outputs["Height"], gin.outputs["Rails"]
+
+# posts: a line of points from 0 to Length, one every Post Spacing (rounded so both ends get a post)
+posts_line = N.new("GeometryNodeMeshLine"); posts_line.mode = 'END_POINTS'
+link(math('ADD', math('CEIL', math('DIVIDE', L, S), 0), 1), posts_line.inputs["Count"])
+link(xyz(x=L), posts_line.inputs["Offset"])                 # in End Points mode this is the end location
+post = N.new("GeometryNodeMeshCube")
+link(xyz(0.1, 0.1, H), post.inputs["Size"])
+lift = N.new("GeometryNodeTransform")                      # move the post up so it stands on the ground
+link(post.outputs["Mesh"], lift.inputs["Geometry"])
+link(xyz(z=math('MULTIPLY', H, 0.5)), lift.inputs["Translation"])
+posts = N.new("GeometryNodeInstanceOnPoints")
+link(posts_line.outputs["Mesh"], posts.inputs["Points"])
+link(lift.outputs["Geometry"], posts.inputs["Instance"])
+
+# rails: a vertical line of points between 30% and 85% of the height, a long thin box on each
+rails_line = N.new("GeometryNodeMeshLine"); rails_line.mode = 'END_POINTS'
+link(R, rails_line.inputs["Count"])
+link(xyz(z=math('MULTIPLY', H, 0.3)), rails_line.inputs["Start Location"])
+link(xyz(z=math('MULTIPLY', H, 0.85)), rails_line.inputs["Offset"])
+rail = N.new("GeometryNodeMeshCube")
+link(xyz(L, 0.04, 0.1), rail.inputs["Size"])
+shift = N.new("GeometryNodeTransform")
+link(rail.outputs["Mesh"], shift.inputs["Geometry"])
+link(xyz(math('MULTIPLY', L, 0.5), 0.07, 0), shift.inputs["Translation"])   # centred along the fence, in front of the posts
+rails = N.new("GeometryNodeInstanceOnPoints")
+link(rails_line.outputs["Mesh"], rails.inputs["Points"])
+link(shift.outputs["Geometry"], rails.inputs["Instance"])
+
+join = N.new("GeometryNodeJoinGeometry")
+link(rails.outputs["Instances"], join.inputs["Geometry"])
+link(posts.outputs["Instances"], join.inputs["Geometry"])
+real = N.new("GeometryNodeRealizeInstances")               # turn instances into one ordinary mesh
+link(join.outputs["Geometry"], real.inputs["Geometry"])
+link(real.outputs["Geometry"], gout.inputs["Geometry"])
+
+mod = fence.modifiers.new("Fence", 'NODES')
+mod.node_group = ng
+ids = {item.name: item.identifier for item in ng.interface.items_tree if item.item_type == 'SOCKET' and item.in_out == 'INPUT'}
+
+def set_input(name, value):                                 # what dragging a slider on the modifier does
+    getattr(mod.properties.inputs, ids[name]).value = value
+
+def build(length, spacing, rails_count, height=1.2):
+    for name, value in (("Length", length), ("Post Spacing", spacing), ("Rails", rails_count), ("Height", height)):
+        set_input(name, value)
+    fence.update_tag()
+    deps = bpy.context.evaluated_depsgraph_get()
+    m = fence.evaluated_get(deps).data
+    xs = [v.co.x for v in m.vertices]
+    zs = [v.co.z for v in m.vertices]
+    boxes = len(m.vertices) // 8                            # each post and rail is an 8-vertex box
+    return boxes, round(min(xs), 2), round(max(xs), 2), round(max(zs), 2)
+a = build(6.0, 1.5, 2)
+b = build(10.0, 2.0, 3, 1.5)
+print("6 m, posts every 1.5 m, 2 rails ->", a[0], "boxes, x from", a[1], "to", a[2], ", top at", a[3])
+print("10 m, every 2 m, 3 rails, 1.5 m high ->", b[0], "boxes, x from", b[1], "to", b[2], ", top at", b[3])
+
+# check: a == (7, -0.05, 6.05, 1.2)
+# check: b == (9, -0.05, 10.05, 1.5)
+# check: set(ids) == {"Length", "Post Spacing", "Height", "Rails"}
+```
+</Code>
+
+A 6 m fence with posts every 1.5 m gets 5 posts plus 2 rails, 7 boxes; 10 m at 2 m spacing with 3 rails gets 6 plus 3. The fence reaches 5 cm past each end because the end posts are 10 cm thick and centred on the end points. In Blender 5.3 a script sets a modifier slider through `mod.properties.inputs`, using the socket's identifier.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The object vanished when I added the modifier | Group Input's geometry isn't connected to the output | Connect it, or join it with your new geometry |
+| Posts are sunk halfway into the ground | Cube is centred on its point | Transform Geometry up by half the height |
+| A slider doesn't show on the modifier | The socket wasn't connected to Group Input | Drag the input onto Group Input's empty socket |
+| Can't edit the generated mesh in Edit Mode | It's made by the modifier | Apply the modifier, or keep editing in nodes |
+| Viewport slows down with many copies | Realize Instances too early | Keep instances until the end |
+| A red link | Incompatible sockets (for example a field into a single-value input) | Check the socket shapes; use the right node |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Where does the object\'s original geometry enter the graph?', o:['Group Output','Group Input','Join Geometry','Viewer'], a:1, w:'Group Input carries the incoming geometry and the exposed sliders.'},
+  {q:'How do you make a value a slider on the modifier?', o:['Right-click > Keyframe','Connect its socket to Group Input','Rename it','Add a Viewer'], a:1, w:'Inputs on Group Input show on the modifier panel.'},
+  {q:'What does Join Geometry do?', o:['Merges vertices by distance','Combines several geometries into one','Makes instances real','Joins objects in the Outliner'], a:1, w:'Everything plugged in comes out as one geometry.'},
+  {q:'Why are instances efficient?', o:['They have no materials','Every copy shares one piece of data','They render faster only in EEVEE','They\'re hidden'], a:1, w:'A thousand instances cost about as much memory as one.'},
+  {q:'What does a teal socket carry?', o:['A number','A colour','Geometry','A boolean'], a:2, w:'Geometry sockets are teal.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Pointed pickets
+
+Add a picket fence option: narrow boards between the posts, with pointed tops.
+
+<details>
+<summary>Show a solution</summary>
+
+Make a picket: a Cube 0.06 × 0.02 × Height × 0.9, plus a **Cone** with 4 sides (Vertices 4, Radius Bottom 0.045) placed on its top with Transform Geometry, Joined. Add a third Mesh Line along the fence with Count = Length ÷ 0.12, and Instance on Points with the picket. Expose a boolean "Pickets" and use a **Switch** node (Geometry type) to choose between rails and pickets. Rotate the cone 45° around Z so its square base lines up with the board.
+</details>
+
+### 2. Random lean
+
+Make each post lean slightly at a random angle, like an old fence.
+
+<details>
+<summary>Show a solution</summary>
+
+On the posts' Instance on Points, plug a **Random Value** node (type Vector, Min (−0.05, −0.05, 0), Max (0.05, 0.05, 0)) into **Rotation** (radians). Each instance gets its own value because Rotation is a field input. Expose the random **Seed** so you can try different looks. Keep the rails straight; the posts poking slightly through them reads as weathered.
+</details>
+
+### 3. Read the result by script
+
+Write a script that prints how many vertices, faces and separate pieces the fence modifier produces.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy, bmesh
+fence = bpy.data.objects["Fence"]
+deps = bpy.context.evaluated_depsgraph_get()
+mesh = fence.evaluated_get(deps).data
+bm = bmesh.new()
+bm.from_mesh(mesh)
+seen, pieces = set(), 0
+for v in bm.verts:
+    if v in seen:
+        continue
+    pieces += 1
+    stack = [v]
+    while stack:
+        cur = stack.pop()
+        if cur in seen:
+            continue
+        seen.add(cur)
+        stack.extend(e.other_vert(cur) for e in cur.link_edges)
+print(len(mesh.vertices), "vertices,", len(mesh.polygons), "faces,", pieces, "pieces")
+```
+
+Always read the evaluated object: `fence.data` is the empty base mesh; the modifier's output lives on the evaluated copy.
+</details>
