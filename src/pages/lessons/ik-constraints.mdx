@@ -1,0 +1,219 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Constraints, IK and controls"
+scene: g
+module: g3
+meta: about 3 hours · after shot 7-1 · 5-question quiz · 3 exercises
+lede: "A rig is more than a skeleton: it's a set of controls that make posing easy. You'll learn the constraints riggers use most (Copy Rotation, Copy Location, Damped Track, Child Of), Inverse Kinematics with a pole target, custom bone shapes so controls are easy to grab, bone collections to show only what animators need, and the habit of keeping deform bones separate from control bones. The build is a leg rig with an IK foot, a knee pole and a foot roll."
+video: npQsp2CoraQ
+videoNote: "A leg and foot rig with IK and a foot roll, step by step. The tools are the same in Blender 5.3; this page explains why each piece is there."
+next:
+  href: lessons/rigify/
+  label: "Next: Rigify for characters"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Place the foot, not the thigh
+
+<Fig name="g3-ik" wide caption="With IK, the animator moves the foot control and the thigh and shin rotate by themselves so the ankle reaches it; the pole decides which way the knee points. FK is the opposite: rotate every bone yourself." />
+
+## <span class="sec-tag">Step 1</span>Bone constraints
+
+Constraints (Bone Constraint Properties, the bone-with-link icon, in Pose Mode) make one bone follow rules based on another:
+
+| Constraint | Does | Typical use |
+|---|---|---|
+| **Copy Rotation** / **Copy Location** / **Copy Transforms** | Copies another bone's rotation, position or both, by a factor | A foot following its control; a mechanical part matching another |
+| **Damped Track** | Points the bone at a target | Eyes looking at a target, a piston aimed at a crank |
+| **Track To**, **Locked Track** | Aim with control of the up axis or locked to one axis | Cameras, turrets |
+| **Limit Rotation** / **Limit Location** | Keeps values in a range | Stop the knee bending backwards |
+| **Child Of** | Temporarily parents to something else, switchable | Picking up a cup, then putting it down |
+| **Stretch To** | Stretches the bone to reach a target | Cartoon squash and stretch, springs |
+
+Constraints run in order, top to bottom, and each has an **Influence** slider you can animate to blend it on and off.
+
+## <span class="sec-tag">Step 2</span>Inverse Kinematics
+
+Add an **Inverse Kinematics** constraint to the **last bone of the chain** (the shin, not the foot):
+
+- **Target**: the armature and a control bone (`foot_ik.L`) that the ankle should reach.
+- **Chain Length**: how many bones IK may bend: 2 for thigh and shin. 0 means all the way to the root, which twists the spine; almost never what you want.
+- **Pole Target**: a control bone in front of the knee. The knee points at it. **Pole Angle** corrects the knee's twist; for a leg built along −Y it's usually −90°; check by eye and adjust.
+- Build the leg with a **slight bend** at the knee in Edit Mode, so IK knows which way it may bend.
+
+## <span class="sec-tag">Step 3</span>Control bones and deform bones
+
+Keep two kinds of bones apart:
+
+- **Deform bones** (Bone Properties > Deform on) move the mesh: hip, thigh, shin, foot.
+- **Control bones** (Deform off) are what the animator grabs: `foot_ik.L`, `knee_pole.L`, and later a `root` and a `torso` control. They don't belong to the mesh's weights.
+
+**Custom shapes** (Bone Properties > Viewport Display > Custom Object): draw a control as any mesh, such as a circle under the foot or an arrow for the pole. Keep the shapes in a hidden collection, named `WGT_` by convention. **Bone collections** (Armature Data > Bone Collections) group bones so you can hide the deform bones and show only controls.
+
+## <span class="sec-tag">Step 4</span>Foot roll
+
+A **reverse foot** lets one control roll the foot from heel to toe:
+
+1. Add control bones under `foot_ik.L`: a `heel.L` bone at the back of the heel, a `toe_pivot.L` at the ball of the foot (child of heel), and the IK target `ankle_target.L` (child of toe_pivot), placed at the ankle.
+2. Point the shin's IK at `ankle_target.L` instead of `foot_ik.L`.
+3. Rotating `heel.L` back rocks the foot on its heel; rotating `toe_pivot.L` lifts the heel so the character stands on its toes. A custom property or a single **roll** bone with drivers (shot 7-5) can drive both from one slider.
+
+<Callout kind="game" title="IK in game engines">
+Constraints and IK don't export through FBX: only the deform bones and their baked motion do. That's why game rigs keep deform bones in a clean hierarchy and let controls drive them. Bake animation (Scene 8) and export deform bones only; engines then add their own IK (Unity's Animation Rigging, Unreal's Control Rig and IK Rig) for feet on stairs at runtime.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it: a leg rig
+
+<Steps title="IK leg">
+
+1. Bones: `hip`, `thigh.L`, `shin.L` (connected), `foot.L` (connected), with the knee slightly forward.
+2. Controls (Deform off, no parent): `foot_ik.L` at the ankle pointing forward, `knee_pole.L` half a metre in front of the knee.
+3. On `shin.L`: Inverse Kinematics, target `foot_ik.L`, pole `knee_pole.L`, pole angle −90°, chain length 2.
+4. On `foot.L`: Copy Rotation from `foot_ik.L`, so turning the control turns the foot.
+5. Bone collections **Controls** and **Deform**; hide Deform. A circle custom shape on `foot_ik.L`.
+6. Move the foot control up and forward: the knee bends forward toward the pole. Add the reverse foot from Step 4.
+
+</Steps>
+
+The script builds the leg rig and checks the IK: after moving the control, the ankle sits on it to within a fraction of a millimetre, and the knee bends forward:
+
+<Code file="ik_leg.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians
+from mathutils import Vector
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+bpy.ops.object.armature_add()
+rig = bpy.context.active_object
+rig.name = "LegRig"
+bpy.ops.object.mode_set(mode='EDIT')
+eb = rig.data.edit_bones
+eb.remove(eb[0])
+
+def bone(name, head, tail, parent=None, connect=False, deform=True):
+    b = eb.new(name)
+    b.head, b.tail = Vector(head), Vector(tail)
+    b.parent, b.use_connect, b.use_deform = parent, connect, deform
+    return b
+
+# ---- deform bones: the leg itself (knee slightly forward so IK knows which way to bend)
+hip = bone("hip", (0, 0, 1.0), (0, 0, 1.1))
+thigh = bone("thigh.L", (0.15, 0, 1.0), (0.15, -0.03, 0.55), hip)
+shin = bone("shin.L", (0.15, -0.03, 0.55), (0.15, 0, 0.1), thigh, True)
+foot = bone("foot.L", (0.15, 0, 0.1), (0.15, -0.15, 0.02), shin, True)
+# ---- control bones: never deform, only drive the others
+foot_ik = bone("foot_ik.L", (0.15, 0, 0.1), (0.15, -0.15, 0.1), None, deform=False)   # the animator moves this
+knee_pole = bone("knee_pole.L", (0.15, -0.6, 0.55), (0.15, -0.7, 0.55), None, deform=False)  # the knee points at this
+bpy.ops.object.mode_set(mode='POSE')
+pb = rig.pose.bones
+
+# ---- IK: the shin and thigh (chain of 2) bend so the shin's tail reaches the foot control
+ik = pb["shin.L"].constraints.new('IK')
+ik.target, ik.subtarget = rig, "foot_ik.L"
+ik.pole_target, ik.pole_subtarget = rig, "knee_pole.L"
+ik.pole_angle = radians(-90)                   # the usual value for a leg built along -Y; check by eye
+ik.chain_count = 2
+# ---- the foot keeps the control's rotation, so turning foot_ik turns the foot
+rot = pb["foot.L"].constraints.new('COPY_ROTATION')
+rot.target, rot.subtarget = rig, "foot_ik.L"
+
+# ---- organise: bone collections for controls and deform bones, and a custom shape for the control
+ctrl = rig.data.collections.new("Controls")
+deform = rig.data.collections.new("Deform")
+for b in rig.data.bones:
+    (deform if b.use_deform else ctrl).assign(b)
+deform.is_visible = False                      # animators see only the controls
+bpy.ops.object.mode_set(mode='OBJECT')
+bpy.ops.mesh.primitive_circle_add(vertices=16, radius=0.15)
+shape = bpy.context.active_object
+shape.name = "WGT_foot"
+shape.hide_set(True)
+pb["foot_ik.L"].custom_shape = shape           # draw the control as a circle around the foot
+
+# ---- move the foot control up and forward, as if stepping onto a box
+def world(p):
+    return rig.matrix_world @ p
+pb["foot_ik.L"].location = (0, -0.2, 0.25)     # in the bone's own space: y is along the bone
+bpy.context.view_layer.update()
+ankle = world(pb["shin.L"].tail)
+target = world(pb["foot_ik.L"].head)
+knee = world(pb["shin.L"].head)
+print(f"Ankle reaches the foot control: gap {(ankle - target).length * 1000:.1f} mm")
+print(f"Knee at y={knee.y:.2f} (forward is negative y), z={knee.z:.2f}")
+print("Collections:", {c.name: [b.name for b in c.bones] for c in rig.data.collections})
+# check: (ankle - target).length < 0.01
+# check: knee.y < -0.05
+# check: sorted(b.name for b in ctrl.bones) == ["foot_ik.L", "knee_pole.L"]
+```
+</Code>
+
+A new armature already has a collection called **Bones**, which is why the printout lists it empty: every bone was moved into Controls or Deform.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The whole skeleton twists when the foot moves | Chain Length 0 | Chain Length 2 for a leg |
+| The knee bends backwards or sideways | Leg built straight, or wrong pole angle | Bend the knee slightly in Edit Mode; adjust Pole Angle (often ±90°) |
+| The leg snaps or jitters | Control bone is a child of a bone in the chain | Controls have no parent (or the root) |
+| The foot doesn't turn with the control | No Copy Rotation, or it's above IK in a way that fights | Copy Rotation on the foot from the control |
+| Controls deform the mesh | Deform left on | Untick Deform on control bones; remove their vertex groups |
+| Custom shape is the wrong size | Shape scaled to the bone length | Override Transform scale, or model the shape smaller |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'On which bone do you add the IK constraint for a leg?', o:['The foot','The shin (the last bone of the chain)','The hip','The pole'], a:1, w:'IK goes on the end of the chain it bends.'},
+  {q:'What does the pole target control?', o:['How far the leg reaches','Which way the knee points','The foot\'s rotation','The chain length'], a:1, w:'The knee aims toward the pole.'},
+  {q:'Why keep control bones separate from deform bones?', o:['It looks nicer','Controls drive the rig without moving the mesh directly, and only deform bones export','For speed','IK needs it'], a:1, w:'Clean deform hierarchies export; controls are for animators.'},
+  {q:'Which constraint points a bone at a target, for eyes?', o:['Damped Track','Child Of','Limit Rotation','Copy Location'], a:0, w:'Damped Track aims the bone\'s length at the target.'},
+  {q:'What does a reverse foot let you do?', o:['Mirror the foot','Roll the foot from heel to toe with controls','Scale the foot','Export IK'], a:1, w:'Pivots at heel and ball let the foot roll.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Eyes that follow
+
+Make two eyes look at a target in front of the face.
+
+<details>
+<summary>Show a solution</summary>
+
+Bones `eye.L` and `eye.R` from each eyeball's centre pointing forward; parent the eye meshes to them (Ctrl+P > Bone). A control bone `eye_target` a metre in front, plus `eye_target.L` and `eye_target.R` as its children in front of each eye. On each eye bone: **Damped Track** to its own target. Moving `eye_target` makes both eyes follow; moving the side targets apart or together makes the character look cross-eyed or wall-eyed for comedy.
+</details>
+
+### 2. Pick up a cup
+
+Animate a hand picking a cup up from the table and putting it on a shelf.
+
+<details>
+<summary>Show a solution</summary>
+
+On the cup (an object), add **Child Of** targeting the armature's `hand.L` bone. Keyframe its Influence: 0 while the cup sits on the table, 1 from the frame the hand grabs it. Use **Set Inverse** at the grab frame so the cup doesn't jump. At the shelf, keyframe Influence back to 0 (and click Set Inverse again on that frame, or use the "Disable and keep transform" option in the constraint menu so the cup stays put).
+</details>
+
+### 3. Hide all deform bones
+
+Write a script that puts every bone with Deform on into a collection "Deform", the rest into "Controls", and hides Deform.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+rig = bpy.context.active_object.data
+groups = {name: rig.collections.get(name) or rig.collections.new(name) for name in ("Deform", "Controls")}
+for bone in rig.bones:
+    for c in list(bone.collections):
+        c.unassign(bone)
+    groups["Deform" if bone.use_deform else "Controls"].assign(bone)
+groups["Deform"].is_visible = False
+```
+
+Bones can belong to several collections; unassigning first gives a clean split. Bone collections replaced the old numbered bone layers in Blender 4.0.
+</details>

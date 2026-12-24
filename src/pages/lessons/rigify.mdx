@@ -1,0 +1,195 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Rigify for characters"
+scene: g
+module: g4
+meta: about 3 hours · after shots 7-1 to 7-3 · 5-question quiz · 3 exercises
+lede: "Building a full character rig by hand takes days. Rigify, which comes with Blender, does it in minutes: you fit a simple template skeleton to your character, press Generate, and get a professional rig with IK and FK limbs, a torso, fingers and a control panel. You'll enable Rigify, add and fit the meta-rig, generate the rig, switch between IK and FK, bind the mesh, and learn which bones a game engine needs. The build is a full character rig generated with Rigify."
+video: XYQR-7DN1yk
+videoNote: "Auto-rigging a character with Rigify, quickly. This page explains the meta-rig, the generated layers and what to export to a game engine."
+next:
+  href: lessons/shape-keys-drivers/
+  label: "Next: shape keys and drivers"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Template in, rig out
+
+<Fig name="g4-rigify" wide caption="Rigify turns a meta-rig of about 30 bones into a generated rig of over 200, sorted into collections: controls to animate, MCH helper bones, ORG copies, and DEF bones that deform the mesh." />
+
+## <span class="sec-tag">Step 1</span>Enable Rigify and add a meta-rig
+
+1. **Edit > Preferences > Add-ons**, search **Rigify**, tick it. It ships with Blender.
+2. <kbd>Shift</kbd>+<kbd>A</kbd> > **Armature**: now there are meta-rigs. **Basic > Basic Human** (no face, fastest), **Human** (with face and detailed fingers), plus animals: **Cat**, **Horse**, **Shark**, **Bird**, **Wolf**.
+3. The meta-rig appears at the origin, about 1.9 m tall. Your character should face **−Y** (front view) with its feet on the ground at the origin.
+
+## <span class="sec-tag">Step 2</span>Fit the meta-rig
+
+In **Edit Mode** with **X-Axis Mirror** on (tool settings), move the joints to your character's joints, from the front and the side:
+
+- **Spine**: through the middle of the body, slightly towards the back.
+- **Legs**: hips inside the pelvis, knees slightly bent forward, ankles at the ankle bones, heel bones on the ground at the back of the heels.
+- **Arms**: shoulders, elbows slightly bent backward, wrists. Elbows and knees need a small bend so IK knows the bend direction.
+- **Fingers**: one chain per finger along its centre.
+- Check bone roll (shot 7-1): **Armature > Bone Roll > Recalculate** with Global +Z for spine and legs is a good start.
+
+Scale the meta-rig in **Object Mode** to roughly the right size first, then apply scale (Ctrl+A) before fitting the joints.
+
+## <span class="sec-tag">Step 3</span>Generate
+
+Select the meta-rig, **Armature Data properties > Rigify > Generate Rig**. A new armature called `rig` appears with controls you can grab. If you change the meta-rig later, generate again: Rigify updates the same `rig` object. Hide the meta-rig.
+
+The sidebar (<kbd>N</kbd>) gets an **Item > Rig Main Properties** and **Rig Layers** panel: buttons to show and hide control groups, and per-limb **IK-FK** sliders, **IK Stretch**, and **FK Limb Follow**. The **IK→FK** and **FK→IK** snap buttons switch without the limb jumping.
+
+## <span class="sec-tag">Step 4</span>Bind the mesh
+
+Select the character mesh, then the generated `rig`, <kbd>Ctrl</kbd>+<kbd>P</kbd> > **With Automatic Weights**. Only bones with Deform on take part, and in a Rigify rig those are exactly the **DEF-** bones, so the mesh gets one vertex group per DEF bone. Then pose the controls and fix weights as in shot 7-2.
+
+<Callout kind="game" title="What a game engine needs">
+A game needs only the **DEF** bones, in a clean parent hierarchy, with one root. The FBX exporter's **Only Deform Bones** option exports just those, and Unity's Humanoid avatar and Unreal's retargeting can map them, with a little manual mapping because of Rigify's names and extra twist bones. Bake the animation onto the DEF bones when exporting (Scene 11). Many studios generate a separate, simplified "game rig" for export; free add-ons do this for Rigify.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="Rig a character with Rigify">
+
+1. A character mesh standing in a T or A pose, facing −Y, feet at the origin, scale applied.
+2. Enable Rigify; add **Basic Human**; scale it to the character; apply scale.
+3. Edit Mode, X-Axis Mirror on: fit spine, legs (with heel bones), arms and fingers. Slight bends at knees and elbows.
+4. **Generate Rig**. Hide the meta-rig.
+5. Mesh, then rig: Ctrl+P > With Automatic Weights. Pose with the IK feet and hands; try the IK-FK slider on an arm.
+6. Fix weights where needed: shoulders, hips and the neck usually need a Blur.
+
+</Steps>
+
+The script does the same with a stand-in body built from spheres: Basic Human meta-rig, Generate, automatic weights, and an arm switched to FK. It checks that the generated rig is much larger than the template, that only DEF bones deform, and that the body's vertex groups are all DEF bones:
+
+<Code file="rigify_character.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, addon_utils
+from math import radians
+
+addon_utils.enable("rigify", default_set=True)   # Edit > Preferences > Add-ons > Rigify (comes with Blender)
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+# ---- 1. the meta-rig: a template skeleton you fit to your character
+bpy.ops.object.armature_basic_human_metarig_add()   # Shift+A > Armature > Basic > Basic Human (no face)
+meta = bpy.context.active_object
+meta_bones = len(meta.data.bones)
+
+# ---- a stand-in body, sized like the meta-rig (about 1.9 m), so automatic weights have something to bind
+parts = []
+for loc, scale in [((0, 0, 1.25), (0.18, 0.12, 0.33)),      # torso
+                   ((0, 0, 1.72), (0.11, 0.12, 0.13)),      # head
+                   ((0.1, 0, 0.5), (0.07, 0.07, 0.5)),      # legs
+                   ((-0.1, 0, 0.5), (0.07, 0.07, 0.5)),
+                   ((0.45, 0.05, 1.45), (0.3, 0.05, 0.05)), # arms out to the sides
+                   ((-0.45, 0.05, 1.45), (0.3, 0.05, 0.05))]:
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, location=loc)
+    bpy.context.active_object.scale = scale
+    parts.append(bpy.context.active_object)
+bpy.ops.object.select_all(action='DESELECT')
+for p in parts:
+    p.select_set(True)
+bpy.context.view_layer.objects.active = parts[0]
+bpy.ops.object.join()
+body = bpy.context.active_object
+body.name = "Body"
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+
+# ---- 2. generate the real rig from the meta-rig (Armature Data > Rigify > Generate Rig)
+bpy.ops.object.select_all(action='DESELECT')
+meta.select_set(True)
+bpy.context.view_layer.objects.active = meta
+bpy.ops.pose.rigify_generate()
+rig = bpy.context.active_object
+deform = [b.name for b in rig.data.bones if b.use_deform]
+
+# ---- 3. bind the body to the generated rig: only DEF- bones deform
+bpy.ops.object.select_all(action='DESELECT')
+body.select_set(True)
+rig.select_set(True)
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+groups = [g.name for g in body.vertex_groups]
+
+# ---- 4. IK/FK: each limb has a switch property on its parent control (0 = IK, 1 = FK)
+switch = rig.pose.bones["upper_arm_parent.L"]
+switch["IK_FK"] = 1.0
+meta.hide_set(True)                            # the meta-rig is only a template now
+
+print(f"Meta-rig {meta_bones} bones -> generated rig {len(rig.data.bones)} bones, {len(deform)} of them deform")
+print("Deform bones start with DEF-:", all(n.startswith("DEF-") for n in deform), "| e.g.", deform[:4])
+print("Body vertex groups made:", len(groups), "| IK/FK on the left arm:", switch["IK_FK"])
+# check: all(n.startswith("DEF-") for n in deform) and 30 < len(deform) < 120
+# check: groups and all(g.startswith("DEF-") for g in groups)
+# check: len(rig.data.bones) > 3 * meta_bones
+```
+</Code>
+
+The IK/FK switch is a custom property on each limb's `_parent` control (`upper_arm_parent.L` for the left arm): 0 means IK, 1 means FK. The sidebar slider edits the same property, which is why you can keyframe it to switch mid-animation.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Generate Rig gives an error about a bone | A meta-rig bone was renamed, deleted or has a zero length | Undo the change; keep meta-rig names |
+| Generated limbs bend the wrong way | Knees or elbows dead straight in the meta-rig | Add a slight bend, generate again |
+| The rig is tiny or huge compared to the mesh | Meta-rig scale not applied | Apply scale on the meta-rig, then generate |
+| Mesh doesn't follow some controls | Mesh bound to the meta-rig, not `rig` | Re-parent the mesh to the generated rig |
+| Automatic weights fail | Mesh problems: overlaps, loose parts, bad normals | Merge by Distance, recalculate normals; separate parts like eyes |
+| Too many bones in the game engine | Exported controls, MCH and ORG bones | Export Only Deform Bones |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What do you edit to fit Rigify to your character?', o:['The generated rig','The meta-rig','The vertex groups','The DEF bones'], a:1, w:'Fit the meta-rig, then generate.'},
+  {q:'Which bones move the mesh in a Rigify rig?', o:['ORG','MCH','DEF','All controls'], a:2, w:'Only DEF bones have Deform on.'},
+  {q:'Why give knees and elbows a slight bend in the meta-rig?', o:['For looks','So the generated IK knows which way they bend','For weights','For export'], a:1, w:'A straight limb leaves IK unsure of the bend direction.'},
+  {q:'How do you switch an arm from IK to FK?', o:['Delete the IK','The IK-FK slider in the sidebar\'s rig panel','Generate again','Weight paint'], a:1, w:'Each limb has an IK-FK property and snap buttons.'},
+  {q:'You change the meta-rig after generating. What then?', o:['Start over','Generate again; Rigify updates the existing rig','Edit the rig instead','Nothing'], a:1, w:'Generating again rebuilds the same rig object.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A four-legged rig
+
+Rig a simple dog or cat with Rigify.
+
+<details>
+<summary>Show a solution</summary>
+
+Add **Shift+A > Armature > Animals > Cat** (or Wolf). Scale it to the model and apply scale. Fit the spine along the back, each leg's joints (animals walk on their toes, so the "ankle" is high), the tail chain and the head. Generate, bind with automatic weights. The same IK-FK switches work on all four legs. Tails come with their own controls.
+</details>
+
+### 2. Add a custom chain
+
+Your character has a ponytail. Add bones for it to the meta-rig so Rigify generates controls for it.
+
+<details>
+<summary>Show a solution</summary>
+
+In the meta-rig's Edit Mode, add a chain of 4 bones from the back of the head down the ponytail, parented to the head bone. In Pose Mode, select the first bone of the chain, **Bone Properties > Rigify Type**: choose **limbs.simple_tentacle** (or **basic.copy_chain**). Generate again: the ponytail gets FK controls, and DEF bones to bind to. Rigify types are how you add anything the templates don't have: wings, tails, antennae.
+</details>
+
+### 3. Count the bones by kind
+
+Write a script that counts the generated rig's bones by their prefix (DEF, ORG, MCH, and controls with no prefix).
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+from collections import Counter
+rig = bpy.data.objects["rig"]
+kinds = Counter(b.name.split("-")[0] if "-" in b.name else "control" for b in rig.data.bones)
+print(dict(kinds))
+```
+
+Rigify names its internal bones with prefixes (`DEF-`, `ORG-`, `MCH-`); controls have plain names. The DEF count is roughly what a game engine will see after an Only Deform Bones export.
+</details>

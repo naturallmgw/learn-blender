@@ -1,0 +1,208 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Shape keys and drivers"
+scene: g
+module: g5
+meta: about 2½ hours · after shot 7-1 · 5-question quiz · 3 exercises
+lede: "Bones bend limbs; faces need finer, sculpted changes. Shape keys store reshaped versions of a mesh that you blend in with a slider, and drivers let one value control another. You'll learn shape keys and the Basis, make facial expressions, fix bad bends with corrective shape keys, use the Drivers editor, and drive shape keys from a bone or a custom property. The build is a face that blinks and smiles from sliders."
+video: 8rMg7bRgogM
+videoNote: "Rigging a face with shape keys and drivers. This page adds corrective shape keys and builds the controls by script."
+next:
+  href: lessons/keyframes/
+  label: "Next scene: keyframes and the timeline"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Blend in a shape
+
+<Fig name="g5-shapekeys" wide caption="Each shape key is a whole moved copy of the face; its value from 0 to 1 blends it in, and several keys add together. A control object's slider drives each value through a driver, so the animator moves a slider instead of hunting for keys." />
+
+## <span class="sec-tag">Step 1</span>Shape keys
+
+In **Object Data > Shape Keys**, click **+** once to make **Basis** (the rest shape), and again for a new key. Select the new key, Tab into Edit Mode and move vertices (or sculpt in Sculpt Mode): the key remembers those changes. Back in Object Mode, its **Value** slider blends between Basis (0) and the full shape (1), and **Range Min/Max** can let it go further or negative.
+
+- Keys **add up**: Smile 1 and Blink 1 together give a smiling face with closed eyes.
+- **Relative To**: each key is measured against Basis by default.
+- **Vertex Group** limits a key to part of the mesh: split a symmetrical smile into `Smile.L` and `Smile.R` using left and right groups.
+- **Shape Key Pin** (the pin icon) shows only the active key at full value while editing.
+- Keep the **topology** the same once you have shape keys: adding or deleting vertices later can break them.
+
+## <span class="sec-tag">Step 2</span>Facial expressions
+
+A useful starting set: **Blink.L/R**, **Smile.L/R**, **Frown**, **MouthOpen** (or use a jaw bone), **BrowUp.L/R**, **BrowDown**, plus mouth shapes for speech (**A/I**, **E**, **O**, **U**, **M/B/P**, **F/V**). Exaggerate them a little: animators can always use 0.7, but can't get more than 1 without changing range. Use **Sculpt Mode** for soft shapes like cheeks puffing up with a smile.
+
+<Callout kind="game" title="Shape keys in Unity and Unreal">
+Shape keys export through FBX as **blend shapes** (Unity) or **morph targets** (Unreal), with the same names and 0 to 1 weights. Drivers don't export, so engines drive them from animation curves or code. Keep names clear (`Blink_L`, `Smile_R`) and apply all modifiers except the Armature before export, because FBX can only export shape keys on meshes whose modifiers don't change topology.
+</Callout>
+
+## <span class="sec-tag">Step 3</span>Corrective shape keys
+
+When a joint bends badly despite good weights (a crushed elbow, a broken shoulder), pose the rig into the bad bend, then make a shape key that fixes it in that pose:
+
+1. Pose the arm at 90°.
+2. On the mesh's **Armature** modifier, click **Edit Mode** and **On Cage** buttons, or use the **Corrective Shape Keys** approach: add a key, and sculpt the elbow back into shape while posed.
+3. Drive the key with the elbow bone's rotation: 0 when straight, 1 at 90°. The fix fades in exactly as the arm bends.
+
+## <span class="sec-tag">Step 4</span>Drivers
+
+A **driver** sets a property from other values. Right-click any property > **Add Driver**, then edit it in the **Drivers** editor (or the popover):
+
+- **Variables**: what the driver reads. **Single Property** reads any property by path (a custom property `["smile"]` on a control object); **Transform Channel** reads a bone or object's location, rotation or scale; **Rotational Difference** and **Distance** compare two things.
+- **Expression**: how to combine them: `v`, `v * 2`, `min(1, v * 1.2)`, `1 - v`. Simple expressions like these run fast and work even when Python scripts are disabled; anything more complex needs **Auto Run Python Scripts**.
+- **Custom properties**: add one to a control object in Object Properties > Custom Properties, set min 0 and max 1: a slider for the animator.
+
+Drivers from a bone are the classic face rig: move a small control bone up and the smile goes from 0 to 1, with its Z location (in local space) as the variable.
+
+## <span class="sec-tag">Step 5</span>Build it: a face with sliders
+
+<Steps title="Blink and smile">
+
+1. A head mesh (or a UV sphere for practice). Add **Basis**.
+2. **Smile**: in Edit Mode, with Proportional Editing on, raise the mouth corners. **Blink**: lower the upper lids onto the lower ones.
+3. Add an Empty called `Face_Controls` with custom properties `smile` and `blink` (0 to 1).
+4. On each shape key's Value: Add Driver, variable `v` = Single Property, ID `Face_Controls`, path `["smile"]` (or `["blink"]`). Expression `v`; for blink, `min(1, v * 1.2)` so it closes fully a little before 1.
+5. Drag the sliders: the face smiles and blinks. Keyframe them to animate.
+
+</Steps>
+
+The script builds the face, the two shape keys, the control object and the drivers, then sets the sliders and checks the mouth corners rise and the blink overshoot works:
+
+<Code file="face_sliders.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from mathutils import Vector
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+# ---- a simple face: a sphere; the "mouth" is the band of vertices low on the front
+bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1)
+face = bpy.context.active_object
+face.name = "Face"
+mouth = [v.index for v in face.data.vertices if v.co.y < -0.6 and -0.55 < v.co.z < -0.25]
+lids = [v.index for v in face.data.vertices if v.co.y < -0.5 and 0.2 < v.co.z < 0.5 and abs(v.co.x) > 0.15]
+
+# ---- shape keys: Basis is the rest shape; each key stores a full set of moved positions
+face.shape_key_add(name="Basis")
+smile = face.shape_key_add(name="Smile", from_mix=False)
+for i in mouth:
+    co = smile.data[i].co
+    co.z += 0.25 * abs(co.x)                   # corners of the mouth go up, the middle stays
+blink = face.shape_key_add(name="Blink", from_mix=False)
+for i in lids:
+    blink.data[i].co.z -= 0.12                 # upper lids come down
+keys = face.data.shape_keys
+
+# ---- one control object with custom properties the animator uses as sliders
+ctrl = bpy.data.objects.new("Face_Controls", None)
+bpy.context.scene.collection.objects.link(ctrl)
+for name in ("smile", "blink"):
+    ctrl[name] = 0.0
+    ctrl.id_properties_ui(name).update(min=0.0, max=1.0, soft_min=0.0, soft_max=1.0)
+
+# ---- drivers: each shape key's value is read from a control property
+def drive(key_name, prop, expression="v"):
+    fcurve = keys.key_blocks[key_name].driver_add("value")
+    drv = fcurve.driver
+    drv.type = 'SCRIPTED'
+    var = drv.variables.new()
+    var.name = "v"
+    var.type = 'SINGLE_PROP'
+    var.targets[0].id = ctrl
+    var.targets[0].data_path = f'["{prop}"]'
+    drv.expression = expression
+    return fcurve
+drive("Smile", "smile")
+drive("Blink", "blink", "min(1, v * 1.2)")     # a little overshoot so the eyes close fully at 0.85
+
+def mouth_corner_height():
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    mesh = face.evaluated_get(deps).data
+    return max(mesh.vertices[i].co.z for i in mouth)
+
+rest = mouth_corner_height()
+ctrl["smile"] = 1.0
+ctrl.update_tag()                              # tell Blender the control changed, so drivers re-run
+bpy.context.view_layer.update()
+smiling = mouth_corner_height()
+ctrl["blink"] = 0.85
+ctrl.update_tag()
+bpy.context.view_layer.update()
+print(f"Mouth corner height: rest {rest:.3f}, with smile = 1: {smiling:.3f}")
+print(f"Blink value from blink = 0.85: {keys.key_blocks['Blink'].value:.2f}")
+print("Shape keys:", [k.name for k in keys.key_blocks], "| relative to", keys.key_blocks["Smile"].relative_key.name)
+# check: smiling > rest + 0.1
+# check: abs(keys.key_blocks['Blink'].value - 1.0) < 1e-6
+# check: keys.key_blocks["Smile"].relative_key.name == "Basis"
+```
+</Code>
+
+When a script changes a custom property, Blender doesn't know anything depends on it until told: `ctrl.update_tag()` marks the control as changed, and the next update re-runs the drivers. Moving a slider in the interface does this for you.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Editing a key changed the Basis too | Basis was selected while editing | Select the key you mean before Tab |
+| A driver shows red or does nothing | Bad path, or a complex expression with scripts disabled | Check the path (`["smile"]`); use a simple expression or enable Auto Run Python Scripts |
+| The driver value never changes | It reads a property that isn't changing, or the wrong space | For bones, use Local Space in Transform Channel |
+| Shape keys broke after editing the mesh | Vertices added or removed after making keys | Keep topology fixed; edit the Basis carefully |
+| Can't apply a modifier | Mesh has shape keys | Apply modifiers before making keys, or use an add-on that applies with keys |
+| Both mouth corners move when you want one | No left/right split | Duplicate the key, limit each with a vertex group |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What is the Basis shape key?', o:['The first expression','The rest shape every other key is measured from','A driver','A modifier'], a:1, w:'Basis is the mesh with no keys applied.'},
+  {q:'Smile at 1 and Blink at 1 together give:', o:['Only the last one','Both shapes added together','An error','The average'], a:1, w:'Relative shape keys add up.'},
+  {q:'What does a corrective shape key fix?', o:['UVs','A joint that bends badly at a certain pose','Bone names','Textures'], a:1, w:'It\'s driven by the joint\'s rotation to fix the bend as it happens.'},
+  {q:'Which driver variable type reads a custom property?', o:['Transform Channel','Single Property','Distance','Rotational Difference'], a:1, w:'Single Property reads any property by its path.'},
+  {q:'How do shape keys arrive in Unity?', o:['As bones','As blend shapes','As textures','They don\'t export'], a:1, w:'FBX exports them as blend shapes (morph targets in Unreal).'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A bone-driven jaw smile
+
+Drive the Smile key from a control bone: moving it up 5 cm gives a full smile.
+
+<details>
+<summary>Show a solution</summary>
+
+Add a small bone `smile_ctrl` near the mouth (Deform off). On the Smile key: Add Driver, variable type **Transform Channel**, Object = the armature, Bone = `smile_ctrl`, Type **Z Location**, Space **Local Space**. Expression `v / 0.05`, clamped with `min(1, max(0, v / 0.05))`. Add a **Limit Location** constraint on the bone (Z from 0 to 0.05) so it can't go further. Animators grab one handle on the face instead of a slider.
+</details>
+
+### 2. Split a smile into left and right
+
+Make Smile.L and Smile.R from one symmetrical Smile key.
+
+<details>
+<summary>Show a solution</summary>
+
+Make vertex groups `Left` (all vertices with x > 0, weight 1, and the centre line at 0.5) and `Right` (the mirror). Select the Smile key, then **Shape Key Specials > New Shape from Mix** with only Smile at 1 to copy it twice. Name the copies `Smile.L` and `Smile.R` and set their **Vertex Group** to `Left` and `Right`. Delete the original Smile. Now each side can move on its own, and both together still give the full smile.
+</details>
+
+### 3. Report every driver
+
+Write a script that prints each driver in the file: what it drives, its expression and what each variable reads.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+for key in bpy.data.shape_keys:
+    if not key.animation_data:
+        continue
+    for fc in key.animation_data.drivers:
+        d = fc.driver
+        reads = [f"{v.name}={v.targets[0].id.name if v.targets[0].id else '?'}{v.targets[0].data_path}" for v in d.variables]
+        print(f"{key.user.name}: {fc.data_path} = {d.expression}   ({', '.join(reads)})")
+```
+
+Drivers live on the data they drive (here the Key datablock that holds a mesh's shape keys), in `animation_data.drivers`, each an F-Curve with a `driver`.
+</details>

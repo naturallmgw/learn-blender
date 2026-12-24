@@ -1,0 +1,229 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Weight painting and skinning"
+scene: g
+module: g2
+meta: about 2½ hours · after shot 7-1 · 5-question quiz · 3 exercises
+lede: "Automatic weights get a mesh moving; weight painting makes it move well. You'll learn vertex groups and what a weight means, Weight Paint mode and its brushes, why weights should add up to 1 (Normalize and Auto Normalize), mirroring weights from one side to the other, the Armature modifier and Preserve Volume, copying weights between meshes with Data Transfer, and a checklist for fixing bad bends. The build is a cylinder arm that bends cleanly at the elbow."
+video: QXYMI0l_2tw
+videoNote: "Weight painting explained for beginners, as part of a tutorial series. This page adds normalisation, Preserve Volume and a script that measures a good bend."
+next:
+  href: lessons/ik-constraints/
+  label: "Next: constraints, IK and controls"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>A hand-over between bones
+
+<Fig name="g2-weights" wide caption="Left: the forearm bone's weight along the arm. Hard weights switch at the elbow, so the whole bend happens in one ring; blended weights hand over gradually, so the arm curves. Right: even blended, plain skinning pinches the elbow at 90°; Preserve Volume keeps its thickness." />
+
+## <span class="sec-tag">Step 1</span>Vertex groups and weights
+
+A **vertex group** (Object Data > Vertex Groups) is a named set of vertices, each with a **weight** from 0 to 1. The **Armature** modifier moves each vertex by every bone whose name matches one of its groups, mixed by those weights: weight 1 on `forearm` means "follow the forearm fully", 0.5 on `forearm` and 0.5 on `upper_arm` means "halfway between".
+
+- Groups need **exactly** the bone's name. Renaming a bone renames its group if the mesh is bound.
+- In Edit Mode you can assign weights directly: select vertices, choose a group, set **Weight**, click **Assign**.
+
+## <span class="sec-tag">Step 2</span>Weight Paint mode
+
+Select the armature, then Shift-select the mesh, and switch to **Weight Paint** (<kbd>Ctrl</kbd>+<kbd>Tab</kbd>). With the armature also selected, <kbd>Ctrl</kbd>+click a bone to choose its group and rotate bones to test while painting. Colours: **blue 0**, **green 0.5**, **red 1**.
+
+| Brush or tool | Does |
+|---|---|
+| **Paint** (Draw) | Sets weight towards the brush Weight (<kbd>Ctrl</kbd> paints the opposite) |
+| **Blur** | Smooths weights between neighbours, the most used for clean bends |
+| **Average**, **Smear** | Even out or drag weights |
+| **Gradient** | Drag a straight or radial fade (<kbd>Alt</kbd>+<kbd>A</kbd> menu) |
+| **Sample** | Read the weight under the mouse |
+
+**Front Faces Only** off paints through to the back; **Vertex Selection** masking (the vertex icon) limits painting to selected vertices.
+
+## <span class="sec-tag">Step 3</span>Normalise
+
+Every deforming vertex's weights should add up to **1**. If they add up to 0.6, the vertex lags behind; to 1.4, it overshoots. **Weights > Normalize All** fixes a mesh (with **Lock Active** off), and the **Auto Normalize** option in the tool settings keeps sums at 1 while you paint. Also clean up stray tiny weights with **Weights > Clean** (removes weights below a limit) and **Limit Total** (game engines often allow at most 4 bones per vertex).
+
+<Callout kind="game" title="Four influences, normalised">
+Unity's default is 4 bones per vertex (it can do more, at a cost), and Unreal supports more but often uses 4 for performance on lower platforms. Run **Limit Total** (4) and **Normalize All** before exporting, or the engine will drop the smallest weights itself and the mesh will deform differently from Blender.
+</Callout>
+
+## <span class="sec-tag">Step 4</span>Mirroring and copying weights
+
+- **Mirror**: with the mesh symmetrical and groups named `.L`/`.R`, **Weights > Mirror** with **Mirror Group Names** on copies left to right. Or paint with **X Mirror** (the butterfly icon) on.
+- **Data Transfer** modifier: copies weights from one mesh to another by nearest surface, perfect for giving clothes the body's weights. Set **Vertex Data > Vertex Groups**, source = the body, then Apply.
+- **Copy weights in Edit Mode**: select vertices, then the active one with good weights, **Vertex Weights > Copy** (sidebar).
+
+## <span class="sec-tag">Step 5</span>The Armature modifier and fixing bad bends
+
+On the **Armature** modifier: **Preserve Volume** switches to dual-quaternion blending, which keeps joints from pinching (the figure); it can bulge slightly, so some riggers use it only on certain joints. Place it before Subdivision in the stack so the cage deforms first.
+
+A checklist when a joint looks bad:
+
+1. Enough **edge loops** at the joint (three close together, shot 3-5)?
+2. Weights **blended** across the joint, not a sharp switch? Use Blur.
+3. Weights **normalised**? Any vertex with stray weight from a far-away bone (a finger pulling the hip)? Select one, look at the sidebar's Vertex Weights.
+4. Bone **roll** and joint position right (shot 7-1)? A joint placed in the middle of the elbow bends better than one on its surface.
+5. Still pinching? **Preserve Volume**, or a corrective shape key (shot 7-5).
+
+## <span class="sec-tag">Step 6</span>Build it: a clean elbow
+
+<Steps title="Cylinder arm">
+
+1. A cylinder 3 m long along X with a ring every 12.5 cm. Two bones: `upper` from 0 to 1.5 m, `fore` from 1.5 m to 3 m.
+2. Ctrl+P > Armature Deform with Automatic Weights, then rotate `fore` 90° in Pose Mode.
+3. Weight Paint: Ctrl+click `fore`, Blur across the elbow until the colours change over about a metre. Check the bend gets rounder.
+4. Normalize All. Turn on Preserve Volume and compare the elbow's thickness.
+
+</Steps>
+
+The script does it with weights set by formula, which is what a perfectly blurred weight paint looks like, and measures the result: the sharpest turn along the arm with hard and with blended weights, and the elbow's width with and without Preserve Volume:
+
+<Code file="clean_elbow.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians
+from mathutils import Vector
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+# ---- a cylinder arm along X with even rings, and a two-bone chain (elbow at x = 1.5)
+bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.2, depth=3, location=(1.5, 0, 0), rotation=(0, radians(90), 0))
+arm = bpy.context.active_object
+arm.name = "Arm"
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=False)   # so vertex x is world x
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.mesh.subdivide(number_cuts=23)          # a ring every 12.5 cm
+bpy.ops.object.mode_set(mode='OBJECT')
+
+bpy.ops.object.armature_add()
+rig = bpy.context.active_object
+bpy.ops.object.mode_set(mode='EDIT')
+upper = rig.data.edit_bones[0]
+upper.name, upper.head, upper.tail = "upper", Vector((0, 0, 0)), Vector((1.5, 0, 0))
+fore = rig.data.edit_bones.new("fore")
+fore.head, fore.tail, fore.parent, fore.use_connect = Vector((1.5, 0, 0)), Vector((3, 0, 0)), upper, True
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# ---- weights by hand: vertex groups named after the bones, blended over a zone around the elbow
+def blend_weights(blend):
+    for name in ("upper", "fore"):
+        if name in arm.vertex_groups:
+            arm.vertex_groups.remove(arm.vertex_groups[name])
+    g_up, g_fore = arm.vertex_groups.new(name="upper"), arm.vertex_groups.new(name="fore")
+    for v in arm.data.vertices:
+        t = (v.co.x - (1.5 - blend / 2)) / blend if blend else float(v.co.x > 1.5)
+        t = min(max(t, 0.0), 1.0)               # 0 = all upper arm, 1 = all forearm
+        g_up.add([v.index], 1 - t, 'REPLACE')   # the two weights always add up to 1 (normalised)
+        g_fore.add([v.index], t, 'REPLACE')
+
+mod = arm.modifiers.new("Armature", 'ARMATURE')  # what Ctrl+P > Armature Deform adds
+mod.object = rig
+arm.parent = rig
+
+rig.pose.bones["fore"].rotation_mode = 'XYZ'
+rig.pose.bones["fore"].rotation_euler = (0, 0, radians(90))
+
+def deformed():
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    return arm.evaluated_get(deps).data
+
+def sharpest_turn():
+    """The biggest change of direction between neighbouring rings along the arm, in degrees."""
+    mesh = deformed()
+    rings = {}
+    for i, v in enumerate(arm.data.vertices):
+        rings.setdefault(round(v.co.x, 3), []).append(mesh.vertices[i].co)
+    centres = [sum(r, Vector()) / len(r) for _, r in sorted(rings.items())]
+    steps = [b - a for a, b in zip(centres, centres[1:])]
+    return max(s1.angle(s2) for s1, s2 in zip(steps, steps[1:])) * 57.2958
+
+def elbow_width():
+    mesh = deformed()
+    ring = [mesh.vertices[i].co for i, v in enumerate(arm.data.vertices) if abs(v.co.x - 1.5) < 0.01]
+    return max((p.xy - q.xy).length for p in ring for q in ring)   # across the arm, in the plane it bends in
+
+blend_weights(0.0)
+hard_turn = sharpest_turn()                    # each vertex on one bone: the whole bend in one step
+blend_weights(1.0)
+soft_turn = sharpest_turn()                    # weights handed over across 1 m: a smooth curve
+squashed = elbow_width()                       # plain blending loses volume at the joint
+mod.use_deform_preserve_volume = True          # Preserve Volume (dual quaternion) keeps it
+kept = elbow_width()
+sums = [sum(g.weight for g in v.groups) for v in arm.data.vertices]
+print(f"Sharpest bend between rings: hard weights {hard_turn:.0f} degrees, blended {soft_turn:.0f} degrees")
+print(f"Elbow width (rest 0.40 m): blended {squashed:.2f} m, with Preserve Volume {kept:.2f} m")
+print(f"Weights per vertex add up to {min(sums):.2f} to {max(sums):.2f}")
+# check: hard_turn > 2 * soft_turn
+# check: kept > squashed + 0.05
+# check: abs(min(sums) - 1) < 1e-6 and abs(max(sums) - 1) < 1e-6
+```
+</Code>
+
+Blended weights spread the 90° bend over several rings (no step sharper than about 30°), but plain blending squeezes the elbow from 0.40 m to 0.28 m: halfway through the bend each vertex is averaged between two rotated positions, which lies inside the arm. Preserve Volume blends the rotations instead of the positions and keeps the full 0.40 m.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Some vertices stay behind when a bone moves | They aren't in that bone's group, or weights sum below 1 | Paint them; Normalize All |
+| Moving the hand pulls part of the hip | Stray weights on a far group | Weights > Clean; paint 0 on that area |
+| Painting doesn't change anything | Wrong group active, or Auto Normalize locked by a locked group | Ctrl+click the bone; unlock groups |
+| The left side moves when posing the right | Mirrored groups named wrong | Check .L/.R names; Mirror with Mirror Group Names |
+| Elbows and knees pinch | Plain blending at a big angle | Preserve Volume; more loops; corrective shape keys |
+| The deformation differs in the game engine | Over 4 influences, not normalised | Limit Total 4, Normalize All before export |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What does a weight of 0.5 on two bones mean for a vertex?', o:['It doesn\'t move','It moves halfway between where each bone would take it','It follows the first bone','It\'s an error'], a:1, w:'The Armature modifier mixes bone movements by weight.'},
+  {q:'What colour is a weight of 1 in Weight Paint mode?', o:['Blue','Green','Red','Black'], a:2, w:'Blue 0, green 0.5, red 1.'},
+  {q:'Why normalise weights?', o:['To save memory','So each vertex\'s weights add up to 1 and it follows the bones exactly','To mirror them','For UVs'], a:1, w:'Sums below or above 1 make vertices lag or overshoot.'},
+  {q:'What does Preserve Volume change?', o:['Weights','It blends rotations instead of positions, so joints don\'t pinch','Bone roll','The number of influences'], a:1, w:'Dual-quaternion skinning keeps joint thickness.'},
+  {q:'Which modifier copies weights from a body to its clothes?', o:['Data Transfer','Shrinkwrap','Mirror','Weld'], a:0, w:'Data Transfer copies vertex groups by nearest surface.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Shoulder clean-up
+
+Raise a character's arm above its head and fix the shoulder that collapses.
+
+<details>
+<summary>Show a solution</summary>
+
+Rotate `upper_arm.L` up 90° and look from the front and the back. Ctrl+click `upper_arm.L` and Blur the shoulder area so the weight fades out over the top of the shoulder, not in one ring. Check the chest and shoulder-blade vertices aren't 100% on the arm. Normalize All. Turn on Preserve Volume. Shoulders are the hardest joint: many rigs add a separate `shoulder.L` bone and corrective shape keys for raised arms.
+</details>
+
+### 2. Copy weights to a jacket
+
+Give a jacket modelled over the body the body's weights.
+
+<details>
+<summary>Show a solution</summary>
+
+Remove any weights on the jacket. Add a **Data Transfer** modifier on the jacket: Source = body, tick **Vertex Data**, choose **Vertex Groups**, mapping **Nearest Face Interpolated**, and click **Generate Data Layers** to make matching groups. Apply it, then add an Armature modifier (or Ctrl+P > Armature Deform, keeping existing groups). Pose to check; Blur any areas where the jacket hangs away from the body.
+</details>
+
+### 3. Find badly weighted vertices
+
+Write a script that lists vertices whose weights don't add up to 1, or that are influenced by more than 4 groups.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+obj = bpy.context.active_object
+for v in obj.data.vertices:
+    total = sum(g.weight for g in v.groups)
+    if abs(total - 1) > 0.01 or len(v.groups) > 4:
+        print(v.index, round(total, 3), len(v.groups))
+```
+
+Each vertex's `groups` holds its group memberships with weights. Select the reported indices in Edit Mode to see where they are, then Normalize All and Limit Total.
+</details>

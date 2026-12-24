@@ -44,4 +44,9 @@ export const VIDEOS = {
   pkICXEWc1kM: { title: '20X Faster Rendering in Cycles (Blender Render Guide)', channel: 'Kaizen', handle: '@KaizenTutorials', length: '', checked: '2026-12-24' },
   '-Khn8L7Emm0': { title: 'How to Turn Image Sequence into Video in Blender (Step-by-Step Tutorial)', channel: 'Blend Tweaks', handle: '@BlendTweaks', length: '', checked: '2026-12-24' },
   xwSxy0OY9bk: { title: 'Full Guide to Multi-Pass Compositing in Blender 5.0', channel: 'Jacob Zirkle', handle: '@Jacob_Zirkle', length: '', checked: '2026-12-24' },
+  DDeB4tDVCGY: { title: 'Rigging for impatient people - Blender Tutorial', channel: 'Joey Carlino', handle: '@JoeyCarlino', length: '', checked: '2026-12-24' },
+  QXYMI0l_2tw: { title: 'Blender Weight Painting Made EASY – Perfect for Beginners! | Tutorial Series Part 8', channel: 'Blender With Dani', handle: '@BlenderWithDani', length: '', checked: '2026-12-24' },
+  npQsp2CoraQ: { title: 'Blender 3.4 Leg & Foot Rig | Tutorial 4', channel: 'MK Graphics', handle: '@mk3dgraphics', length: '', checked: '2026-12-24' },
+  'XYQR-7DN1yk': { title: 'How to Auto-Rig a Character in Blender with Rigify (Quick Tutorial)', channel: 'What Make Art', handle: '@WhatMakeArt', length: '', checked: '2026-12-24' },
+  '8rMg7bRgogM': { title: 'Rigging Faces in Blender (Shapekeys and Drivers) [Tutorial]', channel: 'Daniel Kreuter', handle: '@DanielKreuter', length: '', checked: '2026-12-24' },
 };

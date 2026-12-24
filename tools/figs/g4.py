@@ -1,0 +1,15 @@
+from svg import *
+f = Fig(900, 320)
+f.text(20, 28, 'Rigify: fit a simple template, press Generate, get a full animation rig', size=15, weight=700, mono=False)
+def card(x, y, w, h, t, lines, col, mono=False):
+    f.rect(x, y, w, h, fill=col, stroke=col, r=8, op=.13)
+    f.text(x + 12, y + 24, t, size=13, weight=700, fill=col)
+    f.lines(x + 12, y + 46, lines, size=11.2 if not mono else 10.5, mono=mono)
+card(20, 55, 220, 160, 'Meta-rig', ['about 30 bones (Basic Human)', 'you move and scale them', 'to fit your character', 'in Edit Mode'], 'g')
+f.arrow(248, 135, 300, 135, stroke='acc', sw=2.5)
+f.text(274, 122, 'Generate', size=11, fill='acc', anchor='middle')
+card(310, 55, 300, 245, 'Generated rig "rig"', ['about 220 bones, in collections:', '', 'controls  IK/FK limbs, torso, root:', '          what you animate', 'MCH       helper bones (the maths)', 'ORG       copies of meta-rig bones', 'DEF       deform bones: the only', '          ones that move the mesh', '', 'Rig UI (sidebar): IK/FK switches'], 'b', mono=True)
+f.arrow(618, 135, 670, 135, stroke='acc', sw=2.5)
+f.text(644, 122, 'Bind', size=11, fill='acc', anchor='middle')
+card(680, 55, 200, 160, 'Your mesh', ['Ctrl+P > Automatic Weights', 'gets one vertex group', 'per DEF bone', '', 'export only DEF bones', 'to a game engine'], 'e')
+f.save('g4-rigify')

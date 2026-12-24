@@ -1,0 +1,203 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Armatures and bones"
+scene: g
+module: g1
+meta: about 2 hours · after Scene 2 · 5-question quiz · 3 exercises
+lede: "To animate a character or a machine, you give it a skeleton: an armature made of bones. You'll add an armature, edit bones and extrude chains, name them with .L and .R and mirror them with Symmetrize, set bone roll, attach rigid parts to bones and soft meshes with automatic weights, and pose it all in Pose Mode. The build is a rigged desk lamp and a simple arm that bends at the elbow."
+video: DDeB4tDVCGY
+videoNote: "Rigging for impatient people: the essentials of armatures in a few minutes. This page goes slower and adds naming, roll and scripting."
+next:
+  href: lessons/weight-painting/
+  label: "Next: weight painting and skinning"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Head, tail, roll
+
+<Fig name="g1-bones" wide caption="Left: a bone rotates around its head; the tail points along it, and roll spins it around its own length, which decides which way it bends. Right: a mirrored pair of arm chains. Bones named with .L are mirrored to .R by Symmetrize, so you only build one side." />
+
+## <span class="sec-tag">Step 1</span>Adding and editing bones
+
+1. <kbd>Shift</kbd>+<kbd>A</kbd> > **Armature**: one bone. Its Object Data properties (the running figure) have **Viewport Display > In Front** so bones show through the mesh: turn it on.
+2. <kbd>Tab</kbd> into **Edit Mode** for bones. Select the tail ball and <kbd>E</kbd> to **extrude** a new connected bone; repeat for a chain. <kbd>Shift</kbd>+<kbd>A</kbd> adds a loose bone.
+3. Move heads and tails with <kbd>G</kbd> like vertices. <kbd>Ctrl</kbd>+<kbd>P</kbd> parents one bone to another (**Connected** or **Keep Offset**); <kbd>Alt</kbd>+<kbd>P</kbd> clears.
+4. Name every bone (<kbd>F2</kbd>, or the Bone tab). Good names make everything later easier: `upper_arm.L`, `forearm.L`, `hand.L`, `spine`, `head`.
+
+<Callout kind="core" title="Build the left, mirror the right">
+Give left-side bones the suffix **.L** (or _L, -L, .Left), turn on **X-Axis Mirror** in the tool settings while editing, or build one side and use **Armature > Symmetrize**. Blender then knows `hand.L` and `hand.R` are a pair, which lets you copy and paste mirrored poses and mirror weights later.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>Bone roll
+
+A bone's **roll** is its twist around its own length. It decides which way "bending forward" goes when you rotate the bone on its local X axis. Check it with **Viewport Display > Axes**. For a clean rig, every bone in a limb should have its X axis pointing the same way (the elbow's bend axis). **Armature > Bone Roll > Recalculate Roll** (<kbd>Shift</kbd>+<kbd>N</kbd>) lines them up automatically, for example to the global +Z or to the view.
+
+## <span class="sec-tag">Step 3</span>Attaching the mesh
+
+- **Rigid parts** (a desk lamp, a robot, a mechanical arm): select the part, then the armature, enter Pose Mode, select the bone, <kbd>Ctrl</kbd>+<kbd>P</kbd> > **Bone**. The whole object follows that bone, with no bending.
+- **Soft meshes** (a character's skin): select the mesh, then the armature, <kbd>Ctrl</kbd>+<kbd>P</kbd> > **With Automatic Weights**. Blender adds an **Armature** modifier and a **vertex group** per bone, with weights based on distance to each bone. It's a good start; the next shot fixes what it gets wrong.
+
+## <span class="sec-tag">Step 4</span>Pose Mode
+
+<kbd>Ctrl</kbd>+<kbd>Tab</kbd> switches the armature to **Pose Mode**. Rotate bones with <kbd>R</kbd> (press <kbd>R</kbd> twice for trackball), move root bones with <kbd>G</kbd>. Edit Mode changes the **rest pose** (the skeleton itself); Pose Mode changes the current pose (what you animate). <kbd>Alt</kbd>+<kbd>R</kbd>, <kbd>Alt</kbd>+<kbd>G</kbd> and <kbd>Alt</kbd>+<kbd>S</kbd> clear a pose back to rest. <kbd>Ctrl</kbd>+<kbd>C</kbd> and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> paste a pose mirrored.
+
+<Callout kind="game" title="Bones in Unity and Unreal">
+Engines import the armature as a hierarchy of bones (Unity's transforms, Unreal's Skeleton). Keep one root bone at the origin, apply the armature's scale (1.0) and rotation, and use Blender's default units, and the skeleton imports cleanly (Scene 11). Name bones consistently: humanoid retargeting in both engines maps bones by name.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="Desk lamp (rigid)">
+
+1. Model the lamp as separate parts: base, lower arm, upper arm, shade.
+2. Add an armature: one bone from the base's pivot to the elbow joint, extrude to the next joint, extrude again to the shade. Name them `base`, `lower`, `upper`, `head`.
+3. Parent each part to its bone (Ctrl+P > Bone). Pose it: the lamp bends at each joint like a real one.
+
+</Steps>
+
+<Steps title="Simple arm (soft)">
+
+1. A cylinder 3 m long along X, with about a dozen loop cuts so it can bend.
+2. A chain of three bones: `upper_arm.L`, `forearm.L` (extruded), `hand.L`. Symmetrize for the right side.
+3. Select the cylinder, then the armature, Ctrl+P > With Automatic Weights. Pose the forearm 90° and look at the elbow.
+
+</Steps>
+
+The script builds the arm, the bone chain with the same parent and connect settings that extruding makes, symmetrizes it, binds with automatic weights, then bends the elbow and checks the mesh follows:
+
+<Code file="rig_arm.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians
+from mathutils import Vector
+
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+# ---- a simple arm: a cylinder lying along +X, 3 m long, with enough loops to bend
+bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.2, depth=3, location=(1.5, 0, 0), rotation=(0, radians(90), 0))
+arm_mesh = bpy.context.active_object
+arm_mesh.name = "Arm.L"
+bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.mesh.subdivide(number_cuts=11)          # rings along the length so the elbow can bend
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# ---- the armature: upper arm, forearm, hand, extruded as one connected chain
+bpy.ops.object.armature_add(location=(0, 0, 0))
+rig = bpy.context.active_object
+rig.name = "Rig"
+bpy.ops.object.mode_set(mode='EDIT')
+bones = rig.data.edit_bones
+upper = bones[0]
+upper.name = "upper_arm.L"                     # .L / .R suffixes let Blender mirror names and poses
+upper.head, upper.tail = Vector((0, 0, 0)), Vector((1.4, 0, 0))
+fore = bones.new("forearm.L")
+fore.head, fore.tail = upper.tail.copy(), Vector((2.6, 0, 0))
+fore.parent, fore.use_connect = upper, True    # E (extrude) in Blender makes exactly this
+hand = bones.new("hand.L")
+hand.head, hand.tail = fore.tail.copy(), Vector((3.0, 0, 0))
+hand.parent, hand.use_connect = fore, True
+for b in bones:
+    b.roll = 0
+bpy.ops.armature.select_all(action='SELECT')
+bpy.ops.armature.symmetrize()                  # makes the .R chain mirrored across X = 0
+bpy.ops.object.mode_set(mode='OBJECT')
+names = sorted(b.name for b in rig.data.bones)
+
+# ---- bind the mesh with automatic weights (Ctrl+P > With Automatic Weights)
+bpy.ops.object.select_all(action='DESELECT')
+arm_mesh.select_set(True)
+rig.select_set(True)
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+groups = sorted(g.name for g in arm_mesh.vertex_groups)
+
+# ---- pose: bend the elbow 90 degrees and see where the fingertip of the mesh goes
+tip_before = max((arm_mesh.matrix_world @ v.co for v in arm_mesh.data.vertices), key=lambda p: p.x)
+pose = rig.pose.bones["forearm.L"]
+pose.rotation_mode = 'XYZ'
+pose.rotation_euler = (0, 0, radians(90))      # around the bone's own Z: swings the forearm sideways
+bpy.context.view_layer.update()
+deps = bpy.context.evaluated_depsgraph_get()
+evaluated = arm_mesh.evaluated_get(deps).data
+far = max((arm_mesh.matrix_world @ v.co for v in evaluated.vertices), key=lambda p: abs(p.y))
+print("Bones:", names)
+print("Vertex groups made by automatic weights:", [g for g in groups if g.endswith(".L")])
+print(f"Fingertip before: x={tip_before.x:.2f}; after bending the elbow the mesh reaches y={far.y:.2f}")
+# check: names == ['forearm.L', 'forearm.R', 'hand.L', 'hand.R', 'upper_arm.L', 'upper_arm.R']
+# check: {'upper_arm.L', 'forearm.L', 'hand.L'} <= set(groups)
+# check: abs(far.y) > 1.2 and arm_mesh.parent == rig
+```
+</Code>
+
+Edit bones only exist in Edit Mode; outside it, the same bones are `rig.data.bones` (rest pose) and `rig.pose.bones` (the current pose). Scripts switch modes for that reason.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Bones are hidden inside the mesh | Display not In Front | Armature Viewport Display > In Front |
+| "Bone Heat Weighting: failed to find solution" | Mesh has overlapping or loose parts, or bad normals | Merge by Distance, Recalculate Normals; parent pieces separately |
+| The mesh moves away from the bones when parenting | Armature or mesh scale and rotation not applied | Apply rotation and scale on both before parenting |
+| The limb bends the wrong way | Bone roll | Recalculate Roll so all X axes agree |
+| Symmetrize did nothing | Names have no .L/.R suffix | Rename with suffixes first |
+| Moving bones in Pose Mode changes the rest pose | You're in Edit Mode | Ctrl+Tab to Pose Mode |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which key extrudes a new connected bone from a tail?', o:['G','E','P','B'], a:1, w:'E extrudes, just like vertices.'},
+  {q:'What does Symmetrize need to mirror a chain?', o:['Bones in Pose Mode','Names with .L or .R suffixes','Automatic weights','A Mirror modifier'], a:1, w:'It mirrors and renames .L bones to .R.'},
+  {q:'You want a rigid robot part to follow one bone exactly. Which parenting?', o:['With Automatic Weights','Bone','Empty Groups','Object'], a:1, w:'Ctrl+P > Bone makes the whole object follow the bone.'},
+  {q:'What does bone roll decide?', o:['Bone length','Which way the bone bends when rotated on its local axis','Its colour','Its weight'], a:1, w:'Roll twists the bone around its length, changing its local axes.'},
+  {q:'Which mode changes the rest pose of the skeleton?', o:['Pose Mode','Edit Mode','Object Mode','Weight Paint'], a:1, w:'Edit Mode edits the skeleton; Pose Mode poses it.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A tail
+
+Rig a long, curved creature tail so it can swish.
+
+<details>
+<summary>Show a solution</summary>
+
+Model a tapered tail with plenty of loops. Add a bone at the base and extrude 6 to 8 bones along it, following the curve. Name them `tail.001` to `tail.008`. Automatic weights. To swish, rotate each bone a little in the same direction (select all tail bones, rotate with Individual Origins pivot so each bends around its own head). Later, a **Spline IK** constraint can let a curve drive the whole chain.
+</details>
+
+### 2. Mirror a pose
+
+Pose the left arm raised, then copy the pose to the right arm.
+
+<details>
+<summary>Show a solution</summary>
+
+In Pose Mode, select the left arm bones, rotate them into a raised pose. With them selected, <kbd>Ctrl</kbd>+<kbd>C</kbd> copies the pose. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> pastes it flipped onto the matching .R bones. This only works because of the .L/.R names, and it's how animators make symmetrical poses and walk cycles quickly.
+</details>
+
+### 3. Print the bone hierarchy
+
+Write a script that prints the active armature's bones as an indented tree.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+rig = bpy.context.active_object
+def show(bone, depth=0):
+    print("  " * depth + f"{bone.name}  ({bone.length:.2f} m)")
+    for child in bone.children:
+        show(child, depth + 1)
+for bone in rig.data.bones:
+    if bone.parent is None:
+        show(bone)
+```
+
+Root bones have no parent; walking `children` from each root prints the whole skeleton, which is a quick way to check the hierarchy before exporting to a game engine.
+</details>
