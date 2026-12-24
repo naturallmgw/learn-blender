@@ -1,0 +1,244 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Rigid bodies"
+scene: i
+module: i1
+meta: about 2½ hours · after Scene 2 · 5-question quiz · 3 exercises
+lede: "Rigid body physics lets Blender work out how solid objects fall, collide, slide and tumble, so you don't keyframe a single crate. You'll make active and passive bodies, set mass, friction and bounciness, choose collision shapes, cache and bake the result, hand an animated object over to the simulation, join bodies with constraints, and break objects into pieces. The builds are a domino run and a brick wall knocked down by a heavy ball."
+video: B58P5hnbdNU
+videoNote: "A clear beginner's run through rigid bodies. This page adds collision shapes, the kinematic hand-over and a script that checks every domino falls."
+next:
+  href: lessons/cloth/
+  label: "Next: cloth and soft bodies"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Who moves and who doesn't
+
+<Fig name="i1-rigid" wide caption="The floor is passive: other bodies hit it, but it stays still. The dominoes and bricks are active: gravity and collisions move them. The ball starts as an animated body pushed by keyframes, then is handed to the simulation, which carries on with its speed." />
+
+## <span class="sec-tag">Step 1</span>Active and passive
+
+Select an object, then **Physics properties > Rigid Body** (or Object > Rigid Body > Add Active / Add Passive).
+
+- **Active**: moved by the simulation (gravity, collisions).
+- **Passive**: collides but stays put: floors, walls, ramps. A passive body can still be animated by keys if **Animated** is on.
+- The first rigid body you add creates the scene's **Rigid Body World** (Scene properties): gravity, **Substeps Per Frame** and **Solver Iterations**, and the cache's frame range.
+- **Apply scale first** (<kbd>Ctrl</kbd>+<kbd>A</kbd> > Scale). The simulation reads the mesh as it is, and unapplied scale can make collisions wrong.
+
+## <span class="sec-tag">Step 2</span>Settings that matter
+
+| Setting | What it does | Typical values |
+|---|---|---|
+| **Mass** | Heavier bodies push lighter ones aside | kg: domino 0.05 to 0.5, brick 2, bowling ball 7 |
+| **Friction** | Resistance to sliding | 0.5 default; ice 0.05; rubber 0.9 |
+| **Bounciness** (restitution) | How much speed a bounce keeps | 0 dead, 0.5 lively, near 1 superball |
+| **Damping** (translation, rotation) | Slows bodies over time, like air | 0.04 and 0.1 defaults |
+| **Collision shape** | The simplified shape that collides | see below |
+
+Collision shapes, fastest first: **Sphere**, **Box**, **Capsule**, **Cylinder**, **Cone**, **Convex Hull** (default: a shrink-wrap with no dents), **Mesh** (exact, slow, and can't be hollow-filled; use for passive bodies with holes, like a bowl). Use the simplest shape that looks right.
+
+**Margin** (Collisions > Sensitivity) keeps a small gap; if objects float above the floor, lower the margin or turn on **Collision Margin** with a smaller value.
+
+## <span class="sec-tag">Step 3</span>The cache and baking
+
+- Physics runs as you play from the start frame. Jumping straight to frame 100 shows nothing useful until the frames before it are simulated.
+- **Scene > Rigid Body World > Cache**: set the frame range, then **Bake** to store every frame so scrubbing is instant. **Free Bake** to change things and run again.
+- **Object > Rigid Body > Bake to Keyframes** turns the result into normal keyframes: you can edit them, export them, and remove the physics.
+
+## <span class="sec-tag">Step 4</span>Animated to simulated
+
+To throw or push something:
+
+1. Turn on **Animated** in its Rigid Body settings and keyframe it moving (Linear interpolation, so it's at full speed at the end).
+2. At the hand-over frame, key **Animated** on; on the next frame, key it off.
+3. The simulation takes over with the speed the keys gave it.
+
+## <span class="sec-tag">Step 5</span>Constraints and breaking
+
+**Rigid Body Constraints** join two bodies: **Fixed** (glued), **Hinge** (doors, pendulums), **Point** (ball joint), **Slider**, **Piston**, **Generic Spring**. Select the two objects and use **Object > Rigid Body > Connect**, which adds an empty holding the constraint.
+
+- Turn on **Breakable** and set a **Threshold**: if the force is higher, the joint breaks. A wall of bricks glued with breakable Fixed constraints stands until something hits it hard.
+- To shatter an object, split it into pieces first: the **Cell Fracture** extension (Edit > Preferences > Get Extensions) cuts a mesh into Voronoi chunks; make them all active, connect neighbours with breakable constraints.
+
+<Callout kind="game" title="Physics in the engine">
+Unity and Unreal run their own physics (PhysX in Unity, Chaos in Unreal), so you don't export the simulation for gameplay; you set up Rigidbody or Physics components there. Blender's rigid bodies are for cinematics, pre-rendered shots and fractured meshes: bake to keyframes and export the pieces' animation, or export the fractured pieces and let the engine's destruction system handle them.
+</Callout>
+
+## <span class="sec-tag">Step 6</span>Build it
+
+<Steps title="Dominoes and a wall">
+
+1. Floor: a large plane, Add Passive.
+2. One domino 0.1 × 0.5 × 1 m; apply scale; Add Active, mass 0.5, shape Box. Array it (shot 3-1) 12 times, 0.45 m apart, then Apply the Array and **Separate by Loose Parts** so each domino is its own body (or duplicate by hand).
+3. Tip the first domino 12° towards the next.
+4. Bricks: 5 staggered rows of 6, each Active, mass 2. Substeps 10 for stable stacks.
+5. A 40 kg ball, Animated, keyed moving fast for 8 frames (Linear), then Animated switched off. Play from frame 1, then Bake.
+
+</Steps>
+
+The script builds both, steps the simulation 120 frames, and checks that all 12 dominoes have fallen past 45°, that most bricks were knocked more than 30 cm, and that the floor never moved:
+
+<Code file="dominoes_and_wall.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians
+from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+scene.frame_start, scene.frame_end = 1, 120
+
+# ---- the floor: a passive body (it collides but never moves)
+bpy.ops.mesh.primitive_plane_add(size=30)
+floor = bpy.context.active_object
+bpy.ops.rigidbody.object_add(type='PASSIVE')
+floor.rigid_body.friction = 0.6
+
+# ---- a domino run: active bodies (gravity moves them)
+dominoes = []
+for i in range(12):
+    bpy.ops.mesh.primitive_cube_add(location=(i * 0.45, 0, 0.5))
+    d = bpy.context.active_object
+    d.name = f"Domino.{i:02d}"
+    d.scale = (0.05, 0.25, 0.5)                 # 0.1 x 0.5 x 1.0 m
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)  # rigid bodies want applied scale
+    bpy.ops.rigidbody.object_add(type='ACTIVE')
+    d.rigid_body.mass = 0.5
+    d.rigid_body.collision_shape = 'BOX'
+    d.rigid_body.friction = 0.5
+    d.rigid_body.restitution = 0.1              # bounciness
+    dominoes.append(d)
+first = dominoes[0]
+first.rotation_euler.y = radians(12)            # tip the first one so it falls into the next
+first.location.z = 0.52
+
+# ---- a wall that collapses when a ball hits it
+bricks = []
+for row in range(5):
+    for col in range(6):
+        offset = 0.25 if row % 2 else 0.0         # stagger rows like real brickwork
+        bpy.ops.mesh.primitive_cube_add(location=(-3.0, -1.25 + col * 0.5 + offset, 0.15 + row * 0.3))
+        b = bpy.context.active_object
+        b.scale = (0.15, 0.24, 0.15)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        bpy.ops.rigidbody.object_add(type='ACTIVE')
+        b.rigid_body.mass = 2.0
+        bricks.append(b)
+start = {b.name: b.location.copy() for b in bricks}
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.4, location=(-8, 0.2, 0.7))
+ball = bpy.context.active_object
+bpy.ops.rigidbody.object_add(type='ACTIVE')
+ball.rigid_body.collision_shape = 'SPHERE'
+ball.rigid_body.mass = 40
+# give it a push: animate it for its first frames, then hand over to the simulation
+ball.rigid_body.kinematic = True                # "Animated": follows its keys
+ball.keyframe_insert("location", frame=1)
+ball.location.x = -5.6
+ball.keyframe_insert("location", frame=8)
+for fc in animdata_get_channelbag_for_assigned_slot(ball.animation_data).fcurves:
+    for k in fc.keyframe_points:
+        k.interpolation = 'LINEAR'            # full speed at the hand-over, no easing to a stop
+ball.rigid_body.keyframe_insert("kinematic", frame=8)
+ball.rigid_body.kinematic = False
+ball.rigid_body.keyframe_insert("kinematic", frame=9)
+
+world = scene.rigidbody_world
+world.substeps_per_frame = 10                   # more steps: more stable stacks and fast objects
+world.point_cache.frame_end = 120
+
+def run_to(frame):
+    for f in range(1, frame + 1):               # the simulation must be stepped in order
+        scene.frame_set(f)
+run_to(120)
+fallen = sum(1 for d in dominoes if abs(d.matrix_world.to_euler().y) > radians(45))
+moved = sum(1 for b in bricks if (b.matrix_world.translation - start[b.name]).length > 0.3)
+print(f"Dominoes fallen: {fallen} of {len(dominoes)}; bricks knocked more than 30 cm: {moved} of {len(bricks)}")
+print("Floor never moved:", tuple(floor.matrix_world.translation) == (0.0, 0.0, 0.0))
+
+# check: fallen == len(dominoes)
+# check: moved >= 8
+# check: tuple(floor.matrix_world.translation) == (0.0, 0.0, 0.0)
+```
+</Code>
+
+In a script, apply scale with `location=False, rotation=False` spelled out: Blender 5.3's `transform_apply` applies location too unless told not to, which would pile every domino onto the origin. In the viewport, <kbd>Ctrl</kbd>+<kbd>A</kbd> > Scale does only scale.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Objects explode apart on frame 1 | They start overlapping | Move them apart; check nothing is inside another |
+| Nothing moves | Playback didn't start at the cache's start frame, or bodies are Passive | Play from the first frame; set Active |
+| Objects fall through the floor | Floor is not a rigid body, or bodies are too fast and thin | Passive floor; more substeps; thicker floor |
+| Objects hover above the floor | Collision margin | Smaller margin |
+| A stack jitters and slides apart | Too few substeps or iterations | Substeps 10+, Solver Iterations 20+ |
+| A thrown object stops when released | Bezier keys ease to zero speed | Linear interpolation on its keys |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which rigid body type never moves on its own?', o:['Active','Passive','Kinematic','Soft'], a:1, w:'Passive bodies collide but stay still (unless animated).'},
+  {q:'Which setting controls how bouncy a body is?', o:['Friction','Mass','Bounciness (restitution)','Damping'], a:2, w:'Restitution is the share of speed kept after a bounce.'},
+  {q:'Which collision shape is exact but slowest?', o:['Box','Convex Hull','Mesh','Sphere'], a:2, w:'Mesh uses every face; use it sparingly, mostly for passive bodies.'},
+  {q:'Why do you apply scale before adding a rigid body?', o:['To make it heavier','So the simulation reads the real size and collisions are correct','To bake faster','It\'s required to render'], a:1, w:'Unapplied scale can distort collision shapes.'},
+  {q:'What makes a joint between two bodies snap under force?', o:['A Fixed constraint with Breakable on','Higher mass','More friction','Mesh shape'], a:0, w:'Breakable constraints break above their threshold.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A wrecking ball
+
+Hang a heavy ball on a chain that swings into the wall.
+
+<details>
+<summary>Show a solution</summary>
+
+Make 6 chain links (small capsules), Active, mass 1. Connect each pair with a **Point** constraint (Object > Rigid Body > Connect, type Point). Connect the top link to a passive anchor above. The ball (mass 200) connects to the bottom link with Point too. Rotate the whole chain back about 60° at frame 1 so gravity swings it. Raise Solver Iterations to 50 so the chain doesn't stretch.
+</details>
+
+### 2. A glued wall that breaks
+
+Make the bricks stick together until the ball hits them.
+
+<details>
+<summary>Show a solution</summary>
+
+Select all bricks, **Object > Rigid Body > Connect**, type **Fixed**, pivot **Center**, Connection Pattern **Chain by Distance** (it connects neighbours, not everything to one brick). In the constraints' settings turn on **Breakable**, threshold about 20. Too low and the wall collapses on its own; too high and the ball bounces off. Try values until a hit breaks a hole and the rest stands.
+</details>
+
+### 3. Bake to keys by script
+
+Write a script that bakes the dominoes' simulation to keyframes, so you can delete the physics and export them.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+scene = bpy.context.scene
+dominoes = [o for o in bpy.data.objects if o.name.startswith("Domino")]
+frames = range(1, 121)
+poses = {o.name: [] for o in dominoes}
+for f in frames:                                  # play the simulation once, recording every pose
+    scene.frame_set(f)
+    for o in dominoes:
+        poses[o.name].append(o.matrix_world.copy())
+for o in dominoes:
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.rigidbody.object_remove()             # the physics is no longer needed
+    o.rotation_mode = 'XYZ'
+    for f, m in zip(frames, poses[o.name]):
+        o.matrix_world = m
+        o.keyframe_insert("location", frame=f)
+        o.keyframe_insert("rotation_euler", frame=f)
+    o.select_set(False)
+```
+
+This does by hand what **Object > Rigid Body > Bake to Keyframes** does from the menu: record each frame's position and rotation, remove the rigid body, and key the recorded poses.
+</details>

@@ -55,4 +55,8 @@ export const VIDEOS = {
   'AB-GUTzSxhg': { title: 'NLA / Action Editor in Blender and how to use it', channel: 'Markom3D', handle: '@Markom3D', length: '', checked: '2026-12-24' },
   N_sfkS8Kr7o: { title: 'Blender Move Camera along Path and Track to Camera Target', channel: 'blenderian', handle: '@blenderian.3d', length: '', checked: '2026-12-24' },
   ZkqZRe9IXQ8: { title: '2D Blender Grease Pencil Basics: Start Animating In 10 Minutes', channel: 'Micah Buzan ANIMATION', handle: '@MicahBuzanANIMATION', length: '', checked: '2026-12-24' },
+  B58P5hnbdNU: { title: 'Rigid Body Physics for Beginners (Blender Tutorial)', channel: 'Nik Kottmann', handle: '@BlenderDaily', length: '', checked: '2026-12-24' },
+  i7TpkpyQZUc: { title: 'Blender Tutorial: Beginners Cloth Simulation', channel: 'Miguel Barroso', handle: '@miguelbarroso6', length: '', checked: '2026-12-24' },
+  FO3KqOgaiIU: { title: 'Blender Tutorial 15b - Basics of the new (GeoNodes) Hair System', channel: 'Alex Chamberlain', handle: '@zyzzxander', length: '', checked: '2026-12-24' },
+  _RKAL5zST84: { title: '[2.82] Blender Tutorial: Smoke and Fire Simulation With Mantaflow', channel: 'Olav3D Tutorials', handle: '@Olav3D', length: '', checked: '2026-12-24' },
 };

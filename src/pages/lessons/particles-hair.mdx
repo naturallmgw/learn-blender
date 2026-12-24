@@ -1,0 +1,234 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Particles and hair"
+scene: i
+module: i3
+meta: about 3 hours · after shot 9-2 · 5-question quiz · 3 exercises
+lede: "Particles let one object throw out hundreds of others: falling leaves, sparks, snow, debris. Hair curves grow strands from a surface: fur, hair, grass. You'll set up an emitter with forces and lifetime, render each particle as an object, then make fur with hair curves and shape it with the hair node assets that come with Blender, ready for combing and styling. The builds are falling leaves and a furry creature."
+video: FO3KqOgaiIU
+videoNote: "The basics of the current hair system, built on geometry nodes. This page adds emitter particles and a script that grows and frizzes fur."
+next:
+  href: lessons/fluids-smoke/
+  label: "Next: fire, smoke and liquids"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Many small things
+
+<Fig name="i3-particles" wide caption="Left: an emitter releases leaves over its first 60 frames; gravity, drag and a turbulence field move them until they land on the collision ground. Right: hair curves are strands with their roots on a surface, a few points each, thick at the root and thin at the tip." />
+
+## <span class="sec-tag">Step 1</span>An emitter
+
+Select a mesh, **Physics properties > Particles > +** (or Particle properties). Type **Emitter**.
+
+| Setting | What it does |
+|---|---|
+| **Number** | How many particles in total |
+| **Frame Start / End** | When they're born; spread over this range |
+| **Lifetime** | How many frames each lives (Lifetime Randomness varies it) |
+| **Emit From** | Faces, vertices or volume of the emitter |
+| **Velocity > Normal** | Speed away from the surface (0 to just drop) |
+| **Physics** | Newtonian (gravity, drag, Brownian drift), Boids (flocks), Fluid |
+| **Rotation** | Turn on for tumbling; Randomize and Angular Velocity |
+
+Particles react to **force fields** (Wind, Turbulence, Vortex; shot 9-2) and land on objects with a **Collision** modifier (with bounce and friction settings in that modifier).
+
+## <span class="sec-tag">Step 2</span>Rendering particles as objects
+
+By default particles render as halos (dots). Under **Render**:
+
+- **Render As: Object**, Instance Object = a leaf, a spark, a rock. Each particle shows a copy, scaled by **Scale** and **Scale Randomness**.
+- **Render As: Collection** picks randomly from a collection of objects: five leaf shapes, three rock sizes.
+- Turn off **Show Emitter** in the emitter's Object properties > Visibility > Instancing, so the emitting plane itself doesn't render.
+
+## <span class="sec-tag">Step 3</span>Hair curves
+
+Hair in current Blender is a **Curves** object: strands, each a short curve of a few points, attached to a surface mesh.
+
+1. Select the body, **Add > Curves > Empty Hair**. A Curves object is made, parented to the body and set to grow from its surface.
+2. Switch to **Sculpt Mode** on the hair: **Add** and **Density** brushes grow strands; **Comb**, **Snake Hook**, **Grow/Shrink**, **Puff**, **Smooth** and **Slide** style them.
+3. Or use **Add > Curves > Fur** for a ready-made fur setup with generator modifiers.
+
+The **hair node assets** are geometry-node modifiers that come with Blender (Add Modifier > **Hair**): **Generate Hair Curves** (thousands of strands at once), **Interpolate Hair Curves** (fill in between a few guide strands you combed), **Clump**, **Curl**, **Frizz**, **Trim**, **Smooth**, **Set Hair Curve Profile** (thickness from root to tip), and more. Stack them like modifiers. Scene 10 explains how they work inside.
+
+Material: **Principled Hair BSDF** (Cycles; EEVEE uses its own approximation), with melanin for natural colours, or a colour you choose.
+
+<Callout kind="game" title="Hair in games">
+Thousands of strands are too heavy for most games. The usual approach is **hair cards**: a few dozen textured strips with alpha, each showing a clump of hair. Make the strands in Blender, bake them onto card textures (shot 4-4), and place cards along the head. Unreal also supports strand hair (Groom assets, imported as Alembic) for high-end projects. For particles, games use their own systems: Unity's VFX Graph or Particle System, Unreal's Niagara.
+</Callout>
+
+## <span class="sec-tag">Step 4</span>Build it
+
+<Steps title="Leaves and a furry creature">
+
+1. Ground plane with a Collision modifier. A small leaf object off to the side.
+2. A 6 m "Canopy" plane at 6 m. Particles: 150, frames 1 to 60, lifetime 300, Normal 0, Drag 0.6, Brownian 0.6, Rotation random, Render As Object = Leaf.
+3. A Turbulence field near the middle. Play from frame 1.
+4. Creature: a sphere. Add > Curves > Empty Hair; in Sculpt Mode, Density brush to grow fur, Comb to style it. Or Add Modifier > Hair > Generate Hair Curves.
+5. Add Frizz Hair Curves for a wild look; Set Hair Curve Profile for thinner tips. Principled Hair BSDF material.
+
+</Steps>
+
+The script makes the leaves and plays 150 frames, then grows 3000 strands of fur from the sphere by code (the same data the Density brush makes), adds the bundled **Frizz Hair Curves** asset as a modifier, and checks the leaves landed, the roots sit on the surface, and Frizz moved the tips but not the roots:
+
+<Code file="leaves_and_fur.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, random
+from mathutils import Vector
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+scene.frame_start, scene.frame_end = 1, 150
+random.seed(7)
+
+# ---- part 1: falling leaves from an emitter
+bpy.ops.mesh.primitive_plane_add(size=20)
+ground = bpy.context.active_object
+ground.modifiers.new("Collision", 'COLLISION')            # particles land on it instead of falling through
+
+bpy.ops.mesh.primitive_plane_add(size=0.12, location=(0, 0, -5))
+leaf = bpy.context.active_object
+leaf.name = "Leaf"                                         # the object each particle shows as
+
+bpy.ops.mesh.primitive_plane_add(size=6, location=(0, 0, 6))
+canopy = bpy.context.active_object
+canopy.name = "Canopy"
+canopy.modifiers.new("Leaves", 'PARTICLE_SYSTEM')
+ps = canopy.particle_systems[0].settings
+ps.count = 150
+ps.frame_start, ps.frame_end = 1, 60                      # born over the first 60 frames
+ps.lifetime = 300                                          # live long enough to land and stay
+ps.emit_from = 'FACE'
+ps.normal_factor = 0.0                                     # no push away from the canopy: they just drop
+ps.drag_factor = 0.6                                       # air drag: leaves fall slowly
+ps.brownian_factor = 0.6                                   # random drifting
+ps.use_rotations, ps.rotation_factor_random = True, 1.0    # each leaf tumbles at its own angle
+ps.angular_velocity_mode, ps.angular_velocity_factor = 'RAND', 2.0
+ps.render_type, ps.instance_object = 'OBJECT', leaf
+ps.particle_size, ps.size_random = 1.0, 0.4
+canopy.show_instancer_for_render = False                   # render the leaves, not the emitter plane
+bpy.ops.object.effector_add(type='TURBULENCE', location=(0, 0, 3))
+gust = bpy.context.active_object
+gust.field.strength, gust.field.size = 3.0, 2.0
+
+for f in range(1, 151):
+    scene.frame_set(f)
+deps = bpy.context.evaluated_depsgraph_get()
+particles = canopy.evaluated_get(deps).particle_systems[0].particles
+born = [p for p in particles if p.alive_state in ('ALIVE', 'DYING')]
+on_ground = [p for p in born if p.location.z < 0.3]
+print(f"Leaves at frame 150: {len(born)} of {ps.count} alive, {len(on_ground)} resting on the ground, "
+      f"lowest at {min(p.location.z for p in born):.2f} m")
+
+# ---- part 2: a furry ball with hair curves
+bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(5, 0, 1.2))
+body = bpy.context.active_object
+body.name = "Creature"
+fur = bpy.data.hair_curves.new("Fur")
+STRANDS, POINTS, LENGTH = 3000, 5, 0.25
+fur.add_curves([POINTS] * STRANDS)                         # each strand: root, three middle points, tip
+for s in range(STRANDS):
+    n = Vector((random.gauss(0, 1), random.gauss(0, 1), random.gauss(0, 1))).normalized()   # a random direction
+    for i in range(POINTS):
+        t = i / (POINTS - 1)
+        droop = Vector((0, 0, -0.08 * t * t))               # tips sag a little under their own weight
+        p = fur.points[s * POINTS + i]
+        p.position = n * (1.0 + LENGTH * t) + droop      # in the creature's own space
+        p.radius = 0.004 * (1 - 0.8 * t)                 # thicker at the root, thin at the tip
+fur.surface = body                                         # hair knows what it grows from (needed for combing tools)
+hair_obj = bpy.data.objects.new("Fur", fur)
+scene.collection.objects.link(hair_obj)
+hair_obj.parent = body                                      # moves with the creature
+roots = [fur.points[s * POINTS].position.length for s in range(STRANDS)]
+tips = [(fur.points[s * POINTS + POINTS - 1].position).length for s in range(STRANDS)]
+print(f"Fur: {len(fur.curves)} strands; roots at {min(roots):.2f} to {max(roots):.2f}, tips about {sum(tips) / STRANDS:.2f} from the centre")
+# ---- the hair node assets: add Frizz from Blender's bundled library, as Add Modifier > Hair does
+import os
+assets = os.path.join(bpy.utils.system_resource('DATAFILES'), "assets", "nodes", "procedural_hair_node_assets.blend")
+with bpy.data.libraries.load(assets, link=False) as (src, dst):
+    dst.node_groups = ["Frizz Hair Curves"]
+frizz = hair_obj.modifiers.new("Frizz", 'NODES')
+frizz.node_group = bpy.data.node_groups["Frizz Hair Curves"]
+deps = bpy.context.evaluated_depsgraph_get()
+evaluated = hair_obj.evaluated_get(deps).data
+moved_tips = sum(1 for s in range(STRANDS)
+                 if (evaluated.points[s * POINTS + POINTS - 1].position - fur.points[s * POINTS + POINTS - 1].position).length > 0.005)
+root_shift = max((evaluated.points[s * POINTS].position - fur.points[s * POINTS].position).length for s in range(STRANDS))
+print(f"Frizz: {moved_tips} of {STRANDS} tips moved; roots moved at most {root_shift:.4f}")
+
+# check: len(born) == 150 and len(on_ground) >= 100 and min(p.location.z for p in born) > -0.05
+# check: len(fur.curves) == 3000 and abs(min(roots) - 1) < 1e-4 and abs(max(roots) - 1) < 1e-4
+# check: 1.2 < sum(tips) / STRANDS < 1.26 and hair_obj.parent == body and fur.surface == body
+# check: moved_tips > 2500 and root_shift < 1e-4
+```
+</Code>
+
+Making fur by code is for learning what a Curves object holds: curves, points with positions and radii, and a surface. In practice you grow and comb it with the sculpt brushes and the hair assets.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Particles fly off wildly or vanish | Strong force on light particles | Lower field strength; keep mass near 1 |
+| Particles fall through the ground | No Collision modifier on it | Add Collision |
+| The emitter plane shows in the render | Show Emitter on | Turn it off under Instancing |
+| All leaves face the same way | Rotation off | Rotation on, Randomize 1 |
+| Hair brush adds nothing | No surface set, or the surface UV map missing | Set the surface (Curves > Surface) and its UV map |
+| Hair renders as thick spaghetti | Radius too large | Set Hair Curve Profile, or lower the radius |
+| Changes don't update during playback | Particle cache | Go back to frame 1 |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What does a particle\'s Lifetime set?', o:['When it\'s born','How many frames it lives','How heavy it is','Its size'], a:1, w:'After its lifetime a particle dies and disappears.'},
+  {q:'How do you make each particle show as a leaf?', o:['Render As: Object, with the leaf as instance','Add a leaf material','Hair type','Brownian'], a:0, w:'Each particle draws a copy of the instance object.'},
+  {q:'What is a hair strand in a Curves object?', o:['A particle','A short curve of a few points from a root on the surface','A mesh edge','A texture'], a:1, w:'Strands are curves with point positions and radii.'},
+  {q:'Which hair asset fills in strands between a few guides?', o:['Frizz','Trim','Interpolate Hair Curves','Clump'], a:2, w:'Comb a few guides; Interpolate makes thousands that follow them.'},
+  {q:'How do games usually show hair?', o:['Full strands always','Hair cards: textured strips with alpha','Particles','Volume'], a:1, w:'Cards are cheap and look good from game distances.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Sparks
+
+Make sparks spraying from a grinder: short-lived, fast, bouncing.
+
+<details>
+<summary>Show a solution</summary>
+
+A small emitter at the contact point. Number 2000, frames 1 to 120 (continuous), Lifetime 15 with Randomness 0.5. Normal velocity 6, Random 2, with the emitter tilted so they spray one way. Ground has Collision with Bounce 0.5. Render As Object: a tiny stretched sphere with an orange Emission material (strength 20). Turn on Motion Blur in the render for streaks.
+</details>
+
+### 2. Grass
+
+Cover a field with grass using hair curves.
+
+<details>
+<summary>Show a solution</summary>
+
+Select the ground, Add > Curves > Empty Hair. Add Modifier > Hair > **Generate Hair Curves**: set Hair Length 0.15, Density about 2000 per square metre. Then **Frizz** (small), **Curl** off, and **Set Hair Curve Profile** with a thin tip. A green-to-yellow gradient along the strand (Curve Info's Intercept into a Color Ramp in the material) makes tips lighter. Paint a density vertex group to leave a path bare.
+</details>
+
+### 3. Count by age
+
+Write a script that, at the current frame, counts the leaves that are still falling and those already on the ground.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+canopy = bpy.data.objects["Canopy"]
+deps = bpy.context.evaluated_depsgraph_get()
+particles = canopy.evaluated_get(deps).particle_systems[0].particles
+alive = [p for p in particles if p.alive_state == 'ALIVE']
+landed = sum(1 for p in alive if p.location.z < 0.3)
+print(f"{len(alive)} alive: {len(alive) - landed} falling, {landed} landed")
+```
+
+Particles must be read from the evaluated object; `alive_state` is UNBORN, ALIVE, DYING or DEAD.
+</details>

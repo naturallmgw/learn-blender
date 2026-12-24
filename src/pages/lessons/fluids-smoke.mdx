@@ -1,0 +1,258 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Fire, smoke and liquids"
+scene: i
+module: i4
+meta: about 3 hours · after shot 9-3 · 5-question quiz · 3 exercises
+lede: "Blender's Mantaflow simulates gas and liquid in a grid of tiny boxes called voxels. You'll set up a domain, flow and effector objects, make smoke and fire, pour a liquid, choose a resolution that balances detail against baking time, bake in stages, and render fire with the Principled Volume shader. The builds are a campfire with smoke and a glass filling with water."
+video: _RKAL5zST84
+videoNote: "A clear Mantaflow fire and smoke walkthrough. It's from Blender 2.82, but the Fluid panels it uses are laid out the same way today."
+next:
+  href: lessons/geometry-nodes-basics/
+  label: "Next: Scene 10, geometry nodes"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Three roles
+
+<Fig name="i4-fluids" wide caption="Every fluid simulation has a Domain (the box the simulation lives in), at least one Flow (where smoke, fire or liquid comes from, or goes to) and optionally Effectors (objects it collides with or is guided by). Nothing escapes the domain, so make it just big enough." />
+
+## <span class="sec-tag">Step 1</span>The quick way
+
+**Object > Quick Effects > Quick Smoke** (or **Quick Liquid**) with an object selected: Blender makes a domain around it, sets the object as a flow and adds a volume material. It's the fastest way to see a simulation, and then you can open the settings it made.
+
+## <span class="sec-tag">Step 2</span>Domain, flow, effector
+
+Each object gets **Physics > Fluid** with a **Type**:
+
+- **Domain**: a box (usually a scaled cube). **Domain Type** Gas (smoke and fire) or Liquid. Its **Resolution Divisions** is the number of voxels along the longest side: 32 to 64 for quick tests, 128 to 256 for final shots. Doubling it makes the bake about eight times slower.
+- **Flow**: **Flow Type** Smoke, Fire, Fire + Smoke or Liquid; **Flow Behavior** Inflow (keeps adding), Geometry (fills its shape once, like a block of water dropped in) or Outflow (removes, like a drain). Fire needs **Fuel**; more fuel gives taller flames.
+- **Effector**: **Collision** (smoke flows around it, water splashes on it) or **Guide** (pushes the fluid along its motion). For a container, give the mesh real wall thickness (a Solidify modifier) so the fluid can't slip through; **Is Planar** is only for flat, open sheets like a single plane.
+
+## <span class="sec-tag">Step 3</span>Smoke and fire settings
+
+In the gas domain:
+
+- **Buoyancy Density** and **Heat**: how fast smoke rises. **Vorticity** adds swirls.
+- **Dissolve**: smoke fades over time instead of filling the box.
+- **Adaptive Domain**: simulates only the part of the box that has smoke, faster.
+- **Noise** (a separate bake): adds fine detail on top of a low-resolution simulation, cheaper than raising resolution.
+- **Fire**: **Reaction Speed** (how fast fuel burns), **Flame Smoke** (how much smoke the fire makes), **Temperature Maximum**.
+
+## <span class="sec-tag">Step 4</span>Liquids
+
+In a liquid domain:
+
+- Liquid is simulated as **particles** that a **Mesh** step turns into a surface. Turn on **Mesh** to render water; **Spray**, **Foam** and **Bubbles** add secondary particles.
+- **Time Scale** and **CFL** control steps; **Viscosity** (Diffusion panel) makes honey or lava; **Surface Tension** helps small droplets.
+- Water material: Principled BSDF with Transmission 1, Roughness 0, IOR 1.33.
+
+## <span class="sec-tag">Step 5</span>Baking
+
+Fluids must be baked to be useful. In the domain's **Cache** panel:
+
+- Set a **Directory** (relative `//name` puts it next to the .blend) and the frame range.
+- Type **Modular**: bake **Data** first (the main simulation; check it in the viewport), then **Noise** (gas) or **Mesh** (liquid). Change mesh settings and rebake only that step.
+- **Replay** simulates as you play, good for quick tests; **All** bakes every step in one go.
+- Bakes can take gigabytes. Free them when done experimenting.
+
+## <span class="sec-tag">Step 6</span>Rendering fire and smoke
+
+The gas domain writes grids the shader can read: **density** (smoke), **flame**, **temperature** and **color**. A Quick Smoke material, or a **Principled Volume** with:
+
+- **Density** 5 to 20 for thick smoke; colour grey-blue.
+- **Blackbody Intensity** 1: colours the flame grid by temperature, from red to bright yellow. Raise **Emission** for brighter fire.
+
+Cycles renders volumes most accurately; EEVEE's volumes are fast and good for previews (raise Volumes > **Resolution** and **Steps** in the render settings for detail).
+
+<Callout kind="game" title="Fire and water in games">
+Simulations don't run in game engines as they do in Blender. Games use particle effects (Niagara, VFX Graph) with flipbooks: you can render a baked fire or smoke simulation to a sprite sheet of frames and play it on a camera-facing card. For water, games use shaders on planes. Unreal can also import OpenVDB volumes (heterogeneous volumes) for high-end cinematics.
+</Callout>
+
+## <span class="sec-tag">Step 7</span>Build it
+
+<Steps title="A campfire and a glass of water">
+
+1. Campfire: a small cylinder for the logs (Flow, Fire + Smoke, Inflow, Fuel 1.2) inside a cube domain 2 × 2 × 3.2 m (Gas, Resolution 64, Adaptive, Noise).
+2. Material: Principled Volume, Density 5, Blackbody Intensity 1. Bake Data, then Noise. Render in Cycles.
+3. Glass: a cylinder with the top face deleted and a Solidify modifier for thick walls. Effector, Collision.
+4. Tap: a small sphere above it, Flow Liquid, Inflow, initial velocity (0, 0, −1.5).
+5. Liquid domain around both: Resolution 96, Mesh on. Bake Data, then Mesh. Water material.
+
+</Steps>
+
+The script sets up both scenes with every role and setting from the steps, and checks them:
+
+<Code file="campfire_and_glass.py" on="Text Editor > Run Script, in a new General file, then Bake each domain">
+```python
+import bpy
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+scene.frame_start, scene.frame_end = 1, 120
+
+def box(name, size, location, scale=(1, 1, 1)):
+    bpy.ops.mesh.primitive_cube_add(size=size, location=location)
+    obj = bpy.context.active_object
+    obj.name, obj.scale = name, scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return obj
+
+def volume_material(name, density, blackbody):
+    mat = bpy.data.materials.new(name)
+    nt = mat.node_tree
+    nt.nodes.remove(nt.nodes["Principled BSDF"])
+    vol = nt.nodes.new("ShaderNodeVolumePrincipled")
+    vol.inputs["Density"].default_value = density
+    vol.inputs["Blackbody Intensity"].default_value = blackbody   # flame grid -> fire colours by temperature
+    nt.links.new(vol.outputs["Volume"], nt.nodes["Material Output"].inputs["Volume"])
+    return mat
+
+# ---- the objects first
+smoke_domain = box("SmokeDomain", 2, (0, 0, 1.6), (1.0, 1.0, 1.6))   # the box the simulation happens in
+smoke_domain.data.materials.append(volume_material("FireSmoke", 5.0, 1.0))
+bpy.ops.mesh.primitive_cylinder_add(radius=0.3, depth=0.1, location=(0, 0, 0.25))
+logs = bpy.context.active_object
+logs.name = "FireSource"
+
+liquid_domain = box("LiquidDomain", 1, (5, 0, 0.5))
+water = bpy.data.materials.new("Water")
+bsdf = water.node_tree.nodes["Principled BSDF"]
+bsdf.inputs["Transmission Weight"].default_value = 1.0
+bsdf.inputs["Roughness"].default_value = 0.0
+bsdf.inputs["IOR"].default_value = 1.33
+liquid_domain.data.materials.append(water)
+bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.15, depth=0.3, location=(5, 0, 0.16))
+glass = bpy.context.active_object
+glass.name = "Glass"
+bpy.ops.object.mode_set(mode='EDIT')            # open the top: delete the top face
+bpy.ops.mesh.select_all(action='DESELECT')
+bpy.ops.object.mode_set(mode='OBJECT')
+max(glass.data.polygons, key=lambda p: p.center.z).select = True
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.delete(type='FACE')
+bpy.ops.object.mode_set(mode='OBJECT')
+glass.modifiers.new("Walls", 'SOLIDIFY').thickness = 0.012   # real wall thickness, so it holds water
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.03, location=(5, 0, 0.85))
+tap = bpy.context.active_object
+tap.name = "Tap"
+
+# ---- then the fluid roles: one Fluid modifier each, as DOMAIN, FLOW or EFFECTOR
+def fluid(obj, kind):
+    mod = obj.modifiers.new("Fluid", 'FLUID')
+    mod.fluid_type = kind
+    return mod
+
+ds = fluid(smoke_domain, 'DOMAIN').domain_settings
+ds.domain_type = 'GAS'
+ds.resolution_max = 64                         # voxels along the longest side: 64 to preview, 128+ for final
+ds.use_adaptive_domain = True                  # only simulate the part of the box that has smoke
+ds.use_noise = True                            # extra fine detail on top, baked as a second step
+ds.cache_directory = "//campfire_cache"        # next to the .blend file
+ds.cache_type = 'MODULAR'                      # bake the base sim, then noise, separately
+ds.cache_frame_end = 120
+
+fs = fluid(logs, 'FLOW').flow_settings
+fs.flow_type = 'BOTH'                          # fire and smoke
+fs.flow_behavior = 'INFLOW'                    # keeps adding while the sim runs
+fs.fuel_amount = 1.2                           # more fuel: taller flames
+
+ld = fluid(liquid_domain, 'DOMAIN').domain_settings
+ld.domain_type = 'LIQUID'
+ld.resolution_max = 96
+ld.use_mesh = True                             # build a surface mesh from the particles (to render water)
+ld.cache_directory = "//glass_cache"
+ld.cache_type = 'MODULAR'
+
+gl = fluid(glass, 'EFFECTOR').effector_settings
+gl.effector_type = 'COLLISION'
+gl.use_plane_init = False                       # Is Planar off: walls with real thickness, not a flat sheet
+gl.surface_distance = 0.01
+
+tf = fluid(tap, 'FLOW').flow_settings
+tf.flow_type = 'LIQUID'
+tf.flow_behavior = 'INFLOW'
+tf.use_initial_velocity = True
+tf.velocity_coord = (0, 0, -1.5)                # a stream pouring down
+
+roles = {o.name: o.modifiers["Fluid"].fluid_type for o in bpy.data.objects if "Fluid" in o.modifiers}
+print("Fluid roles:", roles)
+print("Glass faces (open top, 32 sides + bottom):", len(glass.data.polygons))
+print(f"Grids: smoke {ds.resolution_max}, liquid {ld.resolution_max} voxels on the long side")
+# Bake in Blender: select each domain, Physics > Fluid > Cache > Bake Data (then Bake Noise / Bake Mesh)
+
+# check: roles == {"SmokeDomain": "DOMAIN", "FireSource": "FLOW", "LiquidDomain": "DOMAIN", "Glass": "EFFECTOR", "Tap": "FLOW"}
+# check: ds.domain_type == 'GAS' and fs.flow_type == 'BOTH' and ld.domain_type == 'LIQUID' and ld.use_mesh
+# check: len(glass.data.polygons) == 33 and smoke_domain.data.materials[0].node_tree.nodes.get("Principled Volume")
+```
+</Code>
+
+Unlike the other scripts in this course, this one is checked for its setup only. The Blender build that checks these pages runs without a working Mantaflow solver, so the bake itself wasn't run here. In Blender, press **Bake Data** on each domain and play.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Nothing appears on play | Cache type needs a bake, or the flow is outside the domain | Bake Data, or use Replay; move the flow inside |
+| Smoke is cut off by an invisible wall | The domain's edge | Make the domain bigger; or turn on Adaptive Domain |
+| Smoke looks blocky | Low resolution | Raise Resolution, or add Noise |
+| Water leaks through the glass | Walls too thin for the voxel size | Thicker walls, higher resolution |
+| Water renders as dots or nothing | Mesh not baked | Turn on Mesh and Bake Mesh |
+| Fire renders grey | No Blackbody | Blackbody Intensity 1 in Principled Volume |
+| Bake fills the disk | High resolution, long range | Lower resolution for tests; free old bakes |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What is the domain?', o:['The object that makes smoke','The box the simulation happens in','A collision object','The render engine'], a:1, w:'Nothing in the simulation leaves the domain.'},
+  {q:'Which flow behaviour keeps adding fluid while the simulation runs?', o:['Geometry','Inflow','Outflow','Guide'], a:1, w:'Geometry adds once; Outflow removes.'},
+  {q:'What happens to bake time if you double the resolution?', o:['It halves','It roughly doubles','It goes up about eight times','Nothing'], a:2, w:'Voxels grow in all three directions.'},
+  {q:'What must be on for a liquid to render as water?', o:['Noise','Mesh','Adaptive Domain','Vorticity'], a:1, w:'Mesh turns liquid particles into a surface.'},
+  {q:'Which shader setting colours fire by temperature?', o:['Anisotropy','Blackbody Intensity','Absorption','IOR'], a:1, w:'Blackbody reads the flame grid and maps it to fire colours.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A candle
+
+Make a small, calm candle flame.
+
+<details>
+<summary>Show a solution</summary>
+
+A tiny flow object at the wick: Fire only, Inflow, Fuel 0.8, low Flame Smoke. A small domain (10 × 10 × 25 cm), Resolution 96, Vorticity 0 to keep it calm, low Buoyancy Heat so it rises gently. Principled Volume with Blackbody 1 and Emission strength 5 to 10, and no smoke density. Add a point light inside the flame (warm colour, 2700 K) so it lights the candle wax.
+</details>
+
+### 2. Smoke around an object
+
+Make smoke flow from the left and wrap around a statue.
+
+<details>
+<summary>Show a solution</summary>
+
+A long domain. A flat Flow plane at the left, Smoke, Inflow, with **Initial Velocity** (2, 0, 0) and Buoyancy Density near 0 so smoke travels sideways rather than rising. The statue gets **Effector**, Collision. Dissolve on so the smoke fades as it leaves. Resolution 128 plus Noise for detail at the edges.
+</details>
+
+### 3. Report a domain by script
+
+Write a script that prints, for every fluid domain in the scene, its type, resolution, cache directory and whether its data is already baked.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+for obj in bpy.data.objects:
+    mod = obj.modifiers.get("Fluid")
+    if mod and mod.fluid_type == 'DOMAIN':
+        d = mod.domain_settings
+        print(f"{obj.name}: {d.domain_type}, {d.resolution_max} voxels, "
+              f"cache {bpy.path.abspath(d.cache_directory)}, baked: {d.has_cache_baked_data}")
+```
+
+`bpy.path.abspath` turns the `//` relative path into a full one; `has_cache_baked_data` is True once Bake Data has finished.
+</details>
