@@ -1,0 +1,204 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Cameras and composition"
+scene: f
+module: f2
+meta: about 2 hours · after shot 6-1 · 5-question quiz · 3 exercises
+lede: "The camera decides what the viewer sees and how it feels. You'll learn the camera object and how to aim it, focal length and sensor size, depth of field with a focus object and f-stop, the composition guides and the rule of thirds, the Track To constraint that keeps a camera on target, and switching between several cameras with timeline markers. The build is a product shot with depth of field from three camera angles."
+video: Hpomq8b-YJM
+videoNote: "Framing, lenses and composition with Blender cameras. This page adds depth of field, Track To and camera switching with markers."
+next:
+  href: lessons/eevee/
+  label: "Next: EEVEE"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Lens and focus
+
+<Fig name="f2-camera" wide caption="Left: a short focal length sees a wide angle; a long one sees a narrow slice, flattening depth and making the subject look closer. Right: depth of field. Only a zone around the focus distance is sharp; a low f-stop narrows that zone and blurs the background." />
+
+## <span class="sec-tag">Step 1</span>Placing the camera
+
+- <kbd>Numpad 0</kbd> looks through the active camera. <kbd>Ctrl</kbd>+<kbd>Numpad 0</kbd> makes the selected camera active.
+- **Aim it by flying**: look through the camera, open the sidebar (<kbd>N</kbd>) > View and tick **Lock Camera to View**; now navigating the viewport moves the camera. Untick when done so you don't nudge it.
+- <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Numpad 0</kbd> snaps the active camera to your current view.
+- **Output Properties > Format** sets the frame's shape: 1920 × 1080 for 16:9, 1080 × 1080 square, 1080 × 1920 for phone video.
+
+## <span class="sec-tag">Step 2</span>Focal length
+
+In **Camera Properties** (the green camera icon): **Focal Length** in millimetres, measured against the **Sensor** width (36 mm, a full-frame camera, by default).
+
+| Lens | Feels like | Use for |
+|---|---|---|
+| 14 to 24 mm | Very wide, stretched edges | Interiors, dramatic low angles |
+| 35 mm | Natural, a little wide | Environments, establishing shots |
+| 50 mm | Close to human vision | General use |
+| 85 to 135 mm | Flat, compressed, flattering | Portraits, products, close-ups |
+
+A wide lens close up and a long lens far away can frame the subject the same size, but they look completely different: the long lens flattens the face and shrinks the background, which is why product and portrait shots use 85 mm and above.
+
+## <span class="sec-tag">Step 3</span>Depth of field
+
+Under **Depth of Field**, tick it on, then:
+
+- **Focus on Object**: pick an object (an Empty is handy) and focus follows it. Or set a **Focus Distance** in metres; turn on **Limits** in the camera's display settings to see the focus point in the viewport.
+- **F-Stop**: lower means a thinner sharp zone and more blur. f/1.4 to f/2.8 for a soft background; f/8 and above for nearly everything sharp. Blur also grows with longer lenses and closer subjects.
+- **Blades** and **Rotation** shape the bokeh (out-of-focus highlights) into polygons.
+
+## <span class="sec-tag">Step 4</span>Composition
+
+In the camera's **Viewport Display > Composition Guides**: **Thirds**, **Golden** ratios, **Center**, **Diagonal** lines. With **Thirds**, put the subject (or its eyes) on a line or a crossing rather than dead centre, leave space in the direction it faces or moves, and keep the horizon on a third line. **Passepartout** darkens everything outside the frame so you judge only what's in shot.
+
+## <span class="sec-tag">Step 5</span>Track To and several cameras
+
+- **Track To** constraint (Object Constraints): set a **Target**, **Track Axis** −Z and **Up** Y, and the camera aims at the target wherever you move it. Ideal for orbits and turntables (shot 6-5).
+- **Several cameras**: add more, name them by purpose (`Cam_Wide`, `Cam_Hero`). Only one is active at a time.
+- **Switching with markers**: in the Timeline, add a marker (<kbd>M</kbd>) at a frame, select a camera, and **Marker > Bind Camera to Markers** (<kbd>Ctrl</kbd>+<kbd>B</kbd>). From that frame on, that camera is active, so one animation renders as a cut between angles.
+
+<Callout kind="game" title="Game cameras">
+Cameras export through FBX with their focal length, and Unity and Unreal both import them, but game cameras are usually built in the engine (Cinemachine in Unity, Camera Actors and Sequencer in Unreal). The composition rules are the same; the lens numbers carry over too: Unity's Physical Camera and Unreal's Cine Camera use focal length and sensor size.
+</Callout>
+
+## <span class="sec-tag">Step 6</span>Build it: a product shot
+
+<Steps title="Three angles with depth of field">
+
+1. A bottle on a round plinth, an Empty named `Focus` at the bottle's label height.
+2. Three cameras, each with a **Track To** on `Focus` and **Depth of Field** focused on it: `Cam_Wide` (35 mm, f/5.6) showing the setting, `Cam_Hero` (85 mm, f/2.0) low and close, `Cam_Top` (50 mm, f/4) looking down.
+3. Markers at frames 1, 40 and 80, each bound to one camera. Scrub the timeline: the view cuts between them.
+4. Light it with the studio setup from shot 6-1, a darker background, and render each angle.
+
+</Steps>
+
+The script builds the cameras with a helper function, binds them to markers, and checks that the right camera is active at each frame, that each one aims exactly at the focus target, and how wide each lens sees:
+
+<Code file="product_cameras.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians, degrees, atan
+from mathutils import Vector
+
+scene = bpy.context.scene
+for name in ("Cube", "Camera"):
+    bpy.data.objects.remove(bpy.data.objects[name])
+
+# ---- the product: a bottle on a plinth
+bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.05, depth=0.22, location=(0, 0, 0.11))
+bottle = bpy.context.active_object; bottle.name = "Bottle"
+bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.4, depth=0.05, location=(0, 0, -0.025))
+target = bpy.data.objects.new("Focus", None)   # an Empty the cameras look at and focus on
+target.location = (0, 0, 0.12)
+scene.collection.objects.link(target)
+
+def camera(name, loc, lens, fstop):
+    cam = bpy.data.objects.new(name, bpy.data.cameras.new(name))
+    scene.collection.objects.link(cam)
+    cam.location = loc
+    cam.data.lens = lens                       # focal length in mm (36 mm sensor by default)
+    look = cam.constraints.new('TRACK_TO')     # always aim at the target
+    look.target = target
+    look.track_axis, look.up_axis = 'TRACK_NEGATIVE_Z', 'UP_Y'
+    dof = cam.data.dof
+    dof.use_dof = True
+    dof.focus_object = target                  # focus follows the bottle
+    dof.aperture_fstop = fstop                 # lower f-stop = blurrier background
+    return cam
+
+wide = camera("Cam_Wide", (0.9, -1.2, 0.6), lens=35, fstop=5.6)
+hero = camera("Cam_Hero", (0.0, -0.9, 0.25), lens=85, fstop=2.0)
+top = camera("Cam_Top", (0.3, -0.3, 0.9), lens=50, fstop=4.0)
+
+# ---- switch cameras with timeline markers (Ctrl+B in the timeline binds the active camera)
+for frame, cam in ((1, wide), (40, hero), (80, top)):
+    m = scene.timeline_markers.new(f"F_{frame:02d}", frame=frame)
+    m.camera = cam
+scene.frame_start, scene.frame_end = 1, 120
+used = []
+for f in (1, 50, 100):
+    scene.frame_set(f)
+    used.append(scene.camera.name)
+
+bpy.context.view_layer.update()
+def aims_at(cam, point):
+    forward = cam.matrix_world.to_quaternion() @ Vector((0, 0, -1))
+    to_point = (point - cam.matrix_world.translation).normalized()
+    return forward.dot(to_point)
+fov = {c.name: round(degrees(2 * atan(18 / c.data.lens))) for c in (wide, hero, top)}  # horizontal, 36 mm sensor
+print("Camera by frame 1, 50, 100:", used)
+print("Horizontal field of view:", fov)
+print(f"Hero camera aims at the bottle: {aims_at(hero, target.location):.4f} (1.0 = dead centre)")
+# check: used == ["Cam_Wide", "Cam_Hero", "Cam_Top"]
+# check: all(aims_at(c, target.location) > 0.999 for c in (wide, hero, top))
+# check: fov["Cam_Wide"] > fov["Cam_Top"] > fov["Cam_Hero"]
+```
+</Code>
+
+The field of view comes from the lens and sensor: twice the angle whose tangent is half the sensor width over the focal length. On the 36 mm sensor, 35 mm sees 54°, 50 mm 40° and 85 mm 24° across.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Numpad 0 shows the wrong view | Another camera is active | Select the camera, Ctrl+Numpad 0 |
+| The camera moves when you navigate | Lock Camera to View is on | Untick it in the sidebar's View tab |
+| Everything is blurry | Focus on the wrong spot | Focus Object set; check the distance with Limits |
+| No blur at all | Depth of Field off, or f-stop high | Tick DOF; lower the f-stop |
+| Track To flips the camera upside down | Wrong axes | Track Axis −Z, Up Axis Y |
+| Markers don't switch cameras | Cameras not bound | Select camera, select marker, Ctrl+B |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which focal length gives the widest view?', o:['24 mm','50 mm','85 mm','135 mm'], a:0, w:'Shorter focal length = wider angle.'},
+  {q:'You want a creamy blurred background. Which f-stop?', o:['f/16','f/8','f/2','It doesn\'t matter'], a:2, w:'Lower f-stop = thinner sharp zone.'},
+  {q:'What does the Track To constraint do for a camera?', o:['Animates it along a path','Keeps it aimed at a target','Switches cameras','Adds depth of field'], a:1, w:'It rotates the camera to point at the target.'},
+  {q:'How do you cut between cameras in one animation?', o:['Duplicate the scene','Bind cameras to timeline markers','Use Track To','Render twice'], a:1, w:'Each marker makes its bound camera active from that frame.'},
+  {q:'The rule of thirds suggests placing the subject:', o:['Exactly in the centre','On the third lines or their crossings','In a corner','Outside the frame'], a:1, w:'Off-centre placement on the thirds usually feels more balanced and alive.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. The dolly zoom
+
+Make the famous "Vertigo" effect: the subject stays the same size while the background seems to rush away.
+
+<details>
+<summary>Show a solution</summary>
+
+Over 60 frames, keyframe the camera moving backwards along its view (say from 2 m to 8 m from the subject) and, at the same time, the Focal Length from 24 mm to 96 mm (four times longer for four times the distance), with Track To keeping it aimed. The subject stays the same size because distance and focal length scale together, while the background compresses. Use Linear interpolation (shot 8-2) so they stay in step.
+</details>
+
+### 2. Focus pull
+
+Start focused on a cup in the foreground, then shift focus to a person in the background over one second.
+
+<details>
+<summary>Show a solution</summary>
+
+Set f/2 or lower. Either keyframe **Focus Distance** from the cup's distance to the person's (enable Limits to see it), or focus on an Empty and keyframe the Empty moving from the cup to the person. The Empty method is easier to aim: snap it to each object with Shift+S > Selection to Cursor tricks, and use an ease-in/ease-out curve so the pull feels like a camera operator's.
+</details>
+
+### 3. Report every camera
+
+Write a script that prints each camera's name, focal length, field of view and whether depth of field is on.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+from math import atan, degrees
+for obj in bpy.data.objects:
+    if obj.type == 'CAMERA':
+        cam = obj.data
+        fov = degrees(2 * atan(cam.sensor_width / 2 / cam.lens))
+        dof = f"f/{cam.dof.aperture_fstop}" if cam.dof.use_dof else "off"
+        print(f"{obj.name}: {cam.lens:.0f} mm, {fov:.0f}° wide, DOF {dof}")
+```
+
+`cam.angle` gives the field of view in radians directly too; working it out shows where the number comes from.
+</details>

@@ -1,0 +1,225 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Compositing and render passes"
+scene: f
+module: f6
+meta: about 3 hours · after shot 6-5 · 5-question quiz · 3 exercises
+lede: "The Compositor finishes a render without rendering it again: glow, colour grading, depth fog, and layering separately rendered parts together. You'll learn view layers and render passes, how the Compositor works in Blender 5, the Glare node for bloom, colour correction, Alpha Over for combining layers, Cryptomatte for picking out objects, depth fog from the Mist pass, and the Video Sequencer at a glance. The build is a finished shot with glow, a colour grade and a separately rendered background."
+video: xwSxy0OY9bk
+videoNote: "Multi-pass compositing in Blender 5.0, from passes to a finished image. This page adds view layers, Glare and a script that builds the node graph."
+next:
+  href: lessons/armatures/
+  label: "Next scene: armatures and bones"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+import Nodes from '../../components/Nodes.astro';
+
+## <span class="sec-tag">The picture</span>Render parts, assemble later
+
+<Fig name="f6-compositor" wide caption="Two view layers render the hero and the background separately in one render. Each layer can also output passes (pieces of the lighting, depth, object IDs). The Compositor combines them: grade the background, lay the hero on top, add glow, and send the result to the Group Output." />
+
+## <span class="sec-tag">Step 1</span>View layers and passes
+
+- **View layers** (top right of the window, next to the scene name): each renders the same scene with a different set of collections. In the Outliner, per view layer, **exclude** a collection (the checkbox) or make it a **Holdout** (it renders as a transparent hole, so the hero is cut out where the background passes in front).
+- **Passes** (View Layer Properties > Passes): besides **Combined** (the normal image), Cycles can output **Diffuse**, **Glossy**, **Transmission**, **Emission**, **Mist**, **Normal**, **Ambient Occlusion**, **Shadow Catcher**, **Cryptomatte** and more. Each appears as a socket on the Render Layers node.
+- **Film > Transparent** gives the layers an alpha channel, so they can go on top of other images.
+
+## <span class="sec-tag">Step 2</span>The Compositor in Blender 5
+
+Open the **Compositing** workspace and click **New**. In Blender 5 the compositor is a **node group** the scene uses: the **Render Layers** node brings in a view layer and its passes, and the group's **Group Output** is the final picture (it replaces the old Composite node). A **Viewer** node shows any point in the graph as the backdrop. The compositor runs on the graphics card; after the first render, changes update quickly without rendering again.
+
+<Nodes name="Finish" graph="Compositor" rows={[
+  ['in:Render Layers|str:BackgroundLayer|col:Image', 'col:Color Balance|col:a little warmer', 'col:Alpha Over|col:background', 'conv:Glare|str:Bloom, Threshold 1', 'out:Group Output|col:Image'],
+  ['in:Render Layers|str:HeroLayer|col:Image + Alpha', '~', 'col:Alpha Over|col:hero on top'],
+]} note="Both rows meet in the one Alpha Over: background in the first image input, hero in the second." />
+
+## <span class="sec-tag">Step 3</span>The main nodes
+
+| Node | Does |
+|---|---|
+| **Glare** | Glow around bright pixels: **Bloom** (soft, like EEVEE's old bloom), **Fog Glow**, **Streaks** (star filter), **Ghosts** (lens flares). **Threshold** sets how bright a pixel must be |
+| **Color Balance** | Lift, Gamma, Gain (or Offset, Power, Slope) to grade shadows, midtones and highlights |
+| **Curves / Hue Saturation Value / Exposure** | Further grading |
+| **Alpha Over** | Puts an image with alpha on top of another |
+| **Mix** (Color) | Blends two images by a factor or a mask |
+| **Cryptomatte** | Click objects or materials in the picture to make a mask for them, no extra setup in the scene |
+| **Lens Distortion**, **Blur**, **Defocus**, **Denoise** | Camera effects and clean-up |
+| **File Output** | Saves passes to separate files as it renders |
+
+## <span class="sec-tag">Step 4</span>Depth fog with the Mist pass
+
+Turn on **Mist** in View Layer > Passes, then set its range in **World Properties > Mist Pass** (Start and Depth, in metres; show it in the viewport with the camera's Mist display). The pass is 0 near the camera and 1 far away. In the compositor, **Mix** the image with a fog colour, using Mist as the factor (through a Color Ramp or Map Range to shape it): distant things fade into haze, without any volume rendering.
+
+## <span class="sec-tag">Step 5</span>The Video Sequencer at a glance
+
+The **Video Editing** workspace is a simple editor for cutting shots together, adding sound, titles (Text strips), fades and colour strips, and encoding the result (shot 6-5). For a short film: render each shot as an image sequence, bring them all in as strips, trim and order them, add music, and render the finished video.
+
+<Callout kind="game" title="Compositing in games">
+Game engines do the same thing every frame as **post-processing**: bloom, colour grading with look-up tables, depth fog, vignettes. Unity's Volume framework and Unreal's Post Process Volume have the same controls as the Compositor. Grading a render in Blender is good practice for grading a game.
+</Callout>
+
+## <span class="sec-tag">Step 6</span>Build it: a finished shot
+
+<Steps title="Glow, grade and a separate background">
+
+1. Two collections: **Hero** (a glowing orb with Emission 25 on a pedestal) and **Background** (a floor and a wall).
+2. Two view layers: **HeroLayer** with Background set to **Holdout**, **BackgroundLayer** with Hero **excluded**. Film > Transparent. Mist pass on HeroLayer.
+3. Compositor: Render Layers (BackgroundLayer) → Color Balance → Alpha Over (first input); Render Layers (HeroLayer) → Alpha Over (second input) → Glare (Bloom, Threshold 1) → Group Output.
+4. Render (F12). Tweak the grade and the glow in the compositor with the render on screen: no re-render needed.
+5. Bonus: a Mix with a dusty blue fog colour by the Mist pass for depth.
+
+</Steps>
+
+The script builds the collections, view layers and compositor graph. The compositor needs a graphics card, so the script renders each view layer with compositing switched off and checks what each contains; press **F12** in Blender for the finished image:
+
+<Code file="finish_shot.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+import numpy as np
+from math import radians
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+
+# ---- two collections: the hero (a glowing orb and a pedestal) and the background (a wall and floor)
+hero = bpy.data.collections.new("Hero"); scene.collection.children.link(hero)
+back = bpy.data.collections.new("Background"); scene.collection.children.link(back)
+def add(op, coll, **kw):
+    op(**kw)
+    o = bpy.context.active_object
+    for c in o.users_collection:
+        c.objects.unlink(o)
+    coll.objects.link(o)
+    return o
+orb = add(bpy.ops.mesh.primitive_uv_sphere_add, hero, radius=0.4, location=(0, 0, 1.2))
+glow = bpy.data.materials.new("M_Glow")
+b = glow.node_tree.nodes["Principled BSDF"]
+b.inputs["Emission Color"].default_value = (0.3, 0.6, 1.0, 1)
+b.inputs["Emission Strength"].default_value = 25
+orb.data.materials.append(glow)
+add(bpy.ops.mesh.primitive_cylinder_add, hero, radius=0.3, depth=0.8, location=(0, 0, 0.4))
+add(bpy.ops.mesh.primitive_plane_add, back, size=12)
+add(bpy.ops.mesh.primitive_plane_add, back, size=12, location=(0, 4, 3), rotation=(radians(90), 0, 0))
+scene.camera.location, scene.camera.rotation_euler = (0, -5, 1.3), (radians(88), 0, 0)
+
+# ---- view layers: render the hero and the background separately, in one render
+hero_layer = scene.view_layers[0]
+hero_layer.name = "HeroLayer"
+back_layer = scene.view_layers.new("BackgroundLayer")
+hero_layer.layer_collection.children["Background"].holdout = True   # cuts the hero's silhouette out cleanly
+back_layer.layer_collection.children["Hero"].exclude = True
+hero_layer.use_pass_mist = True                                     # a depth-based pass for fog
+scene.render.film_transparent = True                                # the hero layer gets an alpha channel
+
+# ---- the compositor: a node group that the scene uses (Blender 5)
+comp = bpy.data.node_groups.new("Finish", 'CompositorNodeTree')
+comp.interface.new_socket("Image", in_out='OUTPUT', socket_type='NodeSocketColor')
+scene.compositing_node_group = comp
+N, L = comp.nodes, comp.links
+hero_rl = N.new("CompositorNodeRLayers"); hero_rl.layer = "HeroLayer"
+back_rl = N.new("CompositorNodeRLayers"); back_rl.layer = "BackgroundLayer"
+grade = N.new("CompositorNodeColorBalance")                         # warm the background a little
+grade.inputs["Factor"].default_value = 1.0
+over = N.new("CompositorNodeAlphaOver")                             # hero on top of background
+glare = N.new("CompositorNodeGlare")
+glare.inputs["Type"].default_value = 'Bloom'
+glare.inputs["Threshold"].default_value = 1.0                       # only very bright pixels glow
+glare.inputs["Strength"].default_value = 1.0
+out = N.new("NodeGroupOutput")
+L.new(back_rl.outputs["Image"], grade.inputs["Image"])
+L.new(grade.outputs["Image"], over.inputs[0])
+L.new(hero_rl.outputs["Image"], over.inputs[1])
+L.new(over.outputs["Image"], glare.inputs["Image"])
+L.new(glare.outputs["Image"], out.inputs["Image"])
+
+bpy.ops.object.light_add(type='AREA', location=(2, -2, 3), rotation=(radians(40), 0, radians(40)))
+bpy.context.active_object.data.energy = 300
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 16
+W, H = 80, 60
+scene.render.resolution_x, scene.render.resolution_y = W, H
+# The compositor runs on the graphics card, so this script checks the graph and the view layers
+# with compositing switched off; press F12 in Blender to see the finished, glowing result.
+scene.render.use_compositing = False
+scene.render.image_settings.color_mode = 'RGBA'
+results = {}
+for layer in scene.view_layers:
+    for vl in scene.view_layers:
+        vl.use = (vl == layer)                                       # render one layer at a time
+    scene.render.filepath = f"/tmp/layer_{layer.name}.png"
+    bpy.ops.render.render(write_still=True)
+    results[layer.name] = np.array(bpy.data.images.load(scene.render.filepath, check_existing=False).pixels[:]).reshape(H, W, 4)
+for vl in scene.view_layers:
+    vl.use = True
+hero_alpha = results["HeroLayer"][..., 3]
+back_alpha = results["BackgroundLayer"][..., 3]
+chain = []
+node = out
+while node.inputs and node.inputs[0].links:
+    node = node.inputs[0].links[0].from_node
+    chain.append(node.bl_label)
+print("Compositor, from the output back:", " <- ".join(chain))
+print(f"Hero layer covers {(hero_alpha > 0.5).mean():.0%} of the frame; background layer {(back_alpha > 0.5).mean():.0%}")
+# check: chain[:2] == ["Glare", "Alpha Over"]
+# check: 0.03 < (hero_alpha > 0.5).mean() < 0.4 and (back_alpha > 0.5).mean() > 0.9
+```
+</Code>
+
+Two Blender 5 details in the script: the Glare node's type is now an input socket (`glare.inputs["Type"]`) rather than a property, and the compositor graph is a node group assigned with `scene.compositing_node_group`, with an Image output in its interface.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The final render ignores the compositor | Compositing off, or nothing connected to the Group Output | Post Processing > Compositing on; connect the output |
+| The hero has a dark fringe on top of the background | Premultiplied alpha mismatch | Toggle Alpha Over's premultiply setting (Convert Premultiplied) |
+| The hero shows through objects that should hide it | Background collection excluded, not held out, in the hero layer | Use Holdout so it cuts the hero |
+| Bloom glows everywhere | Threshold too low | Raise Threshold so only bright highlights glow |
+| A pass socket is missing | Pass not enabled for that view layer | View Layer Properties > Passes |
+| Mist pass is all white or all black | Mist Start and Depth don't match the scene's size | Set them in World > Mist Pass; check with the camera's Mist display |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What replaces the Composite node in Blender 5?', o:['The Viewer node','The compositor node group\'s Group Output','A File Output node','Nothing'], a:1, w:'The compositor is a node group, and its Group Output is the final image.'},
+  {q:'Which node gives a glow around bright lights?', o:['Blur','Glare','Alpha Over','Mix'], a:1, w:'Glare with Bloom or Fog Glow.'},
+  {q:'A collection set to Holdout in a view layer renders as:', o:['Normal','A transparent hole that still hides what\'s behind it','Black and opaque','Wireframe'], a:1, w:'Holdout cuts out other objects where it passes in front, leaving alpha.'},
+  {q:'Which pass helps make depth fog without volumes?', o:['Diffuse','Mist','Emission','Glossy'], a:1, w:'Mist is 0 near the camera and 1 far away.'},
+  {q:'Why composite instead of re-rendering?', o:['It\'s the only way to get colour','Adjustments update in seconds without rendering again','Compositing makes renders sharper','EEVEE needs it'], a:1, w:'The render is done once; the finishing stays editable.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A vignette
+
+Darken the corners of the finished shot.
+
+<details>
+<summary>Show a solution</summary>
+
+Add an **Ellipse Mask** node (size about 0.8 by 0.6, centred), then **Blur** it heavily (relative size, around 20% of the frame) so the edge is soft. Use it as the factor of a **Mix** (Multiply) between the image and black, or of an **Exposure** node lowering the outside. Put it after the Glare, before the Group Output. Keep it subtle: you should barely notice it.
+</details>
+
+### 2. Shadow on a photo
+
+Put a 3D object into a photograph so it casts a real-looking shadow on the photo's ground.
+
+<details>
+<summary>Show a solution</summary>
+
+In Cycles: a plane where the ground is, with **Object Properties > Visibility > Shadow Catcher** on. Light to match the photo (an HDRI from the same kind of place helps). Film > Transparent. Render: the object and only its shadow appear, with alpha. In the compositor, load the photo with an **Image** node and **Alpha Over** the render on top. Match the camera's focal length and angle to the photo, by eye or with the camera's background image.
+</details>
+
+### 3. Recolour one object
+
+Use Cryptomatte to make one object bluer in the compositor, without touching its material.
+
+<details>
+<summary>Show a solution</summary>
+
+Turn on **Cryptomatte > Object** in View Layer Passes and render. Add a **Cryptomatte** node (the newer one, with Image input), connect the render's Image, and use its picker to click the object in the backdrop or Viewer. Its **Matte** output is a mask of that object. Use it as the factor of a **Hue Saturation Value** node (or a Mix with a blue tint) on the image. The rest of the picture stays as it was.
+</details>

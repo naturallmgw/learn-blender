@@ -1,0 +1,207 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Cycles"
+scene: f
+module: f4
+meta: about 2½ hours · after shot 6-1 · 5-question quiz · 3 exercises
+lede: "Cycles is Blender's path tracer: it follows rays of light around the scene, so glass, reflections, soft shadows and bounce light come out physically right, at the cost of time. You'll learn how path tracing works and why it's noisy, samples and the noise threshold, denoising, light paths and bounces, setting up GPU rendering, caustics, and a list of ways to make renders faster. The build is a photoreal still of glass and metal that renders clean and fast."
+video: pkICXEWc1kM
+videoNote: "A guide to making Cycles render much faster without losing quality. This page explains the settings behind it and measures the denoiser's effect."
+next:
+  href: lessons/color-output/
+  label: "Next: colour management and render output"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Noise, then clean
+
+<Fig name="f4-noise" wide caption="The same glass and steel scene rendered by this page's script. With 16 samples per pixel the glass is speckled; the denoiser removes most of it; 512 samples is the reference. The denoised image is about half as far from the reference as the raw one." />
+
+**Path tracing**: for each pixel, Cycles shoots a ray from the camera, bounces it off surfaces in random directions according to the materials, and sees what light it eventually reaches. One ray gives a rough guess; averaging many **samples** per pixel converges on the true image. Too few, and you see the guesswork as **noise**.
+
+## <span class="sec-tag">Step 1</span>Samples, noise threshold and denoising
+
+In **Render Properties > Sampling**:
+
+- **Noise Threshold** (adaptive sampling): Cycles stops sampling a pixel once it's clean enough, so flat areas finish early and hard areas (glass, shadows) get more. 0.01 is high quality; 0.05 is fast.
+- **Max Samples**: an upper limit. 128 to 512 for stills, often less for animation with denoising.
+- **Time Limit**: stop after a set time, whatever the samples.
+- **Denoise**: **OpenImageDenoise** (any CPU or GPU, best quality) or **OptiX** (NVIDIA, fast). Denoising removes noise using AI trained on renders; with it, a fraction of the samples looks clean. Keep enough samples that fine detail (textures, thin lines) survives.
+- The **viewport** has its own sample count and denoiser: low for responsiveness.
+
+## <span class="sec-tag">Step 2</span>Light paths
+
+**Light Paths > Max Bounces** limits how many times a ray may bounce, by type:
+
+| Bounce type | Default | Raise when |
+|---|---|---|
+| **Total** | 12 | It caps all the others |
+| **Diffuse** | 4 | Interiors look too dark |
+| **Glossy** | 4 | Mirrors facing mirrors look black |
+| **Transmission** | 12 | Glass turns black after several layers |
+| **Volume** | 0 | Fog should bounce light (slow) |
+| **Transparent** | 8 | Many layers of leaves or hair cards turn black |
+
+**Clamping** (Direct and Indirect) caps very bright samples that cause **fireflies** (single white pixels); **Filter Glossy** (Blur Glossy) blurs sharp reflections of small bright spots for less noise. **Caustics** (light focused through glass or off a mirror) are on by default and slow to clean up; turn them off unless you need them, or use **shadow caustics** on chosen lights and objects (Object Properties > Shading > Caustics).
+
+## <span class="sec-tag">Step 3</span>GPU rendering
+
+**Edit > Preferences > System > Cycles Render Devices**: choose **OptiX** (NVIDIA RTX), **CUDA** (older NVIDIA), **HIP** (AMD), **oneAPI** (Intel Arc) or **Metal** (Apple Silicon), and tick your graphics card. Then in Render Properties set **Device: GPU Compute**. A modern GPU is often several to many times faster than the CPU. If the scene doesn't fit in the card's memory, the render fails: simplify textures (smaller images) or render on the CPU.
+
+<Callout kind="tip" title="A checklist for faster renders">
+Lower the Noise Threshold to 0.03 to 0.05 and denoise. Cap Max Samples. Turn off caustics if unused. Lower bounces you don't need. Use **Simplify** (Render Properties) to cap subdivision levels and texture sizes. Render a region (<kbd>Ctrl</kbd>+<kbd>B</kbd> in camera view) while testing. Use the GPU. Use **Persistent Data** (Performance) for animations so each frame doesn't reload the scene.
+</Callout>
+
+## <span class="sec-tag">Step 4</span>Build it: glass and metal still
+
+<Steps title="Photoreal still">
+
+1. A table, a glass sphere (Transmission 1, Roughness 0, IOR 1.5) and a steel cylinder (Metallic 1, Roughness 0.15), Shade Smooth.
+2. One Area light (400 W, 1 m) from the side and a dark world, or an HDRI for richer reflections.
+3. Light Paths: Total and Transmission 12, Glossy 4, caustics on for the bright spot under the glass.
+4. Sampling: Noise Threshold 0.02, Max Samples 256, OpenImageDenoise on. GPU if you have one.
+5. Render, then try 64 samples with the denoiser and compare. For most stills you won't see the difference.
+
+</Steps>
+
+The script builds the scene and renders it three times (512 samples as a reference, 16 samples raw, 16 samples denoised) and measures each against the reference. Those are the three pictures in the figure:
+
+<Code file="cycles_glass_metal.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+import numpy as np
+from math import radians
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+cy = scene.cycles
+scene.render.engine = 'CYCLES'
+cy.device = 'CPU'                              # GPU: Preferences > System, then 'GPU' here
+
+def principled(name, **inputs):
+    m = bpy.data.materials.new(name)
+    b = m.node_tree.nodes["Principled BSDF"]
+    for k, v in inputs.items():
+        b.inputs[k.replace("_", " ")].default_value = v
+    return m
+glass = principled("M_Glass", Transmission_Weight=1.0, Roughness=0.0, IOR=1.5)
+steel = principled("M_Steel", Base_Color=(0.6, 0.6, 0.62, 1), Metallic=1.0, Roughness=0.15)
+table = principled("M_Table", Base_Color=(0.5, 0.45, 0.4, 1), Roughness=0.6)
+
+bpy.ops.mesh.primitive_plane_add(size=6)
+bpy.context.active_object.data.materials.append(table)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.5, location=(-0.6, 0, 0.5))
+bpy.ops.object.shade_smooth()
+bpy.context.active_object.data.materials.append(glass)
+bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.35, depth=0.9, location=(0.7, 0.2, 0.45))
+bpy.ops.object.shade_smooth()
+bpy.context.active_object.data.materials.append(steel)
+bpy.ops.object.light_add(type='AREA', location=(-1.5, -1.5, 3), rotation=(radians(35), 0, radians(-40)))
+bpy.context.active_object.data.energy, bpy.context.active_object.data.size = 400, 1
+cam = bpy.data.objects["Camera"]
+cam.location, cam.rotation_euler = (0, -4.5, 1.6), (radians(75), 0, 0)
+scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.05, 0.05, 0.06, 1)
+
+# ---- light paths: glass needs enough transmission bounces to see through
+cy.max_bounces = 12
+cy.transmission_bounces = 12
+cy.glossy_bounces = 4
+cy.caustics_reflective = True
+cy.caustics_refractive = True                  # light focused through the glass onto the table
+cy.blur_glossy = 0.5                           # Filter Glossy: trades a little accuracy for less noise
+
+W, H = 80, 60
+scene.render.resolution_x, scene.render.resolution_y = W, H
+def render(samples, denoise, name):
+    cy.samples = samples
+    cy.use_adaptive_sampling = True
+    cy.adaptive_threshold = 0.02               # noise threshold: stop sampling pixels that are clean
+    cy.use_denoising = denoise
+    scene.render.filepath = f"/tmp/cycles_{name}.png"
+    bpy.ops.render.render(write_still=True)
+    return np.array(bpy.data.images.load(scene.render.filepath, check_existing=False).pixels[:]).reshape(H, W, 4)[..., :3]
+
+reference = render(512, False, "reference")   # many samples: close to the true image
+noisy = render(16, False, "noisy")
+clean = render(16, True, "denoised")
+err = lambda img: float(np.sqrt(np.mean((img - reference) ** 2)))
+print(f"Error against a 512-sample reference: 16 samples {err(noisy):.4f}, 16 samples + denoiser {err(clean):.4f}")
+print("Denoiser:", cy.denoiser, "| bounces total", cy.max_bounces, "transmission", cy.transmission_bounces)
+# check: err(clean) < err(noisy) * 0.8
+# check: cy.transmission_bounces >= 8 and cy.caustics_refractive
+```
+</Code>
+
+The error is the root-mean-square difference per colour channel, from 0 (identical) to 1. The denoiser roughly halves it at 16 samples; on a real full-size render the gain is bigger, because the denoiser has more pixels to work with.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| White speckles (fireflies) | Rare very bright paths: small lights seen in glossy or glass | Clamp Indirect (around 10); Filter Glossy; bigger lights |
+| Glass looks black | Not enough transmission bounces | Raise Transmission and Total bounces |
+| Denoised image looks smudgy or waxy | Too few samples for the detail | More samples; denoise with Albedo and Normal passes (the default) |
+| GPU option missing | Device not set up | Preferences > System; then Device: GPU Compute |
+| "Out of memory" on GPU | Scene too big for the card | Simplify textures and subdivision; or CPU |
+| Interior is dark and blotchy | Light has to bounce many times to reach it | More diffuse bounces; larger window lights; portals |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Why are Cycles renders noisy with few samples?', o:['The GPU is too slow','Each sample is a random light path; few samples average poorly','EEVEE is on','Denoising is on'], a:1, w:'Noise is the randomness that more samples average away.'},
+  {q:'What does the Noise Threshold do?', o:['Adds noise','Stops sampling each pixel once it\'s clean enough','Sets the denoiser','Clamps fireflies'], a:1, w:'Adaptive sampling spends samples where they\'re needed.'},
+  {q:'Glass turns black where several glass layers overlap. What do you raise?', o:['Diffuse bounces','Transmission bounces','Volume bounces','Samples'], a:1, w:'Each layer of glass uses transmission bounces.'},
+  {q:'Which denoiser works on any CPU or GPU?', o:['OptiX','OpenImageDenoise','CUDA','Metal'], a:1, w:'OpenImageDenoise runs everywhere; OptiX needs NVIDIA.'},
+  {q:'What are fireflies?', o:['Light particles','Single very bright noisy pixels','Caustics','Bloom'], a:1, w:'Rare bright paths that Clamping and Filter Glossy reduce.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Find the cheapest clean settings
+
+Render the glass and metal still at Max Samples 16, 64 and 256 with the denoiser, and pick the lowest that you can't tell from 256.
+
+<details>
+<summary>Show a solution</summary>
+
+Render each, save as `samples_16.png` and so on, and flip between them in the Image Editor (the render slots, <kbd>J</kbd> to switch, let you compare without saving). Look at the glass edges, the caustic and the shadows, at 100% zoom. Usually 64 with denoising is indistinguishable for a still like this; textures with fine detail may need 128. Note the render times in the Image Editor header: that's the trade-off you're choosing.
+</details>
+
+### 2. Caustics on purpose
+
+Make a glass of water cast a bright focused caustic on the table, without slowing the whole render.
+
+<details>
+<summary>Show a solution</summary>
+
+Model a glass (Solidify) and water (a separate object, IOR 1.33). In Object Properties > Shading > **Caustics**: on the light, tick **Shadow Caustics**; on the glass and water, tick **Cast Shadow Caustics**; on the table, tick **Receive Shadow Caustics**. This uses Cycles' Manifold Next Event Estimation for sharp caustics from a small light. Use a small Area or Spot light so the caustic is crisp.
+</details>
+
+### 3. Render settings by script
+
+Write a script that sets up a "draft" and a "final" quality and prints the settings, so you can switch with one line.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+PRESETS = {
+    "draft": dict(samples=32, adaptive_threshold=0.05, max_bounces=6),
+    "final": dict(samples=512, adaptive_threshold=0.01, max_bounces=12),
+}
+def use(name):
+    cy = bpy.context.scene.cycles
+    for key, value in PRESETS[name].items():
+        setattr(cy, key, value)
+    cy.use_denoising = True
+    print(name, {k: getattr(cy, k) for k in PRESETS[name]})
+use("draft")
+```
+
+`setattr` lets a dictionary drive any settings, so adding another value to a preset needs no other change.
+</details>

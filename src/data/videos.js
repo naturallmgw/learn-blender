@@ -38,4 +38,10 @@ export const VIDEOS = {
   Mzk5142ab84: { title: 'Blender PBR Texture Setup Tutorial | Easy Material Workflow for Beginners', channel: 'Blender Bones', handle: '@blenderbones', length: '', checked: '2026-12-24' },
   wcrYXcenc10: { title: 'God Rays & Volumetric Fog in in Blender 5.2 | Cinematic Lighting Tutorial', channel: 'BeginnerCGArtist', handle: '@BeginnerCGArtist', length: '', checked: '2026-12-24' },
   kLMevlKFTs0: { title: 'Making a Simple Toon Shader - Blender 4.2+ Tutorial', channel: 'Anomaly5o5', handle: '@anomaly5o5', length: '', checked: '2026-12-24' },
+  rCCfIAvn8Fs: { title: 'Blender 5.1 Lighting Full Tutorial | Point Light, Spot Light & HDRI Setup (Beginner to Advanced)', channel: 'Freedom Arts 3D Workflow', handle: '@FreedomArts3D', length: '', checked: '2026-12-24' },
+  'Hpomq8b-YJM': { title: 'Master Blender Cameras: Framing, Lenses & Composition', channel: '3DTudor', handle: '@3DTudor', length: '', checked: '2026-12-24' },
+  Ejd0mlPk0x0: { title: 'Reflections in EEVEE Next using Light Probes', channel: 'Polycount', handle: '@Polycount-tw4ix', length: '', checked: '2026-12-24' },
+  pkICXEWc1kM: { title: '20X Faster Rendering in Cycles (Blender Render Guide)', channel: 'Kaizen', handle: '@KaizenTutorials', length: '', checked: '2026-12-24' },
+  '-Khn8L7Emm0': { title: 'How to Turn Image Sequence into Video in Blender (Step-by-Step Tutorial)', channel: 'Blend Tweaks', handle: '@BlendTweaks', length: '', checked: '2026-12-24' },
+  xwSxy0OY9bk: { title: 'Full Guide to Multi-Pass Compositing in Blender 5.0', channel: 'Jacob Zirkle', handle: '@Jacob_Zirkle', length: '', checked: '2026-12-24' },
 };

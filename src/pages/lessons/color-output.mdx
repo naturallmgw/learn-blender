@@ -1,0 +1,219 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Colour management and render output"
+scene: f
+module: f5
+meta: about 2 hours · after shot 6-4 · 5-question quiz · 3 exercises
+lede: "A render is light measured in numbers; colour management decides how those numbers become the colours on a screen, and the output settings decide what files you get. You'll learn view transforms (AgX and Standard), looks and exposure, which file format to use when (PNG, OpenEXR, JPEG), rendering an animation as an image sequence and encoding it as a video, output paths and frame ranges, and rendering just a region while testing. The build is a turntable animation rendered to frames and encoded as an MP4."
+video: "-Khn8L7Emm0"
+videoNote: "Turning a rendered image sequence into a video in Blender, step by step. This page explains why you render frames first and the settings for each step."
+next:
+  href: lessons/compositing/
+  label: "Next: compositing and render passes"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Same light, two transforms
+
+<Fig name="f5-viewtransform" wide caption="Both are real renders of the same scene with the same, very bright light. Standard maps light straight to screen values, so bright blue clips to a flat cyan blob. AgX compresses bright light the way film does, so the highlight fades towards white and keeps its shape." />
+
+## <span class="sec-tag">Step 1</span>View transforms, looks and exposure
+
+**Render Properties > Color Management**:
+
+- **View Transform**: **AgX** (the default) handles very bright light gracefully, desaturating towards white like a camera. **Standard** shows values exactly, which is right for flat graphics, UI art and pixel art where a colour must come out as typed. **Filmic** is the older version of AgX; **Khronos PBR Neutral** suits product colours; **False Color** shows exposure as a heat map for checking lighting.
+- **Look**: contrast presets for AgX (Punchy, Base Contrast, Medium High Contrast and others), a simple first grade.
+- **Exposure**: brightens or darkens in stops (+1 doubles the light), without touching any light. **Gamma** changes midtones; leave it at 1 usually.
+- **Curves** and **White Balance** for more grading; the compositor (next shot) does more.
+
+<Callout kind="warn" title="Choose before you light">
+Change the view transform early, then light the scene. Lighting tuned under Standard looks dull under AgX and vice versa. For game textures and baking, the view transform doesn't matter: bakes store linear values.
+</Callout>
+
+## <span class="sec-tag">Step 2</span>File formats
+
+| Format | Use for | Notes |
+|---|---|---|
+| **PNG** | Stills and image sequences for the web or video | Lossless; 8 bit (16 bit for gradients); RGBA keeps transparency |
+| **OpenEXR** | Compositing and grading | 16 or 32 bit float, keeps light above 1.0, many passes in one file (**Multilayer**) |
+| **JPEG** | Quick previews, sharing | Small but lossy; no transparency |
+| **WebP / AVIF** | Web stills | Small, modern |
+| **FFmpeg video** (MP4, MKV, WebM) | Final videos | H.264 for compatibility, H.265 or AV1 smaller |
+
+In Blender 5, **Output Properties > Output** first asks the **Media Type**: **Image**, **Multi-Layer EXR** or **Video**, then the format.
+
+## <span class="sec-tag">Step 3</span>Animation: frames first, then video
+
+Render animations as an **image sequence** (PNG or EXR), not straight to video:
+
+- If Blender crashes on frame 180 of 240, you keep 179 frames and carry on (untick **Overwrite** to skip existing frames).
+- You can re-render a few frames, or render on several computers at once.
+- The frames keep full quality for compositing and grading.
+
+Then **encode**: open the **Video Editing** workspace, add the frames as an **Image Sequence** strip (select all the files), set Media Type **Video**, container **MPEG-4**, codec **H.264**, quality **Medium** or higher, and **Render > Render Animation** (<kbd>Ctrl</kbd>+<kbd>F12</kbd>). With **Sequencer** ticked in Post Processing, Blender renders the strips rather than the 3D scene.
+
+## <span class="sec-tag">Step 4</span>Paths, ranges and regions
+
+- **Output path**: `//renders/shot_` saves next to the .blend (`//` = the file's folder) as `shot_0001.png` and so on. Put `####` where you want the frame number to go.
+- **Frame Start / End / Step** in Output Properties; **Frame Rate** (24 for film, 30 or 60 for screens and games).
+- **Resolution %**: render at 50% for tests.
+- **Render Region**: in camera view, <kbd>Ctrl</kbd>+<kbd>B</kbd> and drag a box; only that part renders. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> clears it. Great for checking a detail fast.
+
+## <span class="sec-tag">Step 5</span>Build it: a turntable
+
+<Steps title="Turntable to video">
+
+1. Put the model on a base, parent it to an **Empty** at the centre (Ctrl+P > Object).
+2. Keyframe the Empty's Z rotation: 0° at frame 1, 360° at frame 241 (one past the last frame, so the loop doesn't repeat a frame), frame range 1 to 240. Set the keys to **Linear** (in the Graph Editor, select all, <kbd>T</kbd> > Linear) for constant speed.
+3. Camera with Track To on the model (shot 6-2), three-point lighting (shot 6-1), AgX.
+4. Output: Media Type Image, PNG, path `//turntable/frame_`. Render Animation.
+5. Video Editing: add the image sequence, Media Type Video, MPEG-4, H.264. Render Animation again to encode.
+
+</Steps>
+
+The script does the same with 24 frames at a tiny size so it runs in seconds, sets the keyframes to Linear through the animation's channel bag, and checks the turntable turns exactly 90° every 6 frames:
+
+<Code file="turntable_video.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy, os, tempfile, glob
+from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
+from math import radians
+
+scene = bpy.context.scene
+out = tempfile.mkdtemp()
+
+# ---- the subject on a turntable: an Empty spins once, the model is its child
+bpy.ops.mesh.primitive_monkey_add(location=(0, 0, 1))
+bpy.ops.object.shade_smooth()
+monkey = bpy.context.active_object
+bpy.data.objects["Cube"].location = (0, 0, 0.25)
+bpy.data.objects["Cube"].scale = (1.2, 1.2, 0.25)       # the turntable's base
+pivot = bpy.data.objects.new("Turntable", None)
+scene.collection.objects.link(pivot)
+monkey.parent = pivot
+scene.frame_start, scene.frame_end = 1, 24
+pivot.rotation_euler.z = 0
+pivot.keyframe_insert("rotation_euler", index=2, frame=1)
+pivot.rotation_euler.z = radians(360)
+pivot.keyframe_insert("rotation_euler", index=2, frame=25)   # frame 25 = frame 1, so the loop is seamless
+channels = animdata_get_channelbag_for_assigned_slot(pivot.animation_data)  # where the curves live
+for fcurve in channels.fcurves:
+    for key in fcurve.keyframe_points:
+        key.interpolation = 'LINEAR'                      # constant speed, no easing in or out
+cam = bpy.data.objects["Camera"]
+cam.location, cam.rotation_euler = (0, -5, 2.2), (radians(72), 0, 0)
+
+# ---- colour management: AgX handles bright lights gracefully; Standard is for flat graphics
+vs = scene.view_settings
+vs.view_transform = 'AgX'
+vs.look = 'AgX - Medium High Contrast'
+vs.exposure = 0.0
+
+# ---- 1) render the animation as a numbered PNG sequence (safe: a crash loses one frame, not all)
+r = scene.render
+r.engine = 'CYCLES'
+scene.cycles.samples = 4
+r.resolution_x, r.resolution_y, r.resolution_percentage = 160, 120, 50
+r.image_settings.media_type = 'IMAGE'
+r.image_settings.file_format = 'PNG'
+r.filepath = os.path.join(out, "frames", "turntable_")    # Blender adds 0001, 0002 … and .png
+bpy.ops.render.render(animation=True)
+frames = sorted(glob.glob(os.path.join(out, "frames", "turntable_*.png")))
+
+# ---- 2) encode the frames as an MP4 in the Video Sequencer
+scene.sequence_editor_create()
+strip = scene.sequence_editor.strips.new_image("Frames", frames[0], channel=1, frame_start=1)
+for path in frames[1:]:
+    strip.elements.append(os.path.basename(path))
+r.use_sequencer = True                                    # render the sequencer's strips, not the 3D scene
+r.image_settings.media_type = 'VIDEO'
+r.ffmpeg.format = 'MPEG4'
+r.ffmpeg.codec = 'H264'
+r.ffmpeg.constant_rate_factor = 'MEDIUM'
+r.filepath = os.path.join(out, "turntable.mp4")
+bpy.ops.render.render(animation=True)
+videos = glob.glob(os.path.join(out, "turntable*.mp4"))
+
+print(f"{len(frames)} frames: {os.path.basename(frames[0])} to {os.path.basename(frames[-1])}")
+print("Video:", [os.path.basename(v) for v in videos], os.path.getsize(videos[0]) // 1024 if videos else 0, "KB")
+import numpy as np
+angles = []
+for f in (1, 7, 13):
+    scene.frame_set(f)
+    angles.append(round(np.degrees(pivot.rotation_euler.z)))
+print("Turntable angle at frames 1, 7, 13:", angles)
+print("View transform:", vs.view_transform, "| look:", vs.look)
+# check: len(frames) == 24 and frames[0].endswith("turntable_0001.png")
+# check: angles == [0, 90, 180]
+# check: len(videos) == 1 and os.path.getsize(videos[0]) > 1000
+```
+</Code>
+
+In Blender 5, an object's animation curves live in a **channel bag** inside its action, one per animated item. `animdata_get_channelbag_for_assigned_slot` from `bpy_extras.anim_utils` finds the right one; older scripts that use `action.fcurves` no longer work.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Colours look washed out or too contrasty compared with a friend's file | Different view transform or look | Match Color Management settings |
+| UI art or a logo renders the wrong colour | AgX changes bright, saturated colours | Standard view transform for flat graphics |
+| Only one image saved after Render Animation | Output path without a folder or frame number, overwriting | A path like `//frames/shot_`; Blender adds the numbers |
+| The turntable stutters at the loop point | Frame 1 and the last frame show the same angle | Put 360° one frame after the end |
+| The video is the 3D scene, not the frames | Sequencer not used | Post Processing > Sequencer ticked; strips in the Video Editor |
+| The video won't play on a phone | Unusual codec or odd resolution | H.264 in MPEG-4, even width and height |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which view transform handles very bright light gracefully?', o:['Standard','AgX','Raw','False Color'], a:1, w:'AgX compresses highlights towards white like film.'},
+  {q:'Why render an animation as images first?', o:['Videos can\'t be made in Blender','A crash only loses one frame, and frames keep full quality','It\'s faster to encode','PNG is smaller'], a:1, w:'Frames can be resumed, redone and composited.'},
+  {q:'Which format keeps light values above 1 for compositing?', o:['JPEG','PNG 8 bit','OpenEXR','MP4'], a:2, w:'EXR stores floating-point values.'},
+  {q:'What does // mean at the start of an output path?', o:['The root of the disk','The folder the .blend file is in','A network path','A comment'], a:1, w:'Paths starting with // are relative to the .blend.'},
+  {q:'How do you render just part of the camera view?', o:['Ctrl+B to draw a render region','Lower the samples','Crop in the compositor','Change the lens'], a:0, w:'Render Region renders only the box.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Exposure bracketing
+
+Render the same frame at exposure −1, 0 and +1 and pick the best.
+
+<details>
+<summary>Show a solution</summary>
+
+Render once (F12). In the Image Editor, **Image > Save As** with "Save as Render" on bakes in the view settings. Then change **Exposure** and render again, or better: render once to an **OpenEXR**, open it in the compositor (shot 6-6) and adjust exposure there without re-rendering. That's the main reason professionals render to EXR.
+</details>
+
+### 2. A GIF-sized loop for the web
+
+Make a 3-second looping turntable small enough to share on a web page.
+
+<details>
+<summary>Show a solution</summary>
+
+Frame rate 30, frames 1 to 90, the Empty rotating 360° from frame 1 to 91. Resolution 640 × 640 at 100%. Encode as **WebM** (VP9) or **MPEG-4 H.264** at medium quality: a few hundred KB. Web pages loop a `<video>` with the `loop muted autoplay` attributes. An actual GIF is much bigger for the same quality; a short video is the modern replacement.
+</details>
+
+### 3. Render every camera
+
+Write a script that renders a still from every camera in the scene to its own file.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+scene = bpy.context.scene
+for obj in scene.objects:
+    if obj.type == 'CAMERA':
+        scene.camera = obj
+        scene.render.filepath = f"//stills/{obj.name}.png"
+        bpy.ops.render.render(write_still=True)
+```
+
+Set Media Type to Image and the format to PNG first. Combined with the three cameras from shot 6-2, this renders the whole product set in one go.
+</details>

@@ -1,0 +1,235 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "EEVEE"
+scene: f
+module: f3
+meta: about 2 hours · after shot 6-1 · 5-question quiz · 3 exercises
+lede: "EEVEE is Blender's real-time render engine: it draws the scene the way a game engine does, so frames take seconds instead of minutes. You'll learn how EEVEE renders, its ray tracing and shadow settings, the three kinds of light probe that store lighting and reflections, how to get bloom and glow now that it lives in the compositor, the film and transparency settings, and when EEVEE is the right choice. The build is a rainy night street lit by street lamps."
+video: Ejd0mlPk0x0
+videoNote: "Reflections in EEVEE using light probes, the part of EEVEE that confuses people most. This page covers the rest of the settings and builds the street scene."
+next:
+  href: lessons/cycles/
+  label: "Next: Cycles"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Fast, with helpers
+
+<Fig name="f3-eevee" wide caption="Left: the three light probes in a street scene. A volume probe stores bounce light in a grid, a sphere probe captures reflections around a point, and a plane probe gives sharp mirror-like reflections on a flat surface. Right: choosing between EEVEE and Cycles." />
+
+**How EEVEE renders**: it draws every object straight onto the screen (rasterisation, like a game), lights each pixel from the lights, then adds shadows, ray-traced reflections and bounce light where it can. Anything not on screen is invisible to those screen-based effects, so **light probes** store lighting from all around for EEVEE to use instead.
+
+## <span class="sec-tag">Step 1</span>Render settings
+
+In **Render Properties** with Render Engine **EEVEE**:
+
+| Panel | Setting | Use |
+|---|---|---|
+| **Sampling** | Render samples (64 is plenty for most stills) | Smooths edges, soft shadows and noise |
+| **Raytracing** | On, Method **Screen-Trace** or **Light Probe** | Reflections and refraction; Screen-Trace is sharper, falls back to probes off-screen |
+| | Resolution (1:2 or 1:4) and Denoise | Speed versus sharpness of ray-traced effects |
+| **Fast GI** | Global Illumination or AO only | Cheap bounce light from what's on screen |
+| **Shadows** | Rays and Steps; each light's **Resolution Limit** | Softer, more accurate shadows |
+| **Volumes** | Start, End, Resolution | Fog quality and range (shot 5-5) |
+| **Film** | **Transparent**, Filter Size | A transparent background for compositing |
+
+Materials have their own EEVEE settings (Material Properties > Settings): **Render Method** (Dithered or Blended, for transparency), **Raytraced Transmission** for glass, and **Thickness**.
+
+## <span class="sec-tag">Step 2</span>Light probes
+
+Add with <kbd>Shift</kbd>+<kbd>A</kbd> > **Light Probe**:
+
+- **Volume** (irradiance volume): a 3D grid of points that store bounce light. Scale it to fill a room or street; raise its **Resolution** where light changes quickly. **Bake** it (Object Data > Bake Light Cache) after lighting changes; until you do, EEVEE uses only the world and screen effects.
+- **Sphere**: captures reflections around it, used by shiny objects within its influence. Put one in each room or area.
+- **Plane**: a mirror-like reflection for a flat surface such as a floor, water or a wet road. Scale it to the surface.
+
+<Callout kind="game" title="This is how game engines do it">
+Unity's Light Probes and Reflection Probes and Unreal's Lightmass and reflection captures are the same idea as EEVEE's probes: pre-computed lighting and reflections so real-time rendering stays fast. Learning to place them in EEVEE teaches you to place them in an engine.
+</Callout>
+
+## <span class="sec-tag">Step 3</span>Bloom and glow
+
+Older EEVEE had a Bloom checkbox; current EEVEE doesn't. For the same glow around bright lights, use the **Compositor**: **Glare** node set to **Bloom**, with Threshold around 1 so only very bright pixels glow (shot 6-6). In the viewport, enable the **Compositor** in the shading popover (Viewport Shading > Compositor: Always) to see it live.
+
+## <span class="sec-tag">Step 4</span>When EEVEE is the right choice
+
+- **Animation** on a deadline, where Cycles would take days.
+- **Stylised** looks: toon shading (Shader to RGB only works in EEVEE), motion graphics, product spins with clean studio lighting.
+- **Previews** of lighting before a final Cycles render.
+- **Game-like** scenes, where its look matches what Unity or Unreal will show.
+
+Cycles wins for glass and caustics, exact soft bounce light in interiors, and photoreal stills. Because both read the same materials, you can switch engines at any time and compare.
+
+## <span class="sec-tag">Step 5</span>Build it: a rainy night street
+
+<Steps title="Night street in EEVEE">
+
+1. A road plane with a wet look: near-black, **Roughness 0.08**. Two long boxes as building walls.
+2. Three street lamps: a pole, an emissive bulb (Emission strength 20) and a **Point** light just below it, 300 W, **Temperature 2,400 K** (sodium orange).
+3. World: very dark blue.
+4. **Volume** probe scaled to fill the street, **Sphere** probe in the middle, **Plane** probe on the road. Bake the light cache.
+5. Render settings: Raytracing on (Screen-Trace), 64 samples. Add the Glare (Bloom) node in the compositor for halos around the bulbs, and the fog box from shot 5-5 for atmosphere.
+
+</Steps>
+
+The script sets up the scene, EEVEE's settings and the three probes, and checks the volume probe covers the street from wall to wall. Rendering EEVEE needs a graphics card, so the script stops before rendering; press **F12** to see it:
+
+<Code file="night_street.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians
+from mathutils import Vector
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+bpy.data.objects.remove(bpy.data.objects["Light"])
+scene.render.engine = 'BLENDER_EEVEE'
+
+# ---- EEVEE settings for a night scene
+ev = scene.eevee
+ev.taa_render_samples = 64                   # anti-aliasing and soft shadows: 64 is plenty for stills
+ev.use_raytracing = True                     # ray-traced reflections on the wet road
+ev.ray_tracing_method = 'SCREEN'             # trace what's on screen; fall back to probes off-screen
+ev.ray_tracing_options.resolution_scale = '2'   # half resolution: faster, a little softer
+ev.use_shadows = True
+ev.fast_gi_method = 'GLOBAL_ILLUMINATION'    # screen-space bounce light
+
+def material(name, color, rough, emit=None, strength=0):
+    m = bpy.data.materials.new(name)
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*color, 1)
+    b.inputs["Roughness"].default_value = rough
+    if emit:
+        b.inputs["Emission Color"].default_value = (*emit, 1)
+        b.inputs["Emission Strength"].default_value = strength
+    return m
+wet_road = material("M_WetRoad", (0.03, 0.03, 0.035), 0.08)      # dark and shiny after rain
+brick = material("M_Wall", (0.18, 0.08, 0.06), 0.8)
+bulb = material("M_Bulb", (1, 0.8, 0.5), 0.5, emit=(1, 0.7, 0.4), strength=20)
+
+# ---- the street
+bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0))
+road = bpy.context.active_object
+road.scale = (6, 20, 1)
+road.data.materials.append(wet_road)
+for x in (-4, 4):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, 3))
+    b = bpy.context.active_object
+    b.scale = (2, 20, 6)
+    b.data.materials.append(brick)
+lamps = []
+for i, y in enumerate((-6, 0, 6)):
+    x = -2.4 if i % 2 else 2.4
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.05, depth=4, location=(x, y, 2))
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.18, location=(x, y, 4.1))
+    bpy.context.active_object.data.materials.append(bulb)
+    bpy.ops.object.light_add(type='POINT', location=(x, y, 3.9))
+    lamp = bpy.context.active_object
+    lamp.data.energy = 300
+    lamp.data.use_temperature, lamp.data.temperature = True, 2400   # sodium-orange street light
+    lamp.data.shadow_soft_size = 0.15
+    lamps.append(lamp)
+scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.003, 0.005, 0.015, 1)
+
+# ---- light probes: they store lighting so EEVEE can show bounce light and reflections cheaply
+bpy.ops.object.lightprobe_add(type='VOLUME', location=(0, 0, 3))
+grid = bpy.context.active_object
+grid.scale = (3, 10, 3)                      # covers the street from wall to wall
+grid.data.resolution_x, grid.data.resolution_y, grid.data.resolution_z = 4, 12, 4
+bpy.ops.object.lightprobe_add(type='SPHERE', location=(0, 0, 2))
+sphere = bpy.context.active_object
+sphere.data.influence_distance = 8           # reflections for anything shiny nearby
+bpy.ops.object.lightprobe_add(type='PLANE', location=(0, 0, 0.01))
+mirror = bpy.context.active_object
+mirror.scale = (3, 10, 1)                    # a planar probe on the road: sharp reflections
+
+bpy.ops.object.camera_add(location=(0, -16, 1.6), rotation=(radians(88), 0, 0))
+scene.camera = bpy.context.active_object
+
+def corners(obj):
+    return [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+bpy.context.view_layer.update()
+grid_min = Vector([min(c[i] for c in corners(grid)) for i in range(3)])
+grid_max = Vector([max(c[i] for c in corners(grid)) for i in range(3)])
+probes = sorted(o.data.type for o in scene.objects if o.type == 'LIGHT_PROBE')
+print("Engine:", scene.render.engine, "| ray tracing:", ev.use_raytracing, ev.ray_tracing_method)
+print("Probes:", probes, "| volume probe spans", tuple(round(v, 1) for v in grid_min), "to", tuple(round(v, 1) for v in grid_max))
+print("Street lamps:", len(lamps), "at", round(lamps[0].data.temperature), "K")
+# check: probes == ['PLANE', 'SPHERE', 'VOLUME']
+# check: grid_min.x <= -3 and grid_max.x >= 3 and grid_min.y <= -10 and grid_max.y >= 10
+# check: scene.render.engine == 'BLENDER_EEVEE' and ev.use_raytracing and len(lamps) == 3
+```
+</Code>
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Reflections disappear at the edge of the screen | Screen-Trace can only see what's on screen | Add a Sphere or Plane probe |
+| Interiors are too dark or flat | No bounce light baked | Add a Volume probe and Bake Light Cache; Fast GI on |
+| Light leaks through walls | Volume probe points inside walls | Thicker walls; adjust the probe's resolution and bias |
+| Shadows look blocky | Shadow resolution | Lower the light's Resolution Limit; more shadow rays and steps |
+| Glass looks grey | Raytraced Transmission off | Material Settings > Raytraced Transmission; Raytracing on |
+| No glow around bright lights | Bloom moved to the compositor | Glare node, Bloom type |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Why does EEVEE need light probes?', o:['To render faster in Cycles','Its screen-based effects can\'t see what\'s off screen, so probes store that lighting','To make shadows','For compositing'], a:1, w:'Probes pre-capture lighting and reflections from all around.'},
+  {q:'Which probe gives sharp reflections on a flat floor?', o:['Volume','Sphere','Plane','Film'], a:2, w:'The Plane probe renders a mirror view for a flat surface.'},
+  {q:'Where does bloom come from in current EEVEE?', o:['A checkbox in Render Properties','The Glare node (Bloom) in the compositor','The World','A light setting'], a:1, w:'Bloom moved to the compositor\'s Glare node.'},
+  {q:'What must you do after changing lights in a scene with a Volume probe?', o:['Nothing','Bake the light cache again','Delete the probe','Switch to Cycles'], a:1, w:'The baked bounce light doesn\'t update by itself.'},
+  {q:'Which job suits EEVEE best?', o:['A photoreal glass product still','A long stylised animation with a deadline','Caustics through water','An architectural interior with exact bounce light'], a:1, w:'EEVEE renders frames in seconds and suits stylised looks.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Neon reflections
+
+Add a neon sign (shot 5-5) to the street and make it reflect on the wet road.
+
+<details>
+<summary>Show a solution</summary>
+
+Put the sign on a wall facing the road. Its emissive tubes appear in the road's reflection by Screen-Trace while on screen. To keep the reflection when the camera tilts so the sign leaves the frame, the Plane probe on the road handles it. For the sign to also light the wall around it, add a thin Area light just in front, the same colour, 20 to 50 W, since emissive surfaces only cast light in EEVEE through ray tracing and probes.
+</details>
+
+### 2. Transparent background
+
+Render the street lamp on its own with a transparent background, ready to place over a photo.
+
+<details>
+<summary>Show a solution</summary>
+
+Hide everything except one lamp. Render Properties > Film > **Transparent** on. Output a **PNG** with **RGBA** colour (Output Properties > Output). Render (F12) and save: the background is see-through. In the compositor or an image editor, place it over any photo with **Alpha Over** (shot 6-6).
+</details>
+
+### 3. One switch for preview and final
+
+Write a function that sets the scene up for a fast EEVEE preview or a final Cycles render.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+def quality(final):
+    scene = bpy.context.scene
+    if final:
+        scene.render.engine = 'CYCLES'
+        scene.cycles.samples = 256
+        scene.cycles.use_denoising = True
+        scene.render.resolution_percentage = 100
+    else:
+        scene.render.engine = 'BLENDER_EEVEE'
+        scene.eevee.taa_render_samples = 16
+        scene.render.resolution_percentage = 50
+quality(final=False)
+```
+
+The engine's identifier is `'BLENDER_EEVEE'`. Resolution percentage is the quickest speed-up of all: half the size is a quarter of the pixels.
+</details>

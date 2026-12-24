@@ -1,0 +1,233 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Lights and the World"
+scene: f
+module: f1
+meta: about 2 hours · after Scene 5 · 5-question quiz · 3 exercises
+lede: "Lighting decides the mood of a picture more than anything else. You'll learn Blender's four light types and their power in watts, colour temperature, how light size makes shadows soft or hard, lighting a whole scene from an HDRI world, the classic three-point setup, and light linking to light only what you choose. The build is one scene lit three ways: daylight, studio and night."
+video: rCCfIAvn8Fs
+videoNote: "Point, spot and HDRI lighting in Blender 5.1, from beginner to advanced. This page adds three-point lighting, temperatures and a script that lights one scene three ways."
+next:
+  href: lessons/cameras/
+  label: "Next: cameras and composition"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+import Nodes from '../../components/Nodes.astro';
+
+## <span class="sec-tag">The picture</span>Where the lights go
+
+<Fig name="f1-lights" wide caption="Left: three-point lighting from above. The key light is the main source, in front and to one side; the fill, on the other side and weaker, lifts the shadows; the rim, behind the subject, draws a bright edge that separates it from the background. Right: Blender's four light types." />
+
+Add lights with <kbd>Shift</kbd>+<kbd>A</kbd> > **Light**. Their settings are in **Object Data Properties** (the green bulb). In **Rendered** view (<kbd>Z</kbd> > Rendered) you see lighting changes live.
+
+## <span class="sec-tag">Step 1</span>Power and size
+
+- **Power** is in **watts**, but not the watts printed on a light bulb: Blender's watts are the light actually given off. A room lamp is around 20 to 100 W in Blender, a studio softbox a few hundred. The **Sun** uses **Strength** in watts per square metre: 1 to 5 for daylight (real midday sun is brighter, but the view transform squeezes it).
+- **Light falls off with distance** (inverse square), except the Sun. Move a point light twice as far away and it lights a quarter as much.
+- **Size makes softness**: a large area light or a point light with a large **Radius** gives soft-edged shadows, like a cloudy day; a tiny one gives hard shadows, like a bare bulb. The Sun's **Angle** does the same (0.5° is real sunlight; 5° to 10° looks hazy).
+
+## <span class="sec-tag">Step 2</span>Colour temperature
+
+Real lights have a colour measured in **kelvin**: candles around 1,900 K, tungsten bulbs 2,700 K, sunrise 3,500 K, midday sun 5,500 K, overcast sky 6,500 K and above. In a light's settings, switch **Color** to **Temperature** and type the value. Mixing a warm key with a cool fill (or a warm lamp with blue moonlight) is the quickest way to make a picture feel real and moody.
+
+## <span class="sec-tag">Step 3</span>The World and HDRIs
+
+The **World** is everything around the scene: it lights objects from all directions and appears in reflections. In **World Properties**:
+
+- A plain **Color** gives even ambient light: keep it dark for studio or night scenes.
+- **Sky Texture**: a physically based sky that matches a sun direction.
+- **Environment Texture** with an **HDRI** (a 360° photo storing real light levels, as .hdr or .exr): instant, realistic lighting and reflections. Free HDRIs come from **Poly Haven** (CC0). Rotate it with a Mapping node (Z rotation) to move the sun; **Strength** scales it.
+
+<Nodes name="World with an HDRI" graph="World" rows={[
+  ['in:Texture Coordinate|vec:Generated', 'vec:Mapping|vec:Rotation Z', 'tex:Environment Texture|str:studio.hdr', 'sh:Background|flt:Strength 1', 'out:World Output|sh:Surface'],
+]} />
+
+## <span class="sec-tag">Step 4</span>Three-point lighting and light linking
+
+1. **Key**: an Area light in front and about 45° to one side, a little above. The strongest light; it sets the direction of shadows.
+2. **Fill**: on the other side, a third to half the key's power, larger and softer.
+3. **Rim** (back light): behind the subject, aimed at its edges. Separates it from the background.
+4. Keep the World dark so the three lights do the work.
+
+**Light linking** (Object Properties of the light > **Light Linking**): choose a collection of **receivers** and the light only lights those objects, or a collection of **blockers** to control what casts its shadows. Great for adding a rim to a character without brightening the floor. Supported in Cycles and EEVEE.
+
+<Callout kind="game" title="Lights in a game engine">
+Game engines light in real time with a budget: one directional (sun) light, a few shadow-casting lights and many cheap ones, plus baked lighting and reflection probes. Blender's lights don't export to Unity and Unreal in a reliable way through FBX, so light the level in the engine and use Blender lighting for renders and baking.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it: one scene, three moods
+
+<Steps title="Daylight, studio, night">
+
+1. A floor, Suzanne and a box, the camera looking slightly down. Put lights in their own collection so you can swap setups.
+2. **Daylight**: a Sun (strength 2, angle 1°, rotated to cast long shadows) and a **Sky Texture** in the World, strength 0.15 or so.
+3. **Studio**: delete the sun; World colour near black; Key (Area 250 W, size 2 m), Fill (60 W, size 3 m), Rim (200 W, size 1 m) as in the figure.
+4. **Night**: one Point light at 2,700 K, 150 W, radius 5 cm, near the subject; the World a very dark blue for moonlight.
+5. Render all three and compare the mood.
+
+</Steps>
+
+The script builds all three setups as functions that clear the lights collection and rebuild it, renders each, and measures overall brightness and how warm the brightest parts are:
+
+<Code file="three_moods.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+import numpy as np
+from math import radians
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+bpy.data.objects.remove(bpy.data.objects["Light"])
+
+# ---- the set: a floor, Suzanne and a box
+bpy.ops.mesh.primitive_plane_add(size=10)
+bpy.ops.mesh.primitive_monkey_add(location=(0, 0, 1), rotation=(radians(-10), 0, 0))
+bpy.ops.object.shade_smooth()
+bpy.ops.mesh.primitive_cube_add(size=0.8, location=(1.4, 0.6, 0.4))
+cam = bpy.data.objects["Camera"]
+cam.location, cam.rotation_euler = (0, -6, 2), (radians(80), 0, 0)
+
+world = scene.world
+wn, wl = world.node_tree.nodes, world.node_tree.links
+background = wn["Background"]
+lights = bpy.data.collections.new("Lights")
+scene.collection.children.link(lights)
+
+def clear_lights():
+    for o in list(lights.objects):
+        bpy.data.objects.remove(o)
+    for n in list(wn):
+        if n.type == 'TEX_SKY':
+            wn.remove(n)
+
+def light(kind, name, loc, rot=(0, 0, 0), power=100, size=None, kelvin=None):
+    data = bpy.data.lights.new(name, kind)
+    data.energy = power                        # watts (sun: strength in W/m²)
+    if size is not None:
+        if kind == 'AREA':
+            data.size = size                   # bigger light = softer shadows
+        else:
+            data.shadow_soft_size = size
+    if kelvin:
+        data.use_temperature = True            # colour from a temperature, like real bulbs
+        data.temperature = kelvin
+    obj = bpy.data.objects.new(name, data)
+    obj.location, obj.rotation_euler = loc, [radians(a) for a in rot]
+    lights.objects.link(obj)
+    return obj
+
+def daylight():
+    clear_lights()
+    light('SUN', "Sun", (0, 0, 10), rot=(50, 0, 30), power=2)
+    sky = wn.new("ShaderNodeTexSky")           # a physically based sky that matches the sun
+    wl.new(sky.outputs["Color"], background.inputs["Color"])
+    background.inputs["Strength"].default_value = 0.15
+
+def studio():
+    clear_lights()
+    for l in list(background.inputs["Color"].links):
+        wl.remove(l)
+    background.inputs["Color"].default_value = (0.02, 0.02, 0.02, 1)
+    background.inputs["Strength"].default_value = 1
+    light('AREA', "Key", (-3, -3, 4), rot=(50, 0, -45), power=250, size=2)      # main light
+    light('AREA', "Fill", (3, -3, 2), rot=(70, 0, 45), power=60, size=3)        # softens the shadows
+    light('AREA', "Rim", (0, 3, 3.5), rot=(-50, 0, 0), power=200, size=1)       # outlines from behind
+
+def night():
+    clear_lights()
+    for l in list(background.inputs["Color"].links):
+        wl.remove(l)
+    background.inputs["Color"].default_value = (0.002, 0.004, 0.012, 1)        # moonlit blue
+    light('POINT', "Lamp", (-1.2, -1.5, 2.2), power=150, size=0.05, kelvin=2700)  # warm tungsten
+
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 16
+W, H = 64, 48
+scene.render.resolution_x, scene.render.resolution_y = W, H
+results = {}
+for setup in (daylight, studio, night):
+    setup()
+    scene.render.filepath = f"/tmp/light_{setup.__name__}.png"
+    bpy.ops.render.render(write_still=True)
+    px = np.array(bpy.data.images.load(scene.render.filepath, check_existing=False).pixels[:]).reshape(H, W, 4)[..., :3]
+    lit = px[px.sum(-1) > np.percentile(px.sum(-1), 80)]       # the brightest fifth of the picture
+    results[setup.__name__] = (float(px.mean()), float(lit[:, 0].mean() - lit[:, 2].mean()))
+for name, (mean, warmth) in results.items():
+    print(f"{name:9s} brightness {mean:.3f}, warmth of lit areas (red - blue) {warmth:+.3f}")
+print("Light in the night setup:", round(bpy.data.objects["Lamp"].data.temperature), "K")
+# check: results["night"][0] < results["studio"][0] and results["night"][0] < results["daylight"][0]
+# check: results["night"][1] > 0.05
+# check: len(lights.objects) == 1
+```
+</Code>
+
+The night setup is the darkest and its lit areas are strongly warm (red well above blue), from the 2,700 K lamp against a cold blue world: the contrast that makes night scenes read as night.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The render is completely white | Lights far too strong, or the Sun strength set like a lamp in watts | Sun 1 to 5; lower watts; check Exposure in Color Management |
+| The render is black | No lights and a black World, or the camera inside an object | Add a light or an HDRI; check the camera view |
+| Shadows are too hard | Light too small or far away | Raise Area size or point Radius; Sun Angle |
+| Everything looks flat | Light from the camera direction, or too much World light | Move the key to the side; darken the World |
+| The HDRI shows up blurry behind the subject | It's the background | World > Ray Visibility: untick Camera, or render with Film > Transparent |
+| A light affects things it shouldn't | It lights everything by default | Light Linking receivers |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which light type has parallel rays and ignores distance?', o:['Point','Sun','Spot','Area'], a:1, w:'The Sun is treated as infinitely far away.'},
+  {q:'How do you make shadows softer?', o:['Make the light smaller','Make the light larger','Raise its power','Lower the samples'], a:1, w:'A larger light source gives softer shadow edges.'},
+  {q:'A tungsten light bulb is about:', o:['1,000 K','2,700 K','6,500 K','10,000 K'], a:1, w:'Warm household bulbs are around 2,700 K.'},
+  {q:'In three-point lighting, which light separates the subject from the background?', o:['Key','Fill','Rim','World'], a:2, w:'The rim (back) light draws a bright edge.'},
+  {q:'What does an HDRI in the World give you?', o:['Only a background picture','Realistic light from all directions and reflections','Faster renders','A camera'], a:1, w:'It stores real light levels, so it lights the scene and shows in reflections.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Light through a window
+
+Make a dark room lit only by daylight coming through one window, with a visible patch of sunlight on the floor.
+
+<details>
+<summary>Show a solution</summary>
+
+A box room (cube, normals flipped or Solidify, a hole cut for the window). A **Sun** angled through the window (strength 3, Angle 0.5° for a crisp patch). An **Area** light in the window opening, shape Rectangle matching the window, pointing in, 50 to 200 W, to add soft sky light. In Cycles, raise Light Paths > Diffuse bounces for light to fill the room. Add the fog from shot 5-5 for visible beams.
+</details>
+
+### 2. Candlelight
+
+Light a still life with three candles only.
+
+<details>
+<summary>Show a solution</summary>
+
+Three small **Point** lights just above the wicks, Temperature 1,900 K, 5 to 15 W each, Radius 1 cm, at slightly different powers so they don't look copied. An emissive flame shape (shot 5-5) for each, so the flames are visible. World near black. Warm light on a near-black background with deep shadows gives the classic candlelit painting look.
+</details>
+
+### 3. Sun direction from a time of day
+
+Write a script that rotates the Sun so it's low in the east at 7 am, high at noon and low in the west at 5 pm (roughly, ignoring latitude).
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+from math import radians
+sun = bpy.data.objects["Sun"]
+def set_time(hour):
+    t = (hour - 6) / 12                 # 0 at 6 am, 1 at 6 pm
+    elevation = 75 * (1 - abs(2 * t - 1))   # 0° at the ends, 75° at noon
+    azimuth = 90 - 180 * t                   # east (90°) to west (-90°)
+    sun.rotation_euler = (radians(90 - elevation), 0, radians(azimuth))
+set_time(7)
+```
+
+A Sun's direction comes only from its rotation; its location doesn't matter. Keyframe `rotation_euler` at several hours and you have a time-lapse. For accurate positions at a real place and date, install the free **Sun Position** extension (Edit > Preferences > Get Extensions).
+</details>
