@@ -1,0 +1,227 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Character animation: a walk cycle"
+scene: h
+module: h3
+meta: about 4 hours · after shots 7-3 and 8-2 · 5-question quiz · 3 exercises
+lede: "A walk cycle is the classic test of character animation, and the first animation almost every game character needs. You'll learn the four key poses of a step (contact, down, passing and up), make the walk loop perfectly, choose between animating in place and with root motion, keep motion on arcs, save poses in the Pose Library, and paste a pose flipped to make the second step from the first. The build is a looping walk cycle for a rigged character."
+video: e_COc0ZVHr0
+videoNote: "A fast, clear method for walk cycles in Blender. This page breaks the walk into its four poses and builds one with a script you can check."
+next:
+  href: lessons/actions-nla/
+  label: "Next: actions and the NLA editor"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Four poses make a step
+
+<Fig name="h3-walk" wide caption="Contact: both feet on the ground, legs apart. Down: the front leg takes the weight and the body drops. Passing: the back leg swings past the standing leg, which is straight, so the body rises. Up: the standing leg pushes off and the body is highest. Then the same four poses with the legs swapped." />
+
+## <span class="sec-tag">Step 1</span>Set up
+
+- A rigged character with **IK feet** (shot 7-3 or Rigify, shot 7-4), facing −Y.
+- Frame rate 24; one cycle of two steps in 24 frames is a relaxed walk (a step every half second). 16 to 20 frames is brisk; 30 or more is a slow amble.
+- Key whole poses: select all the controls and press <kbd>I</kbd> on every key pose, so no control drifts between poses.
+- Work **pose to pose**: key the main poses with **Constant** interpolation first (blocking), then switch to Bezier and refine.
+
+## <span class="sec-tag">Step 2</span>The key poses
+
+For a 24-frame cycle:
+
+| Frame | Pose | What happens |
+|---|---|---|
+| 1 | **Contact** (left forward) | Left heel touches down in front, right toe at the back; arms opposite to legs |
+| 4 | **Down** | Left foot flat, knee bends to absorb the weight; hips lowest |
+| 7 | **Passing** | Right foot swings past the left; left leg straight; hips back up |
+| 10 | **Up** | Left heel lifts, pushing off; hips highest; right leg reaching forward |
+| 13 | **Contact** (right forward) | The first contact, mirrored |
+| 16, 19, 22 | Down, passing, up | Mirrored |
+| 25 | Contact (left) again | Identical to frame 1, so the loop is seamless |
+
+**Paste flipped**: after posing frame 1, select all controls, <kbd>Ctrl</kbd>+<kbd>C</kbd>, go to frame 13, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>. The .L/.R names (shot 7-1) let Blender mirror it. Do the same for down, passing and up. Copy frame 1 to frame 25 unflipped.
+
+## <span class="sec-tag">Step 3</span>Making it loop and feel alive
+
+- The animation range is 1 to 24, with the matching key on 25, so playback goes 24 → 1 smoothly. Add a **Cycles** modifier (shot 8-2) to all curves to see several loops.
+- **Arcs**: hands, head and hips move on curved paths, not straight lines. Turn on **Motion Paths** (Object or Pose data > Motion Paths) to see them, and adjust poses until the paths are smooth arcs.
+- **Overlap**: the arms swing opposite to the legs, slightly behind them in time (shift the arm keys a frame or two later); the head bobs a frame after the hips.
+- **Hips**: they also rotate a little around Z (towards the forward leg) and tilt around Y (down on the side of the swinging leg).
+
+## <span class="sec-tag">Step 4</span>In place or root motion
+
+- **In place**: the character walks on the spot, the feet sliding back along the ground on each step. Games usually want this: the engine moves the character, and the animation's speed should match its movement speed.
+- **Root motion**: the character actually travels forward, carried by a root bone. Unity and Unreal can read the root bone's movement and use it to move the character, which avoids foot sliding.
+
+To check foot sliding in place, look at the planted foot from the side: between contact and passing it should move back at the same speed every frame (Linear interpolation on the foot's forward channel helps).
+
+## <span class="sec-tag">Step 5</span>The Pose Library
+
+Save good poses as **pose assets**: in Pose Mode, select the controls and use **Pose > Create Pose Asset** (or the Asset Shelf at the bottom of the viewport). They appear in the Asset Shelf: click to apply, or drag to blend. Build up a library of contact, passing, idle and hand poses, and reuse them across shots and characters with the same rig.
+
+<Callout kind="game" title="Walk speed and the engine">
+Measure the cycle: stride length (how far the planted foot moves back) × 2 steps ÷ cycle time = walking speed. With a 0.6 m stride and 24 frames at 24 fps, that's 1.2 m/s. Set the character's movement speed in Unity or Unreal to match, or use root motion, and the feet won't slide.
+</Callout>
+
+## <span class="sec-tag">Step 6</span>Build it
+
+<Steps title="Walk cycle">
+
+1. Rig with IK feet, a hip control and pole targets. Frames 1 to 24 at 24 fps.
+2. Block the four poses for the left step at frames 1, 4, 7, 10, with Constant interpolation.
+3. Paste flipped to frames 13, 16, 19, 22. Copy frame 1 to 25.
+4. Switch to Bezier; add Cycles modifiers; play. Fix foot sliding and pops in the Graph Editor.
+5. Add arm swings (opposite to legs, a frame late), hip rotation, and a head bob. Check arcs with Motion Paths.
+
+</Steps>
+
+The script builds a pair of IK legs and keys the four poses for each step, the second step mirroring the first, then checks the loop, that the hips are lowest on the down poses and highest on the up poses, and that frame 13 is frame 1 with the legs swapped:
+
+<Code file="walk_cycle.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians
+from mathutils import Vector
+from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+scene.render.fps = 24
+scene.frame_start, scene.frame_end = 1, 24     # one full cycle: two steps
+
+# ---- a simple biped's legs: hip control, IK legs with foot controls (as in shot 7-3)
+bpy.ops.object.armature_add()
+rig = bpy.context.active_object
+rig.name = "Walker"
+bpy.ops.object.mode_set(mode='EDIT')
+eb = rig.data.edit_bones
+eb.remove(eb[0])
+def bone(name, head, tail, parent=None, connect=False, deform=True):
+    b = eb.new(name)
+    b.head, b.tail, b.parent, b.use_connect, b.use_deform = Vector(head), Vector(tail), parent, connect, deform
+    return b
+hips = bone("hips", (0, 0, 1.0), (0, 0, 1.2))
+for side, x in (("L", 0.12), ("R", -0.12)):
+    thigh = bone(f"thigh.{side}", (x, 0, 1.0), (x, -0.03, 0.55), hips)
+    shin = bone(f"shin.{side}", (x, -0.03, 0.55), (x, 0, 0.1), thigh, True)
+    bone(f"foot_ik.{side}", (x, 0, 0.1), (x, -0.15, 0.1), None, deform=False)
+    bone(f"pole.{side}", (x, -0.6, 0.55), (x, -0.7, 0.55), None, deform=False)
+bpy.ops.object.mode_set(mode='POSE')
+pb = rig.pose.bones
+for side in "LR":
+    ik = pb[f"shin.{side}"].constraints.new('IK')
+    ik.target, ik.subtarget, ik.chain_count = rig, f"foot_ik.{side}", 2
+    ik.pole_target, ik.pole_subtarget, ik.pole_angle = rig, f"pole.{side}", radians(-90)
+
+# ---- the four key poses of a step; the second step is the same with left and right swapped
+# foot positions are in each control's own space: +y points forward along the foot, z is up
+STRIDE = 0.3                                   # half a step length, in metres
+def step(start, front, back):
+    # contact: legs apart, both feet down     down: weight lands, hips lowest
+    # passing: back foot swings past, hips up    up: pushing off, hips highest
+    keys = [(start, STRIDE, -STRIDE, 0.0, 0.03),         # contact
+            (start + 3, STRIDE * 0.5, -STRIDE * 0.6, 0.05, 0.07),   # down
+            (start + 6, 0.0, 0.0, 0.12, 0.0),            # passing
+            (start + 9, -STRIDE * 0.5, STRIDE * 0.6, 0.06, -0.02)]  # up
+    for frame, front_y, back_y, lift, drop in keys:
+        pb[f"foot_ik.{front}"].location = (0, front_y, 0)
+        pb[f"foot_ik.{back}"].location = (0, back_y, lift)
+        pb["hips"].location = (0, 0, -drop)
+        for name in (f"foot_ik.{front}", f"foot_ik.{back}", "hips"):
+            pb[name].keyframe_insert("location", frame=frame)
+
+step(1, "L", "R")        # frames 1-10: left foot forward, right foot swings through
+step(13, "R", "L")       # frames 13-22: the same, mirrored: what "paste flipped" gives you
+# close the loop: frame 25 = frame 1
+for name in ("foot_ik.L", "foot_ik.R", "hips"):
+    src = {"foot_ik.L": (0, STRIDE, 0), "foot_ik.R": (0, -STRIDE, 0), "hips": (0, 0, -0.03)}[name]
+    pb[name].location = src
+    pb[name].keyframe_insert("location", frame=25)
+for fc in animdata_get_channelbag_for_assigned_slot(rig.animation_data).fcurves:
+    fc.modifiers.new('CYCLES')                 # play it forever
+
+def sample(frame):
+    scene.frame_set(frame)
+    bpy.context.view_layer.update()
+    return {n: tuple(round(v, 3) for v in pb[n].location) for n in ("foot_ik.L", "foot_ik.R", "hips")}
+heights = {f: sample(f)["hips"][2] for f in (1, 4, 7, 10, 13, 16, 19, 22)}
+print("Hip height through the cycle:", heights)
+print("Frame 1:", sample(1), "\nFrame 13:", sample(13))
+print("Frame 25 equals frame 1:", sample(25) == sample(1))
+# check: sample(25) == sample(1) and sample(49) == sample(1)
+# check: min(heights, key=heights.get) in (4, 16) and max(heights, key=heights.get) in (10, 22)
+# check: sample(13)["foot_ik.L"] == sample(1)["foot_ik.R"]
+```
+</Code>
+
+The script only moves feet and hips; that's enough for the legs to walk, because IK bends the knees. A full walk adds arms, spine, head and the hip rotations from Step 3.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| A hitch at the loop point | Frame 25 doesn't match frame 1, or the range includes 25 | Copy frame 1 to 25; range 1 to 24 |
+| Feet slide while planted | Uneven backward speed | Linear interpolation on the planted foot's forward channel |
+| Knees snap or pop straight | Foot control further than the leg can reach | Lower the hips a little, or shorten the stride |
+| Paste flipped puts the pose on the wrong side | Bone names lack .L/.R | Rename with suffixes |
+| The walk looks robotic | No overlap, hips flat | Offset arms and head; add hip rotation and bob |
+| In the game the character skates | Animation speed and movement speed differ | Match speeds, or use root motion |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'In which pose are the hips lowest?', o:['Contact','Down','Passing','Up'], a:1, w:'The front leg bends to absorb the weight.'},
+  {q:'In the passing pose, the standing leg is:', o:['Bent deeply','Straight','Off the ground','Behind'], a:1, w:'A straight standing leg lifts the body.'},
+  {q:'How do you make the second step quickly from the first?', o:['Re-pose everything','Copy the pose and paste it flipped','Mirror modifier','Scale keys by −1'], a:1, w:'Ctrl+Shift+V pastes mirrored using .L/.R names.'},
+  {q:'For a seamless loop over frames 1 to 24, what goes on frame 25?', o:['Nothing','A copy of frame 1','The passing pose','A random pose'], a:1, w:'The curve leaves frame 24 heading back into frame 1\'s pose.'},
+  {q:'What is root motion?', o:['Animating the root of a tree','The character really travels, carried by a root bone the engine can read','A modifier','The hip bob'], a:1, w:'The engine uses the root bone\'s movement to move the character.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A run
+
+Turn the walk into a run.
+
+<details>
+<summary>Show a solution</summary>
+
+Shorter cycle (12 to 16 frames for two steps). Replace the down pose with a deeper crouch on landing, and add a **flight** phase: on the up pose both feet leave the ground (hips highest, the back leg's foot lifting before the front one lands). Longer stride, more forward lean in the spine, arms bent to 90° and swinging harder. Same four-pose idea, more extreme.
+</details>
+
+### 2. Personality
+
+Make two walks with the same rig: a tired walk and a proud walk.
+
+<details>
+<summary>Show a solution</summary>
+
+**Tired**: slower (32 frames), short stride, small hip bob, head forward and down, shoulders slumped, arms hanging with little swing, feet barely lifting at passing. **Proud**: chest up and back, chin up, longer stride, a small bounce on the up pose, bigger arm swing. The key poses stay contact, down, passing, up; timing and the spine and head do the acting.
+</details>
+
+### 3. Measure the stride
+
+Write a script that prints how far the left foot control moves between its forward and back extremes over the cycle, and the resulting walk speed.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+scene = bpy.context.scene
+rig = bpy.data.objects["Walker"]
+foot = rig.pose.bones["foot_ik.L"]
+ys = []
+for f in range(scene.frame_start, scene.frame_end + 1):
+    scene.frame_set(f)
+    ys.append((rig.matrix_world @ foot.head).y)
+stride = max(ys) - min(ys)
+seconds = (scene.frame_end - scene.frame_start + 1) / scene.render.fps
+print(f"stride {stride:.2f} m, speed {2 * stride / seconds:.2f} m/s")
+```
+
+Two steps per cycle, each covering one stride, gives the speed the engine should move the character at.
+</details>

@@ -1,0 +1,214 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Animating cameras, paths and constraints"
+scene: h
+module: h5
+meta: about 2 hours · after shots 6-2 and 7-3 · 5-question quiz · 3 exercises
+lede: "Some of the best animation in Blender has almost no keyframes: constraints do the work. You'll send a camera along a curve with Follow Path, keep it aimed with Track To, animate its focus, and have a hand pick up a cup with Child Of, switching the constraint on with a single key on its influence. The builds are a fly-around camera and a pick-up you can reuse for any prop."
+video: N_sfkS8Kr7o
+videoNote: "A short, direct demo of a camera on a path aimed at a target. This page adds the Child Of pick-up and a script that checks the aim frame by frame."
+next:
+  href: lessons/grease-pencil/
+  label: "Next: Grease Pencil, drawing in 3D"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Constraints instead of keys
+
+<Fig name="h5-camera" wide caption="Left: Follow Path carries the camera round a circle, and Track To turns it to face the subject on every frame, so a 120-frame orbit needs no camera keys at all. Right: the cup has a Child Of constraint to the hand, switched off until frame 20 and on after, so it waits on the table and then travels with the hand." />
+
+## <span class="sec-tag">Step 1</span>A camera on a path
+
+1. Add a curve for the route: a **Bezier Circle** for an orbit, or a **Path** you shape in Edit Mode for a fly-through.
+2. Select the camera, clear its location (<kbd>Alt</kbd>+<kbd>G</kbd>) and rotation (<kbd>Alt</kbd>+<kbd>R</kbd>): Follow Path adds the curve's position on top of the camera's own.
+3. Add a **Follow Path** constraint, target the curve, and press **Animate Path**. That keys the curve's **Evaluation Time** from 0 to its **Frames** value (Curve data > Path Animation), so one trip takes that many frames.
+4. Change the speed by changing **Frames**, or ease in and out by editing the Evaluation Time curve in the Graph Editor.
+
+**Follow Curve** turns the camera along the path's direction. For a camera that should look at something, leave it off and add **Track To** instead.
+
+## <span class="sec-tag">Step 2</span>Aiming and focus
+
+- **Track To** with Target = the subject (or an empty you can animate), **Track Axis −Z** and **Up Y**: a camera looks down its own −Z.
+- **Damped Track** is the simpler cousin (no up axis); **Locked Track** turns around one axis only, good for a turret or a billboard.
+- Focus: Camera data > **Depth of Field**, **Focus on Object** = the subject. The focus follows it automatically. For a **focus pull**, aim at an empty and key its position from the near object to the far one, or key **Focus Distance** directly.
+
+Constraints are evaluated top to bottom in the stack, so put Follow Path first and Track To after it.
+
+## <span class="sec-tag">Step 3</span>Child Of: picking things up
+
+**Child Of** makes an object follow another as if parented, but you can switch it on and off.
+
+1. On the cup, add **Child Of**, target = the hand (or a hand bone: pick the armature, then the bone).
+2. Go to the grab frame. Press **Set Inverse**: this records where the cup is now, so it doesn't jump when the constraint turns on.
+3. Key **Influence** 0 on the frame before the grab and 1 on the grab frame. Set those keys to **Constant** so it snaps rather than slides.
+4. To put the cup down, add a second Child Of to the table (or an empty on it), and switch influences the other way at the release frame. Set Inverse on that one at its own frame.
+
+<Callout kind="game" title="In-game, props attach by script">
+Constraints don't export to game engines; baked transforms do. For a cinematic, bake the result (Object > Animation > **Bake Action**, with Visual Keying) before exporting. For gameplay, export the hand animation alone and attach the prop to a hand socket in the engine at the grab moment: a socket on the skeleton in Unreal, or parenting to the hand bone's transform in Unity.
+</Callout>
+
+## <span class="sec-tag">Step 4</span>Build it
+
+<Steps title="Fly-around and pick-up">
+
+1. Add a subject (Suzanne) and a Bezier Circle of radius 6, lifted 2.5 m.
+2. Camera: clear transforms, Follow Path to the circle, Animate Path, Frames 120.
+3. Add Track To the subject, −Z and Y. Turn on Depth of Field, focus on the subject, f/1.8.
+4. Add an empty "Hand" and key it: start, down to the cup at frame 20, up at 40, across at 60.
+5. Cup: Child Of the hand; at frame 20, Set Inverse; key Influence 0 at 19 and 1 at 20 (Constant).
+
+</Steps>
+
+The script builds both, then checks that the camera keeps the same distance from the subject while travelling round, points straight at it on two frames, and that the cup stays on the table until the grab and then follows the hand:
+
+<Code file="orbit_and_pickup.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from math import radians
+from mathutils import Vector
+from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
+
+scene = bpy.context.scene
+scene.frame_start, scene.frame_end = 1, 120
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+cam = bpy.data.objects["Camera"]
+
+# ---- part 1: a fly-around camera on a path, always looking at the subject
+bpy.ops.mesh.primitive_monkey_add(location=(0, 0, 1))
+subject = bpy.context.active_object
+bpy.ops.curve.primitive_bezier_circle_add(radius=6, location=(0, 0, 2.5))
+path = bpy.context.active_object
+path.name = "CameraPath"
+path.data.path_duration = 120                 # frames for one trip around (the path's own clock)
+cam.location = (0, 0, 0)                      # Follow Path adds the curve's position on top of this
+cam.rotation_euler = (0, 0, 0)
+follow = cam.constraints.new('FOLLOW_PATH')
+follow.target = path
+follow.use_curve_follow = False               # Track To does the aiming instead
+bpy.ops.object.select_all(action='DESELECT')
+override = {"object": cam, "active_object": cam, "selected_objects": [cam], "constraint": follow}
+with bpy.context.temp_override(**override):
+    bpy.ops.constraint.followpath_path_animate(constraint=follow.name, owner='OBJECT')   # the "Animate Path" button
+aim = cam.constraints.new('TRACK_TO')
+aim.target = subject
+aim.track_axis, aim.up_axis = 'TRACK_NEGATIVE_Z', 'UP_Y'   # a camera looks down its −Z
+
+# animated focus: depth of field on the subject
+cam.data.dof.use_dof = True
+cam.data.dof.focus_object = subject
+cam.data.dof.aperture_fstop = 1.8
+
+def cam_state(frame):
+    scene.frame_set(frame)
+    m = cam.matrix_world
+    pos = m.translation
+    look = (m.to_3x3() @ Vector((0, 0, -1))).normalized()
+    to_subject = (subject.location - pos).normalized()
+    return pos.copy(), look.dot(to_subject)
+p1, aim1 = cam_state(1)
+p60, aim60 = cam_state(61)
+print(f"frame 1 at {tuple(round(v, 2) for v in p1)}, frame 61 at {tuple(round(v, 2) for v in p60)}")
+print(f"aim (1.0 = dead on): {aim1:.4f}, {aim60:.4f}")
+
+# ---- part 2: a hand picks up a cup with Child Of, switched on by a key
+hand = bpy.data.objects.new("Hand", None)
+scene.collection.objects.link(hand)
+for frame, loc in ((1, (2, 0, 1.5)), (20, (3, 0, 0.6)), (40, (3, 0, 2.0)), (60, (1, 2, 2.0))):
+    hand.location = loc
+    hand.keyframe_insert("location", frame=frame)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.15, depth=0.3, location=(3, 0, 0.6))
+cup = bpy.context.active_object
+cup.name = "Cup"
+hold = cup.constraints.new('CHILD_OF')
+hold.target = hand
+scene.frame_set(20)                            # the moment of the grab
+bpy.context.view_layer.update()
+hold.set_inverse_pending = True               # the "Set Inverse" button: keep the cup where it is right now
+hold.influence = 0.0
+hold.keyframe_insert("influence", frame=19)
+hold.influence = 1.0
+hold.keyframe_insert("influence", frame=20)
+for fc in animdata_get_channelbag_for_assigned_slot(cup.animation_data).fcurves:
+    for k in fc.keyframe_points:
+        k.interpolation = 'CONSTANT'          # snap on, not fade in
+
+def cup_at(frame):
+    scene.frame_set(frame)
+    return tuple(round(v, 2) for v in cup.matrix_world.translation)
+print("Cup at frames 10, 20, 40, 60:", cup_at(10), cup_at(20), cup_at(40), cup_at(60))
+
+# check: abs((p1 - subject.location).length - (p60 - subject.location).length) < 0.05 and (p1 - p60).length > 10
+# check: aim1 > 0.999 and aim60 > 0.999
+# check: cup_at(10) == (3.0, 0.0, 0.6) and cup_at(20) == (3.0, 0.0, 0.6) and cup_at(40) == (3.0, 0.0, 2.0) and cup_at(60) == (1.0, 2.0, 2.0)
+```
+</Code>
+
+The aim test multiplies the camera's viewing direction by the direction to the subject: 1.0 means it's looking exactly at it.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Camera is offset from the path | It still has its own location | Clear location before adding Follow Path |
+| Camera doesn't move | Path not animated | Animate Path, or key Evaluation Time |
+| Camera points sideways or upside down | Track axis wrong | Track −Z, Up Y for cameras |
+| Cup jumps when Child Of turns on | Set Inverse not done, or done on another frame | Set Inverse on the grab frame |
+| Cup slides towards the hand before the grab | Influence keys use Bezier | Constant interpolation on the influence keys |
+| Camera speeds up and slows down on a custom path | Uneven point spacing | Animate Evaluation Time, or resample the curve |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which axis does a camera look down?', o:['+Y','−Y','+Z','−Z'], a:3, w:'Cameras look down their own −Z, which is why Track To uses −Z.'},
+  {q:'What does Animate Path do?', o:['Draws the curve','Keys the path\'s Evaluation Time','Adds a camera','Bakes the motion'], a:1, w:'It keys Evaluation Time from 0 to the path\'s frame count.'},
+  {q:'Why press Set Inverse on Child Of?', o:['To flip the object','So it keeps its current position when the constraint applies','To invert influence','To delete the parent'], a:1, w:'It stores the offset so the child doesn\'t jump.'},
+  {q:'How do you make a constraint switch on at one frame?', o:['Delete it','Key its Influence from 0 to 1 with Constant interpolation','Move it in the stack','Rename it'], a:1, w:'Influence is animatable like any property.'},
+  {q:'Which constraint makes an object face another?', o:['Follow Path','Child Of','Track To','Limit Location'], a:2, w:'Track To (or Damped Track) aims an axis at a target.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A fly-through
+
+Make a 10-second camera flight through a room that slows at the end to look at a painting.
+
+<details>
+<summary>Show a solution</summary>
+
+Draw a Path through the room (Edit Mode, extrude points along the route). Follow Path with **Follow Curve** on, so the camera faces the way it's going; set Forward Axis to −Z. Path Frames 240 and Animate Path. In the Graph Editor, select the Evaluation Time curve and give its last key a long, flat handle so it eases out. For the final look, add Track To an empty at the painting with influence keyed 0 → 1 over the last second.
+</details>
+
+### 2. Put it down
+
+Extend the build so the hand puts the cup down on a shelf at frame 60.
+
+<details>
+<summary>Show a solution</summary>
+
+Add an empty "Shelf" where the cup should rest. Give the cup a second Child Of targeting Shelf. At frame 60 (hand above the shelf), with that constraint selected, Set Inverse. Key influences: the Hand constraint 1 at 59 and 0 at 60; the Shelf constraint 0 at 59 and 1 at 60, all Constant. The cup now stays on the shelf when the hand moves away.
+</details>
+
+### 3. Distance by script
+
+Write a script that prints the camera's distance to its Track To target every 10 frames, to check an orbit is truly round.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+scene = bpy.context.scene
+cam = scene.camera
+target = next(c.target for c in cam.constraints if c.type == 'TRACK_TO')
+for f in range(scene.frame_start, scene.frame_end + 1, 10):
+    scene.frame_set(f)
+    d = (cam.matrix_world.translation - target.matrix_world.translation).length
+    print(f, round(d, 3))
+```
+
+`matrix_world` includes the constraints' effect; `location` alone doesn't.
+</details>

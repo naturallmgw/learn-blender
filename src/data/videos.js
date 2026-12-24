@@ -49,4 +49,10 @@ export const VIDEOS = {
   npQsp2CoraQ: { title: 'Blender 3.4 Leg & Foot Rig | Tutorial 4', channel: 'MK Graphics', handle: '@mk3dgraphics', length: '', checked: '2026-12-24' },
   'XYQR-7DN1yk': { title: 'How to Auto-Rig a Character in Blender with Rigify (Quick Tutorial)', channel: 'What Make Art', handle: '@WhatMakeArt', length: '', checked: '2026-12-24' },
   '8rMg7bRgogM': { title: 'Rigging Faces in Blender (Shapekeys and Drivers) [Tutorial]', channel: 'Daniel Kreuter', handle: '@DanielKreuter', length: '', checked: '2026-12-24' },
+  FPDRuXozGSM: { title: 'How to Animate a Bouncing Ball in Blender (Beginner Friendly & Easy Tutorial)', channel: 'Sporsho Art', handle: '@sporshoart', length: '', checked: '2026-12-24' },
+  'OpApF-K6kow': { title: 'Blender Graph Editor: Can Animation Curves Improve Your 3D Life?', channel: 'Kev Binge', handle: '@KevBinge', length: '', checked: '2026-12-24' },
+  e_COc0ZVHr0: { title: 'How To Create Walk Cycles in Blender - The Fastest Method', channel: 'Mark Masters', handle: '@MarkMastersAnim', length: '', checked: '2026-12-24' },
+  'AB-GUTzSxhg': { title: 'NLA / Action Editor in Blender and how to use it', channel: 'Markom3D', handle: '@Markom3D', length: '', checked: '2026-12-24' },
+  N_sfkS8Kr7o: { title: 'Blender Move Camera along Path and Track to Camera Target', channel: 'blenderian', handle: '@blenderian.3d', length: '', checked: '2026-12-24' },
+  ZkqZRe9IXQ8: { title: '2D Blender Grease Pencil Basics: Start Animating In 10 Minutes', channel: 'Micah Buzan ANIMATION', handle: '@MicahBuzanANIMATION', length: '', checked: '2026-12-24' },
 };

@@ -1,0 +1,180 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Keyframes and the timeline"
+scene: h
+module: h1
+meta: about 1½ hours · after Scene 1 · 5-question quiz · 3 exercises
+lede: "Animation in Blender is keyframes: you pose something at a few moments in time, and Blender fills in every frame between. You'll insert keyframes and use auto-keying, read the Timeline, set the frame rate and frame range, use the Dope Sheet to move and scale keys, and play animation back. The build is a bouncing ball, the first exercise of every animator."
+video: FPDRuXozGSM
+videoNote: "A bouncing ball animated step by step for beginners. This page adds frame rates, the Dope Sheet and a script you can read key by key."
+next:
+  href: lessons/graph-editor/
+  label: "Next: the Graph Editor and timing"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Poses at moments
+
+<Fig name="h1-keys" wide caption="The ball's nine keyframes, with their frame numbers, and the same keys as diamonds on the Timeline. Bounces get lower and closer together as the ball loses energy; Blender works out every frame in between." />
+
+## <span class="sec-tag">Step 1</span>Inserting keyframes
+
+1. Go to a frame (click on the Timeline or type a number in its frame box).
+2. Pose the object (move, rotate, scale).
+3. Press <kbd>I</kbd> over the 3D viewport: in Blender 4.1 and later it keys **Location, Rotation and Scale** at once (set which in Preferences > Animation > Default Key Channels). <kbd>K</kbd> opens a menu to key a specific set. Or hover any property and press <kbd>I</kbd> to key just that one: keyed fields turn yellow (key on this frame) or green (animated, no key here).
+4. <kbd>Alt</kbd>+<kbd>I</kbd> deletes the key on this frame.
+
+**Auto-keying** (the record button in the Timeline) inserts a key whenever you change something. Fast for blocking out, risky because stray tweaks get keyed too: turn it off when you're not animating.
+
+## <span class="sec-tag">Step 2</span>The Timeline and playback
+
+- **Frame rate** (Output Properties > Format): **24** fps for film and most animation, **30** for video and web, **60** for games and smooth motion. Decide before animating: changing it later changes the speed of everything.
+- **Frame range**: Start and End in the Timeline header. Play with <kbd>Space</kbd>, step one frame with <kbd>Left</kbd>/<kbd>Right</kbd>, jump between keys with <kbd>Up</kbd>/<kbd>Down</kbd>, go to start with <kbd>Shift</kbd>+<kbd>Left</kbd>.
+- Playback may drop frames in a heavy scene: the Timeline's **Playback > Sync** setting chooses between playing every frame slowly or skipping frames to keep time.
+
+## <span class="sec-tag">Step 3</span>The Dope Sheet
+
+The **Dope Sheet** (in the **Animation** workspace) shows every key of every selected object as diamonds on rows, one row per animated property:
+
+- Click and box-select keys; <kbd>G</kbd> moves them in time (snaps to whole frames), <kbd>S</kbd> scales them around the current frame (squash a 2-second move into 1 second), <kbd>Shift</kbd>+<kbd>D</kbd> duplicates, <kbd>X</kbd> deletes.
+- <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> copy keys to another frame or object.
+- **Keyframe types** (<kbd>R</kbd>): mark keys as Keyframe, Breakdown, Moving Hold, Extreme or Jitter, just as labels to organise your work.
+- **Markers** (<kbd>M</kbd> in the Timeline) label moments: "impact", "jump".
+
+## <span class="sec-tag">Step 4</span>Spacing tells the story
+
+Timing (how many frames) makes something feel heavy or light: a bowling ball falls fast and bounces little; a beach ball floats. **Spacing** (how far it moves each frame) shows speed: close frames are slow, far apart frames are fast. A falling ball speeds up, so near the ground its frames are far apart, and at the top of each arc they bunch together. With only keyframes and default interpolation, Blender eases in and out of every key, which is right at the top of an arc and wrong at the ground. The next shot fixes that in the Graph Editor.
+
+<Callout kind="game" title="Frame rates in games">
+Game animations are usually authored at 30 fps (sometimes 24 or 60) and the engine samples them at whatever rate the game runs. Unity and Unreal read the frame rate from the FBX, so set it before you animate and keep it the same across a character's whole animation set.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it: a bouncing ball
+
+<Steps title="Bouncing ball">
+
+1. Frame rate 24, frames 1 to 72. A UV Sphere radius 0.5 m, Shade Smooth, its origin at its centre.
+2. Frame 1: ball up at 3.5 m on the left, <kbd>I</kbd>. Frame 13: on the ground (centre at 0.5 m), moved right, <kbd>I</kbd>.
+3. Each bounce lower and shorter: up at frame 23 (2.3 m), down at 31, up at 38 (1.4 m), down at 44, up at 49 (0.9 m), down at 53, then roll to a stop at 72.
+4. Play. It's floaty and bounces with a soft "cushion" at each landing: that's the default easing, fixed in shot 8-2.
+5. In the Dope Sheet, select all keys and <kbd>G</kbd> 10 to start the whole bounce 10 frames later.
+
+</Steps>
+
+The script keys the same nine poses, reads the height curve back with `evaluate`, then moves every key 10 frames later as the Dope Sheet would and checks the first landing moved with it:
+
+<Code file="bouncing_ball.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+scene.render.fps = 24                          # frames per second
+scene.frame_start, scene.frame_end = 1, 72     # 3 seconds
+
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.5, location=(0, 0, 3))
+ball = bpy.context.active_object
+ball.name = "Ball"
+bpy.ops.object.shade_smooth()
+
+# ---- keyframes: each bounce lower and quicker, moving right the whole time
+# (frame, x, height of the ball's centre)
+poses = [(1, 0, 3.5), (13, 2, 0.5), (23, 3.6, 2.3), (31, 5, 0.5), (38, 6, 1.4),
+         (44, 7, 0.5), (49, 7.6, 0.9), (53, 8, 0.5), (72, 9, 0.5)]
+for frame, x, z in poses:
+    ball.location = (x, 0, z)
+    ball.keyframe_insert("location", frame=frame)       # I in the viewport: Location
+
+channels = animdata_get_channelbag_for_assigned_slot(ball.animation_data)
+z_curve = channels.fcurves.find("location", index=2)
+contacts = [f for f, x, z in poses if z == 0.5]
+
+def z_at(frame):
+    return z_curve.evaluate(frame)
+
+print("Keys on Z:", len(z_curve.keyframe_points), "| contact frames:", contacts)
+print("Height at frame 7 (falling):", round(z_at(7), 2), "| at the first contact:", round(z_at(13), 2))
+
+# ---- move the whole animation 10 frames later (in the Dope Sheet: select all, G, 10)
+for fc in channels.fcurves:
+    for key in fc.keyframe_points:
+        key.co.x += 10
+        key.handle_left.x += 10
+        key.handle_right.x += 10
+scene.frame_set(23)
+print("After shifting, first contact at frame 23: z =", round(ball.location.z, 2))
+# check: len(z_curve.keyframe_points) == len(poses)
+# check: abs(z_at(23) - 0.5) < 1e-6 and 0.5 < z_at(17) < 3.5
+# check: abs(ball.location.z - 0.5) < 1e-6
+```
+</Code>
+
+Each animated property is an **F-Curve**: a curve of value over time, with one point per keyframe and two handles that shape the curve around it. Moving a key in a script means moving its point and both handles; the Dope Sheet does that for you.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Pressing I keys properties you didn't want | Default key channels | K for a specific set, or change Default Key Channels in Preferences |
+| The object jumps back when you change frame | You moved it but didn't key it | Press I after posing (or use auto-keying) |
+| Everything plays too fast or slow | Frame rate changed after animating, or playback dropping frames | Set fps first; Playback > Sync |
+| Stray keys everywhere | Auto-keying left on | Turn auto-keying off; delete extra keys in the Dope Sheet |
+| Can't see keys in the Dope Sheet | Object not selected, or "Only Show Selected" on | Select it, or toggle the arrow filter |
+| The ball sinks into the floor | Origin not at its centre, or contact keys too low | Origin to geometry; contact height = radius |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'Which key inserts a keyframe over the 3D viewport?', o:['K','I','G','A'], a:1, w:'I keys the default channels; K opens a menu.'},
+  {q:'What frame rate is usual for film-style animation?', o:['12','24','48','120'], a:1, w:'24 fps; 30 for video, 60 for games.'},
+  {q:'In the Dope Sheet, how do you make an animation half as long?', o:['G','Select its keys and scale them with S by 0.5','Change fps','Delete half the keys'], a:1, w:'Scaling keys in time squashes or stretches timing.'},
+  {q:'What does auto-keying do?', o:['Plays the animation','Inserts a key whenever you change something','Deletes keys','Makes loops'], a:1, w:'Handy, but it keys accidental tweaks too.'},
+  {q:'A falling ball speeds up. So near the ground its frames are:', o:['Close together','Far apart','Identical','Missing'], a:1, w:'Faster motion means more distance per frame.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Heavy and light
+
+Animate a bowling ball and a beach ball dropped from the same height.
+
+<details>
+<summary>Show a solution</summary>
+
+**Bowling ball**: falls in about 12 frames, one small bounce (to 10% of the drop) over 6 frames, then rolls. **Beach ball**: falls in about 20 frames, bounces back to 70% of the height, then 50%, then 35%, each bounce taking a little less time. Same scene, same keys tool: only timing and spacing make one heavy and one light.
+</details>
+
+### 2. A spinning sign
+
+Make a sign spin round once every 2 seconds forever.
+
+<details>
+<summary>Show a solution</summary>
+
+At 24 fps: frame 1 Rotation Z 0°, key; frame 49 Rotation Z 360°, key. In the Graph Editor, select the curve, set interpolation **Linear** (T) so the speed is constant, and add a **Cycles** modifier (shot 8-2) so it repeats forever. Or key with Linear interpolation from the start: Preferences > Animation > Default Interpolation.
+</details>
+
+### 3. List every keyframe
+
+Write a script that prints the frames of every key on the active object, per property.
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
+obj = bpy.context.active_object
+channels = animdata_get_channelbag_for_assigned_slot(obj.animation_data)
+for fc in channels.fcurves:
+    frames = [int(k.co.x) for k in fc.keyframe_points]
+    print(f"{fc.data_path}[{fc.array_index}]: {frames}")
+```
+
+`data_path` and `array_index` name the property: `location[2]` is Z location. In Blender 5 the curves live in the action's channel bag for the object, which is what the helper finds.
+</details>

@@ -1,0 +1,219 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "Actions and the NLA editor"
+scene: h
+module: h4
+meta: about 2½ hours · after shot 8-3 · 5-question quiz · 3 exercises
+lede: "A game character needs many animations on one rig: idle, walk, run, jump, attack. In Blender each one is an action. You'll learn actions and action slots, the Action Editor, keeping actions safe with a fake user, pushing actions down into NLA strips, blending and layering strips, and giving each clip its own frame range so it exports cleanly. The build is a rig with idle, walk, run and jump stored side by side."
+video: AB-GUTzSxhg
+videoNote: "A clear walkthrough of the Action Editor and the NLA. This page adds action slots, layering and a checked script that builds four clips."
+next:
+  href: lessons/camera-path-animation/
+  label: "Next: animating cameras, paths and constraints"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Clips on tracks
+
+<Fig name="h4-nla" wide caption="Each action sits in an NLA strip on its own track. Muted tracks don't play, so you preview one clip at a time. A strip on a higher track with the Add blend mode adds its motion on top of what's below, like a lean layered over a walk." />
+
+## <span class="sec-tag">Step 1</span>Actions and slots
+
+When you key anything, Blender stores the curves in an **action** (a data-block, like a mesh or material). The object's **active action** is the one that plays.
+
+- An action has **slots**: one per thing it animates. That lets one action hold, say, a character's body and its camera together. For a single rig you'll see one slot, named after the object (for example `OBHero`).
+- When you assign an action to an object, Blender picks a matching slot or makes one.
+- Actions with no users are deleted when the file is saved, unless they have a **fake user** (the shield icon). Turn it on for every clip you want to keep.
+
+## <span class="sec-tag">Step 2</span>The Action Editor
+
+Dope Sheet > mode **Action Editor**. Its header has the action selector:
+
+- **New** (the duplicate icon) copies the current action as a starting point; rename it Walk, Run and so on.
+- The dropdown switches between actions; the shield sets the fake user.
+- **Manual Frame Range** (in the action's sidebar, <kbd>N</kbd>) gives the clip its own start and end. Exporters use it as the clip's length, and it also sets the loop length for Cycles.
+- **Push Down** moves the current action into the NLA as a strip and clears the active action, ready for the next one.
+- **Stash** saves it to a muted NLA track so it isn't lost, without leaving it in the playing stack.
+
+## <span class="sec-tag">Step 3</span>The NLA editor
+
+**Nonlinear Animation** (NLA) treats actions as clips you can arrange and mix.
+
+- **Tracks** stack upwards; a higher track is applied after the ones below.
+- **Strips** are actions placed in time. <kbd>G</kbd> moves one; <kbd>S</kbd> scales it (plays faster or slower); in the sidebar set **Repeat**, **Blend In/Out**, **Extrapolation** (Hold or Nothing) and **Blending** (Replace, Combine, Add, Subtract, Multiply).
+- The checkbox on a track mutes it; the star **solos** it.
+- <kbd>Tab</kbd> on a strip enters **tweak mode**: edit its action's keys in the other editors, then <kbd>Tab</kbd> out.
+
+Uses: chain a walk into a run with a blend between them, layer a wave on top of a walk, or loop a 24-frame clip ten times without copying keys.
+
+## <span class="sec-tag">Step 4</span>Clips for a game
+
+For Unity or Unreal you want each animation as a separate, named clip:
+
+- One action per clip, named exactly (Idle, Walk, Run, Jump), with a fake user and its frame range set.
+- Loops (idle, walk, run) end on the same pose they start; one-shots (jump, attack) don't need to.
+- In FBX export, **Bake Animation** on, **All Actions** on (every action becomes a clip) or **NLA Strips** on (every strip becomes a clip). Turn off what you don't want, or unused actions export too.
+- Keep root motion consistent: either all clips walk in place or all travel with the root (shot 8-3).
+
+<Callout kind="game" title="Naming carries through">
+Unity names the imported clips after the actions (sometimes prefixed with the armature's name, like Armature|Walk). Unreal makes an Animation Sequence asset per action. Name them well in Blender and you won't rename dozens of clips later. Shot 11-2 and 11-3 export a full character.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it
+
+<Steps title="Four clips on one rig">
+
+1. Animate Idle (49 frames of breathing). Turn on its fake user and Manual Frame Range 1 to 49. **Push Down**.
+2. With the action empty, click **New**, name it Walk, animate a 24-frame walk (shot 8-3). Fake user, range, Push Down.
+3. Repeat for Run (16 frames) and Jump (30 frames, not looping).
+4. In the NLA, mute every track but one to preview it; or solo it with the star.
+5. Optional layer: a small Lean action on a top track with blending **Add**.
+
+</Steps>
+
+The script makes the four actions on one object, pushes them into NLA tracks, previews Walk, and adds an additive Lean layer, then checks the track order, the layered rotation, and that every clip has a fake user and its own range:
+
+<Code file="clips_on_one_rig.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
+
+scene = bpy.context.scene
+hero = bpy.data.objects["Cube"]
+hero.name = "Hero"
+hero.animation_data_create()
+ad = hero.animation_data
+
+# ---- four named actions on one object, like the clips a game character needs
+def make_action(name, length, keys):
+    """keys: {frame: (z, rot_x)} ; makes the action, keys it, and returns it"""
+    act = bpy.data.actions.new(name)
+    act.use_fake_user = True                  # keep it saved even when nothing uses it
+    act.use_frame_range = True                # the clip's own start and end (exported as its length)
+    act.frame_range = (1, length)
+    ad.action = act                           # assigning creates and picks a slot for this object
+    for frame, (z, rx) in keys.items():
+        hero.location.z, hero.rotation_euler.x = z, rx
+        hero.keyframe_insert("location", index=2, frame=frame)
+        hero.keyframe_insert("rotation_euler", index=0, frame=frame)
+    if name != "Jump":                        # loops repeat; a jump plays once
+        for fc in animdata_get_channelbag_for_assigned_slot(ad).fcurves:
+            fc.modifiers.new('CYCLES')
+    return act
+
+idle = make_action("Idle", 49, {1: (1.0, 0.0), 25: (1.03, 0.0), 49: (1.0, 0.0)})        # slow breathing
+walk = make_action("Walk", 25, {1: (1.0, 0.1), 7: (1.08, 0.1), 13: (1.0, 0.1), 19: (1.08, 0.1), 25: (1.0, 0.1)})
+run = make_action("Run", 17, {1: (1.0, 0.3), 5: (1.25, 0.3), 9: (1.0, 0.3), 13: (1.25, 0.3), 17: (1.0, 0.3)})
+jump = make_action("Jump", 31, {1: (1.0, 0.0), 6: (0.8, 0.0), 16: (2.5, -0.2), 26: (1.0, 0.0), 31: (1.0, 0.0)})
+print("Slot on the walk action:", walk.slots[0].identifier, "| all actions:", [a.name for a in bpy.data.actions])
+
+# ---- push them down to the NLA: one track each, muted except the one you preview
+ad.action = None
+for act in (idle, walk, run, jump):
+    track = ad.nla_tracks.new()
+    track.name = act.name
+    track.strips.new(act.name, int(act.frame_range[0]), act)
+    track.mute = act is not walk              # Walk is the clip we look at
+
+def z_at(frame):
+    scene.frame_set(frame)
+    return round(hero.matrix_world.translation.z, 3)
+print("Walk on its own, frames 1, 7, 13:", z_at(1), z_at(7), z_at(13))
+walk_peak = z_at(7)
+
+# ---- layering: an additive "lean" on top of the walk
+lean = bpy.data.actions.new("Lean")
+lean.use_fake_user = True
+ad.action = lean
+hero.rotation_euler.x = 0.15
+hero.keyframe_insert("rotation_euler", index=0, frame=1)
+ad.action = None
+top = ad.nla_tracks.new()                     # new tracks go on top, and the top evaluates last
+top.name = "Lean layer"
+s = top.strips.new("Lean", 1, lean)
+s.blend_type = 'ADD'
+s.frame_end = 25
+scene.frame_set(7)
+print("Rotation X with Walk + additive Lean:", round(hero.rotation_euler.x, 3))
+
+# check: [t.name for t in ad.nla_tracks] == ["Idle", "Walk", "Run", "Jump", "Lean layer"]
+# check: walk_peak == 1.08 and abs(hero.rotation_euler.x - 0.25) < 1e-4
+# check: all(a.use_fake_user for a in (idle, walk, run, jump)) and tuple(run.frame_range) == (1.0, 17.0)
+```
+</Code>
+
+Walk tilts the hero by 0.1 radians, and the additive Lean adds 0.15, so the result at frame 7 is 0.25. With **Replace** instead of Add, the Lean strip would set the tilt to 0.15 outright.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| An action vanished after saving | No users and no fake user | Turn on the shield before saving |
+| New keys go into the wrong clip | The previous action is still active | Push Down or unlink it, then New |
+| Assigning an action does nothing | Its slot is for another object, or no slot matches | Pick the slot in the Action Editor's slot selector |
+| Two clips play at once | Both tracks unmuted with Replace blending, higher one partly covering | Mute or solo tracks to preview one |
+| Exported file has dozens of clips | All Actions exports every action, including old tests | Delete unused actions, or export NLA Strips instead |
+| A one-shot clip holds its last pose forever in the NLA | Extrapolation Hold | Set it to Nothing |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What is an action?', o:['A modifier','A data-block holding animation curves','An NLA track','A keyframe'], a:1, w:'Actions store F-curves and can be swapped on an object.'},
+  {q:'Why give an action a fake user?', o:['To export it','So it isn\'t deleted on save when nothing uses it','To loop it','To make it additive'], a:1, w:'Unused data-blocks without users are removed on save.'},
+  {q:'What does Push Down do?', o:['Lowers the object','Moves the active action into an NLA strip','Deletes keys','Bakes physics'], a:1, w:'It makes a strip and frees the active action slot for the next one.'},
+  {q:'A strip with blending Add on a higher track:', o:['Replaces everything below','Adds its values on top of what\'s below','Mutes the track','Plays backwards'], a:1, w:'Additive layers are for leans, breathing and small offsets.'},
+  {q:'Which FBX option exports every action as its own clip?', o:['Apply Modifiers','All Actions','Leaf Bones','Selected Objects'], a:1, w:'With Bake Animation on, All Actions writes one clip per action.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. A walk into a run
+
+In the NLA, make a 3-second shot where the character walks, then breaks into a run.
+
+<details>
+<summary>Show a solution</summary>
+
+Put Walk on one track with **Repeat** 3 (frames 1 to 73). Put Run on the track above, starting at frame 61, Repeat 4. On the Run strip set **Blend In** 12 frames and blending Replace: across frames 61 to 73 it fades in over the walk. Match the feet: slide the Run strip a few frames so a contact pose of the run lines up with a contact pose of the walk.
+</details>
+
+### 2. A waving walk
+
+Layer a hand wave over the walk, only on the arm.
+
+<details>
+<summary>Show a solution</summary>
+
+Make a Wave action that keys only the right arm's bones. Put it on a track above Walk with blending **Replace**: because Wave has no curves for the legs, the walk still drives them, and only the arm is replaced. Add Blend In/Out of 6 frames so the arm eases into the wave. Use **Combine** instead if you want the wave added to the arm's walking swing.
+</details>
+
+### 3. List the clips
+
+Write a script that prints every action with a fake user, its frame range in seconds, and whether its last frame matches its first (a loop).
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
+fps = bpy.context.scene.render.fps
+obj = bpy.context.active_object
+ad = obj.animation_data
+for act in bpy.data.actions:
+    if not act.use_fake_user:
+        continue
+    start, end = act.frame_range
+    ad.action = act
+    curves = animdata_get_channelbag_for_assigned_slot(ad).fcurves
+    loops = all(abs(fc.evaluate(start) - fc.evaluate(end)) < 1e-4 for fc in curves)
+    print(f"{act.name:8} {(end - start) / fps:.2f} s  {'loop' if loops else 'one-shot'}")
+ad.action = None
+```
+
+`fc.evaluate(frame)` reads a curve's value without changing the scene frame. The test only compares poses, so a jump that lands back in its starting pose also prints "loop": the name tells you it's a one-shot.
+</details>

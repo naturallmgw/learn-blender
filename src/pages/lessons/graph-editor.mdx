@@ -1,0 +1,192 @@
+---
+layout: ../../layouts/Lesson.astro
+title: "The Graph Editor and timing"
+scene: h
+module: h2
+meta: about 2½ hours · after shot 8-1 · 5-question quiz · 3 exercises
+lede: "Keyframes set the poses; the curves between them set the feel. You'll read F-curves in the Graph Editor, choose interpolation (Bezier, Linear, Constant and the easing presets), shape motion with handle types, loop and wobble animation with the Cycles and Noise modifiers, and apply three classic principles: squash and stretch, anticipation, and follow-through. The build is a looping bouncing ball with squash and stretch that finally feels like it has weight."
+video: OpApF-K6kow
+videoNote: "A friendly tour of the Graph Editor and animation curves. This page adds handle types, F-curve modifiers and a bounce you can check frame by frame."
+next:
+  href: lessons/walk-cycle/
+  label: "Next: character animation, a walk cycle"
+---
+import Fig from '../../components/Fig.astro';
+import Steps from '../../components/Steps.astro';
+import Callout from '../../components/Callout.astro';
+import Code from '../../components/Code.astro';
+import Quiz from '../../components/Quiz.astro';
+
+## <span class="sec-tag">The picture</span>Read the curve
+
+<Fig name="h2-curves" wide caption="Height over time for a bouncing ball. With default smooth handles, the ball slows down as it reaches the ground, which looks like it lands on a cushion. A real ball falls faster and faster and changes direction instantly: sharp points at each contact, smooth only at the top of each arc." />
+
+## <span class="sec-tag">Step 1</span>The Graph Editor
+
+Switch the Dope Sheet to the **Graph Editor** (<kbd>Ctrl</kbd>+<kbd>Tab</kbd> toggles between them). Each animated channel is a coloured curve: X red, Y green, Z blue. Time runs left to right, value bottom to top.
+
+- <kbd>Home</kbd> frames all curves; <kbd>Ctrl</kbd>+middle-drag zooms each axis separately.
+- Click a channel in the list to show only that curve (or <kbd>Shift</kbd>+<kbd>H</kbd> to hide the others).
+- Select keys and handles like vertices: <kbd>G</kbd>, <kbd>R</kbd>, <kbd>S</kbd>. Moving a key up changes its value; sideways changes its time.
+- **The slope is the speed**: steep means fast, flat means still. A curve that flattens into a key means easing in.
+
+## <span class="sec-tag">Step 2</span>Interpolation and handles
+
+<kbd>T</kbd> sets **interpolation** (how the curve travels from a key to the next):
+
+| Interpolation | Feels like | Use for |
+|---|---|---|
+| **Bezier** (default) | Smooth, eases in and out | Most organic motion |
+| **Linear** | Constant speed, sharp corners | Spinning wheels, conveyor belts, loops |
+| **Constant** | Jumps, holds until the next key | Blocking (pose to pose), stop-motion, switching things on |
+| **Easing presets** (Sine, Back, Bounce, Elastic) | Ready-made feels | Motion graphics, UI-style animation |
+
+<kbd>V</kbd> sets **handle type** on Bezier keys: **Auto Clamped** (default, never overshoots), **Auto**, **Vector** (points straight at the neighbouring key, giving a sharp corner), **Aligned** (handles stay in line, smooth), **Free** (each handle independent, for a sharp change of direction with control).
+
+## <span class="sec-tag">Step 3</span>F-curve modifiers
+
+In the Graph Editor's sidebar (<kbd>N</kbd>) > **Modifiers**:
+
+- **Cycles**: repeats the curve forever before and after its keys. Make the last key equal the first and you have a seamless loop: walk cycles, spinning fans, bouncing balls.
+- **Noise**: adds random wobble with **Scale**, **Strength** and **Phase**: camera shake, a flickering candle, a nervous character.
+- **Generator**, **Built-in Function** (sine waves), **Stepped** (makes smooth animation look like stop-motion at, say, 2-frame steps).
+
+## <span class="sec-tag">Step 4</span>Three principles
+
+- **Squash and stretch**: things deform with motion. A ball stretches along its direction as it falls fast, squashes on impact, and keeps its **volume** (if it gets 30% wider, it gets about 35% shorter).
+- **Anticipation**: a small move the opposite way before the main action. A crouch before a jump; a wind-up before a throw.
+- **Follow-through and overlapping action**: parts keep moving after the main body stops. Hair, a tail, a cape, the antenna on a robot, a little later and settling.
+
+Along with timing and spacing, these are part of the twelve principles of animation that every animator learns.
+
+<Callout kind="game" title="In-game, curves get sampled">
+Game engines don't use Blender's curves: the exporter samples the animation at each frame and the engine interpolates between those samples. So F-curve modifiers like Cycles and Noise are baked into keys on export (the FBX exporter's **Bake Animation**, on by default). For a loop in the engine, make sure the last frame matches the first and mark the clip as looping there.
+</Callout>
+
+## <span class="sec-tag">Step 5</span>Build it: a looping bounce
+
+<Steps title="A ball with weight">
+
+1. Put the ball's origin at its bottom (3D cursor on the floor, Set Origin > Origin to 3D Cursor) so squashing keeps it on the ground.
+2. Keys at frames 1 (top, 2.5 m), 13 (ground) and 25 (top): one 24-frame bounce.
+3. Graph Editor: select the ground key, <kbd>V</kbd> > **Vector**. The curve now falls into a sharp point.
+4. Squash and stretch: frame 11 and 15 slightly above the ground, scaled (0.85, 0.85, 1.25); frame 13 scaled (1.3, 1.3, 0.65); frames 1 and 25 back to 1.
+5. Add a **Cycles** modifier to every curve. Play: it bounces forever.
+
+</Steps>
+
+The script builds the same bounce, sets Vector handles at the impact keys, adds Cycles modifiers, and checks the ball moves ten times faster near the ground than at the top, loops, and roughly keeps its volume when squashed:
+
+<Code file="squash_bounce.py" on="Text Editor > Run Script, in a new General file">
+```python
+import bpy
+from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
+
+scene = bpy.context.scene
+bpy.data.objects.remove(bpy.data.objects["Cube"])
+scene.frame_start, scene.frame_end = 1, 72
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.5, location=(0, 0, 3))
+ball = bpy.context.active_object
+bpy.ops.object.shade_smooth()
+
+# ---- one bounce, 24 frames: top, contact, top. The origin sits at the bottom of the ball
+#      so squashing keeps it on the ground.
+bpy.context.scene.cursor.location = (0, 0, 2.5)
+bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+for frame, z, scale in [(1, 2.5, (1, 1, 1)),
+                        (11, 0.25, (0.85, 0.85, 1.25)),   # stretched just before impact
+                        (13, 0.0, (1.3, 1.3, 0.65)),      # squashed on contact
+                        (15, 0.25, (0.85, 0.85, 1.25)),   # stretched as it leaves
+                        (25, 2.5, (1, 1, 1))]:
+    ball.location.z, ball.scale = z, scale
+    ball.keyframe_insert("location", index=2, frame=frame)
+    ball.keyframe_insert("scale", frame=frame)
+
+channels = animdata_get_channelbag_for_assigned_slot(ball.animation_data)
+z = channels.fcurves.find("location", index=2)
+# ---- the fix for a floaty bounce: hard corners at contact, smooth at the top
+for key in z.keyframe_points:
+    if key.co.x in (11, 13, 15):
+        key.handle_left_type = key.handle_right_type = 'VECTOR'   # V > Vector in the Graph Editor
+# ---- loop forever: the Cycles modifier repeats the curve before and after its keys
+for fc in channels.fcurves:
+    fc.modifiers.new('CYCLES')
+
+speed_at_top = abs(z.evaluate(2) - z.evaluate(1))
+speed_at_ground = abs(z.evaluate(11) - z.evaluate(10))
+print(f"Movement per frame: near the top {speed_at_top:.3f} m, just before impact {speed_at_ground:.3f} m")
+print(f"Height at frames 1, 25, 49: {z.evaluate(1):.2f}, {z.evaluate(25):.2f}, {z.evaluate(49):.2f} (looping)")
+scene.frame_set(13)
+print(f"On contact: scale {tuple(round(s, 2) for s in ball.scale)}; volume kept {ball.scale.x * ball.scale.y * ball.scale.z:.2f}")
+# check: speed_at_ground > 5 * speed_at_top
+# check: abs(z.evaluate(49) - 2.5) < 1e-6 and abs(z.evaluate(37)) < 1e-6
+# check: abs(ball.scale.x * ball.scale.y * ball.scale.z - 1) < 0.15
+```
+</Code>
+
+The squash keeps the volume within about 10% (1.3 × 1.3 × 0.65 ≈ 1.10). Cartoon animation is fine with that; for exact volume, use 1/√0.65 ≈ 1.24 for the X and Y scale.
+
+## <span class="sec-tag">When it goes wrong</span>Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| The ball floats and lands softly | Smooth handles at the ground key | Vector (V) at contact keys |
+| The motion overshoots a key and comes back | Auto (not clamped) handles | Auto Clamped |
+| The loop hitches every cycle | First and last keys differ, or handles at the ends disagree | Match first and last keys; use Cycles with Auto Clamped |
+| Graph Editor looks empty | Object not selected, or curves hidden | Select it; Alt+H; Home |
+| Squashed ball sinks into the floor | Origin at its centre | Origin at the bottom of the ball |
+| Noise modifier shakes too much | Strength high or Scale small | Lower Strength; raise Scale for slower wobble |
+
+## <span class="sec-tag">Check yourself</span>Quiz
+
+<Quiz q={[
+  {q:'What does a steep section of an F-curve mean?', o:['The object is still','It\'s moving fast','It\'s scaled','A key is missing'], a:1, w:'The slope is the rate of change: speed.'},
+  {q:'Which handle type gives a sharp corner at a key?', o:['Auto Clamped','Aligned','Vector','Auto'], a:2, w:'Vector handles point at the neighbouring keys, making a corner.'},
+  {q:'Which interpolation holds a value until the next key?', o:['Bezier','Linear','Constant','Elastic'], a:2, w:'Constant jumps, useful for blocking.'},
+  {q:'Which modifier makes an animation repeat forever?', o:['Noise','Cycles','Stepped','Generator'], a:1, w:'Cycles repeats the keyed section before and after.'},
+  {q:'A crouch before a jump is:', o:['Follow-through','Anticipation','Squash','Overlap'], a:1, w:'Anticipation prepares the audience for the main action.'}
+]} />
+
+## <span class="sec-tag">Practise</span>Exercises
+
+### 1. Camera shake
+
+Make a camera shake for half a second when a heavy object lands.
+
+<details>
+<summary>Show a solution</summary>
+
+On the camera's Rotation X and Z curves (key them once so they exist), add a **Noise** modifier: Scale 2 (fast), Strength 0.03 (radians, small). In the modifier's **Restrict Frame Range**, set the start to the landing frame and the end 12 frames later, with **Blend In** 1 and **Blend Out** 8 so the shake starts at once and fades. Use a different **Phase** on each axis so they don't move together.
+</details>
+
+### 2. A tail that follows through
+
+A character turns its head; animate its antenna (two bones) so it lags and settles.
+
+<details>
+<summary>Show a solution</summary>
+
+Key the head turning from frame 1 to 10. Copy the head's rotation keys to the first antenna bone and shift them 2 frames later in the Dope Sheet; for the second bone, 4 frames later. Then add a small overshoot: at the end, the antenna bones swing a little past the final angle and back (one extra key each, 3 frames apart). In the Graph Editor, smooth the curves so they ease. The delays are what read as "floppy".
+</details>
+
+### 3. Set handles by script
+
+Write a script that sets Vector handles on every key of the active object's Z location whose value is the lowest on the curve (the contact keys of any bounce).
+
+<details>
+<summary>Show a solution</summary>
+
+```python
+import bpy
+from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
+obj = bpy.context.active_object
+fc = animdata_get_channelbag_for_assigned_slot(obj.animation_data).fcurves.find("location", index=2)
+lowest = min(k.co.y for k in fc.keyframe_points)
+for k in fc.keyframe_points:
+    if abs(k.co.y - lowest) < 1e-4:
+        k.handle_left_type = k.handle_right_type = 'VECTOR'
+fc.update()
+```
+
+On a key, `co.x` is the frame and `co.y` the value. `fc.update()` recalculates the handles after changing their types.
+</details>
